@@ -32,6 +32,7 @@ import {
 } from '../../core/igdb';
 import { platformIgdbId, platformLabel } from '../../../../api/_lib/platforms.js';
 import { LibraryService } from '../../core/library.service';
+import { NamesService } from '../../core/names';
 import { ToastService } from '../../core/toast.service';
 import { ChoiceSheet } from '../../shared/choice-sheet';
 import { PinnedTop } from '../../shared/pinned-top';
@@ -75,6 +76,8 @@ export class SearchPage {
   private readonly sheet = inject(ChoiceSheet);
   private readonly toast = inject(ToastService);
   protected readonly library = inject(LibraryService);
+  /** Settings → Game names: hidden, the strips' dates move onto the covers. */
+  protected readonly names = inject(NamesService);
   protected readonly events = inject(EventsService);
 
   /** Starts with ?q= when another screen sends you here to search (the Calendar's no-match link). */

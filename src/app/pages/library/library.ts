@@ -36,12 +36,14 @@ import { eventCompany } from '../../../../api/_lib/igdb-events.js';
 import { BrowseService } from '../../core/browse';
 import { EventsService } from '../../core/events.service';
 import { LibraryService } from '../../core/library.service';
+import { NamesService } from '../../core/names';
 import { OpenCriticService } from '../../core/opencritic';
 import { remember, remembered } from '../../core/remembered';
 import { Cover } from '../../shared/cover';
 import { EventArt } from '../../shared/event-art';
 import { ScoreRing } from '../../shared/score-ring';
 import { SearchField } from '../../shared/search-field';
+import { cardMeta, cardRating, type CardMeta } from './card-meta';
 import {
   DEFAULT_EVENT_SORT,
   EVENT_SORTS,
@@ -56,6 +58,8 @@ import {
   DEFAULT_SORT,
   groupByYear,
   coverHltb,
+  coverWidth,
+  hltbFit,
   type CoverHltb,
   showsPlaytime,
   LIBRARY_TABS,
@@ -188,12 +192,15 @@ const EMPTY: Record<Status, { title: string; text: string }> = {
     LucideTrophy,
   ],
   templateUrl: './library.html',
+  host: { '(window:resize)': 'onResize()' },
 })
 export class LibraryPage {
   protected readonly library = inject(LibraryService);
   private readonly browse = inject(BrowseService);
   private readonly router = inject(Router);
   private readonly events = inject(EventsService);
+  /** Settings → Game names: hidden, what's under them moves onto the covers. */
+  protected readonly names = inject(NamesService);
   private readonly openCritic = inject(OpenCriticService);
   protected readonly tabs: { key: Tab; label: string }[] = [
     ...LIBRARY_TABS.map((key) => ({ key, label: statusLabel(key) })),
@@ -442,6 +449,15 @@ export class LibraryPage {
   protected coverHltb(game: TrackedGame): CoverHltb | null {
     return this.hltbShown() ? coverHltb(game, today()) : null;
   }
+  protected readonly hltbFit = hltbFit;
+  private readonly screenWidth = signal(window.innerWidth);
+  /** A cover's width as the grid is now, so a wide badge can be drawn to fit it. */
+  protected readonly coverWidth = computed(() =>
+    coverWidth(this.screenWidth(), this.columns() === '4'),
+  );
+  protected onResize(): void {
+    this.screenWidth.set(window.innerWidth);
+  }
   protected readonly showsPlaytime = showsPlaytime;
 
   /** What a screen reader says for the badge. */
@@ -462,6 +478,22 @@ export class LibraryPage {
   protected readonly countdown = countdown;
   /** The next game to come out: its countdown is blue, as in the Calendar. */
   protected readonly nextId = computed(() => nextReleaseId(this.library.games(), today()));
+  /** What a card says besides the name: under it, or on the cover with names hidden. */
+  protected cardMeta(game: TrackedGame): CardMeta | null {
+    return cardMeta(game, { searching: this.searching(), nextId: this.nextId() });
+  }
+
+  /** Your rating, only while the tab is sorted by it. */
+  protected cardRating(game: TrackedGame): number | null {
+    return cardRating(game, { searching: this.searching(), sort: this.sort() });
+  }
+
+  /** Three or four a row; rows sit as close as columns when nothing is written under the covers. */
+  protected readonly gridClass = computed(() => {
+    const dense = this.columns() === '4';
+    if (!this.names.shown()) return dense ? 'grid grid-cols-4 gap-2' : 'grid grid-cols-3 gap-3';
+    return dense ? 'grid grid-cols-4 gap-x-2 gap-y-4' : 'grid grid-cols-3 gap-x-3 gap-y-5';
+  });
   protected readonly formatPlaytime = formatPlaytime;
   protected readonly isDlc = isDlc;
   protected readonly copyOf = copyOf;

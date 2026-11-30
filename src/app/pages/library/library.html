@@ -356,8 +356,9 @@
 <ng-template #grid let-games>
   <!-- Three a row, or four: smaller covers and badges, the same details. -->
   @let dense = columns() === '4';
-  <ul [class]="dense ? 'grid grid-cols-4 gap-x-2 gap-y-4' : 'grid grid-cols-3 gap-x-3 gap-y-5'">
+  <ul [class]="gridClass()">
     @for (game of games; track game.igdbId) {
+      @let meta = cardMeta(game);
       <li>
         <a
           [routerLink]="['/game', game.igdbId]"
@@ -415,6 +416,20 @@
                 <app-score-ring [score]="score" [size]="dense ? 24 : 28" />
               </span>
             }
+            <!-- Under it, only while the tab is sorted by Rating: your rating (in the ring's place
+                 without a score). -->
+            @let rating = cardRating(game);
+            @if (rating) {
+              <span
+                class="num absolute left-1.5 flex items-center gap-0.75 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                [class]="score == null ? 'top-1.5' : dense ? 'top-8' : 'top-9.25'"
+                role="img"
+                [attr.aria-label]="'Your rating: ' + rating + ' out of 10'"
+              >
+                <svg lucideStar [size]="10" class="shrink-0 fill-current"></svg>
+                {{ rating }}
+              </span>
+            }
             <!-- Bottom left, while HowLongToBeat's times are on (the hourglass): its logo, then
                  Main story, Main + extra and Completionist in cells split by hairlines; on every
                  tab but Wishlist games not out yet. Where the cover shows your time played, it
@@ -428,121 +443,154 @@
             @let clock = !hltb && showsPlaytime(game) ? coverPlaytime(game.hoursPlayed) : '';
             <!-- Bottom right: the Platinum trophy, under the disc; while HowLongToBeat's times
                  show, it sits in their badge instead, over Completionist. -->
-            @if (!hltb && game.status === 'completed' && game.completion === 'platinum') {
-              <span
-                class="absolute right-1.5 bottom-1.5 grid place-items-center rounded-full bg-black/75 ring-[0.5px] ring-white/20 badge-glass"
-                [class]="dense ? 'size-6' : 'size-7'"
-                aria-label="Platinum"
-              >
-                <svg lucideTrophy [size]="dense ? 13 : 15" [strokeWidth]="2"></svg>
-              </span>
-            }
-            @if (hltb) {
-              @let row = hltb.mine || hltb.platinum ? 2 : 1;
-              <span
-                class="num absolute bottom-1.5 left-1.5 grid grid-cols-[repeat(6,auto)] items-center justify-items-center gap-y-0.75 rounded-[5px] bg-black/70 py-0.75 pr-1.5 text-[11px] leading-none font-semibold tracking-normal badge-glass"
-                [class]="dense ? 'gap-x-1 pl-1' : 'gap-x-1.25 pl-1.25'"
-                [attr.aria-label]="hltbLabel(hltb)"
-              >
-                @if (row === 2) {
+            <div class="cover-bottom">
+              <div class="cover-badges">
+                @if (!hltb && game.status === 'completed' && game.completion === 'platinum') {
                   <span
-                    class="row-start-1 flex items-center gap-0.5 text-accent-raised"
-                    [style.grid-column]="hltb.mineColumn"
-                    aria-hidden="true"
+                    class="absolute right-1.5 bottom-1.5 grid place-items-center rounded-full bg-black/75 ring-[0.5px] ring-white/20 badge-glass"
+                    [class]="dense ? 'size-6' : 'size-7'"
+                    aria-label="Platinum"
                   >
-                    @if (hltb.platinum) {
-                      <svg
-                        lucideTrophy
-                        class="trophy-platinum block shrink-0"
-                        [size]="dense ? 9 : 10"
-                        [strokeWidth]="2.5"
-                      ></svg>
-                    }
-                    {{ hltb.mine }}
+                    <svg lucideTrophy [size]="dense ? 13 : 15" [strokeWidth]="2"></svg>
                   </span>
                 }
-                <img
-                  src="icons/hltb.png"
-                  alt=""
-                  class="col-start-1 shrink-0 rounded-[2px]"
-                  [class]="dense ? 'size-2.5' : 'size-3'"
-                  [style.grid-row]="row"
-                />
-                @for (hours of hltb.cells; track $index) {
-                  @if (!$first) {
-                    <span
-                      class="h-2.25 w-px bg-white/30"
-                      [style.grid-row]="row"
-                      [style.grid-column]="$index * 2 + 1"
-                      aria-hidden="true"
-                    ></span>
-                  }
+                @if (hltb) {
+                  @let row = hltb.mine || hltb.platinum ? 2 : 1;
+                  <!-- Too wide for the cover (three-digit times): compact, with the logo up beside
+                       your time, where there's room for it, and smaller figures if need be. -->
+                  @let fit = hltbFit(hltb, coverWidth(), dense);
+                  @let first = fit.compact ? 1 : 2;
                   <span
-                    [style.grid-row]="row"
-                    [style.grid-column]="$index * 2 + 2"
-                    aria-hidden="true"
-                    >{{ hours }}</span
+                    class="num absolute grid items-center justify-items-center gap-y-0.75 rounded-[5px] bg-black/70 py-0.75 leading-none font-semibold tracking-normal badge-glass"
+                    [class]="
+                      fit.compact
+                        ? 'bottom-1 left-1 grid-cols-[repeat(5,auto)] px-0.75'
+                        : dense
+                          ? 'bottom-1.5 left-1.5 grid-cols-[repeat(6,auto)] pr-1.5 pl-1'
+                          : 'bottom-1.5 left-1.5 grid-cols-[repeat(6,auto)] pr-1.5 pl-1.25'
+                    "
+                    [style.font-size.px]="fit.size"
+                    [style.column-gap.px]="fit.gap"
+                    [attr.aria-label]="hltbLabel(hltb)"
                   >
+                    @if (row === 2) {
+                      <!-- Compact, your time never widens its column: the Platinum reaches left
+                           from the end, and one that compares with nothing follows the logo. -->
+                      <span
+                        class="row-start-1 flex items-center gap-0.5 text-accent-raised"
+                        [class]="
+                          !fit.compact
+                            ? ''
+                            : hltb.mineColumn === 1
+                              ? 'ml-2.5 justify-self-start'
+                              : hltb.platinum
+                                ? 'w-0 justify-end justify-self-end'
+                                : ''
+                        "
+                        [style.grid-column]="
+                          !fit.compact
+                            ? hltb.mineColumn
+                            : hltb.mineColumn === 1
+                              ? '1 / -1'
+                              : hltb.mineColumn - 1
+                        "
+                        aria-hidden="true"
+                      >
+                        @if (hltb.platinum) {
+                          <svg
+                            lucideTrophy
+                            class="trophy-platinum block shrink-0"
+                            [size]="dense ? 9 : 10"
+                            [strokeWidth]="2.5"
+                          ></svg>
+                        }
+                        <span>{{ hltb.mine }}</span>
+                      </span>
+                    }
+                    @if (!fit.compact || (row === 2 && hltb.mineColumn !== 2)) {
+                      <img
+                        src="icons/hltb.png"
+                        alt=""
+                        class="col-start-1 max-w-none shrink-0 rounded-[2px]"
+                        [class]="fit.compact ? 'size-2 justify-self-start' : dense ? 'size-2.5' : 'size-3'"
+                        [style.grid-row]="fit.compact ? 1 : row"
+                      />
+                    }
+                    @for (hours of hltb.cells; track $index) {
+                      @if (!$first) {
+                        <span
+                          class="h-2.25 w-px bg-white/30"
+                          [style.grid-row]="row"
+                          [style.grid-column]="$index * 2 + first - 1"
+                          aria-hidden="true"
+                        ></span>
+                      }
+                      <span
+                        [style.grid-row]="row"
+                        [style.grid-column]="$index * 2 + first"
+                        aria-hidden="true"
+                        >{{ hours }}</span
+                      >
+                    }
+                  </span>
+                } @else if (clock) {
+                  <span
+                    class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                    [attr.aria-label]="formatPlaytime(game.hoursPlayed) + ' played'"
+                  >
+                    {{ clock }}
+                  </span>
+                } @else if (isDlc(game)) {
+                  <span
+                    class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                  >
+                    {{ game.preordered && game.status === 'wishlist' ? 'DLC · Pre-ordered' : 'DLC' }}
+                  </span>
+                } @else if (game.preordered && game.status === 'wishlist' && countdown(game) !== null) {
+                  <span
+                    class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                  >
+                    Pre-ordered
+                  </span>
                 }
-              </span>
-            } @else if (clock) {
-              <span
-                class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
-                [attr.aria-label]="formatPlaytime(game.hoursPlayed) + ' played'"
-              >
-                {{ clock }}
-              </span>
-            } @else if (isDlc(game)) {
-              <span
-                class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
-              >
-                {{ game.preordered && game.status === 'wishlist' ? 'DLC · Pre-ordered' : 'DLC' }}
-              </span>
-            } @else if (game.preordered && game.status === 'wishlist' && countdown(game) !== null) {
-              <span
-                class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
-              >
-                Pre-ordered
-              </span>
+              </div>
+              @if (!names.shown() && meta) {
+                <div class="cover-foot">
+                  <p class="flex items-center gap-1">
+                    @if (meta.sold) {
+                      <span class="shrink-0 rounded-[4px] bg-white/20 px-1">Sold</span>
+                    }
+                    @if (meta.text) {
+                      <span class="min-w-0 truncate" [class.text-accent-raised]="meta.accent">{{
+                        meta.text
+                      }}</span>
+                    }
+                  </p>
+                </div>
+              }
+            </div>
+            @if (!names.shown() && game.coverId) {
+              <span class="sr-only">{{ game.name }}</span>
             }
           </app-cover>
-          <p class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal">
-            {{ game.name }}
-          </p>
-          <p
-            class="num mt-0.5 flex items-center gap-1 text-[12px] leading-4 tracking-normal text-muted"
-          >
-            @if (game.sold) {
-              <span class="shrink-0 rounded-[4px] bg-fill px-1 font-semibold text-label">Sold</span>
-            }
-            @if (searching()) {
-              {{ statusLabel(game.status) }}
-            } @else {
-              @switch (game.status) {
-                @case ('completed') {
-                  @if (game.rating) {
-                    <svg lucideStar [size]="11" class="fill-current"></svg>
-                    {{ game.rating }}/10
-                  }
-                }
-                @case ('wishlist') {
-                  <span [class.text-accent]="game.igdbId === nextId()">{{
-                    countdown(game) ?? game.releaseLabel
-                  }}</span>
-                }
-                @case ('backlog') {
-                  @if (game.playing) {
-                    <!-- The time played is on the cover. -->
-                    <span class="text-accent">Playing</span>
-                  } @else {
-                    <span [class.text-accent]="game.igdbId === nextId()">{{
-                      countdown(game)
-                    }}</span>
-                  }
-                }
+          @if (names.shown()) {
+            <p class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal">
+              {{ game.name }}
+            </p>
+            <p
+              class="num mt-0.5 flex items-center gap-1 text-[12px] leading-4 tracking-normal text-muted"
+            >
+              @if (meta?.sold) {
+                <span class="shrink-0 rounded-[4px] bg-fill px-1 font-semibold text-label"
+                  >Sold</span
+                >
               }
-            }
-          </p>
+              @if (meta?.text) {
+                <!-- Playing: the time played is on the cover. -->
+                <span [class.text-accent]="meta?.accent">{{ meta?.text }}</span>
+              }
+            </p>
+          }
         </a>
       </li>
     }
@@ -550,15 +598,11 @@
 </ng-template>
 
 <ng-template #eventGrid let-events let-dim="dim">
-  <ul
-    [class]="
-      columns() === '4' ? 'grid grid-cols-4 gap-x-2 gap-y-4' : 'grid grid-cols-3 gap-x-3 gap-y-5'
-    "
-  >
+  <ul [class]="gridClass()">
     @for (event of events; track event.id) {
       <li>
         <a [routerLink]="['/event', event.id]" class="block active:opacity-70">
-          <div class="relative">
+          <div class="relative overflow-hidden rounded-md">
             <!-- Archived: greyed out and faded, as cancelled games are. -->
             <app-event-art
               class="aspect-3/4 rounded-md"
@@ -571,20 +615,37 @@
             />
             <!-- Bottom left, on events still to come: how long until it starts, as in the
                  Calendar ("9 days", "Tomorrow", "Today"). -->
-            @if (eventBadge(event); as left) {
-              <span
-                class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
-              >
-                {{ left }}
-              </span>
+            <div class="cover-bottom">
+              <div class="cover-badges">
+                @if (eventBadge(event); as left) {
+                  <span
+                    class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                  >
+                    {{ left }}
+                  </span>
+                }
+              </div>
+              @if (!names.shown()) {
+                <div class="cover-foot">
+                  @if (!event.logoId) {
+                    <p class="foot-name">{{ event.title }}</p>
+                  }
+                  <p>{{ eventCaption(event) }}</p>
+                </div>
+              }
+            </div>
+            @if (!names.shown() && event.logoId) {
+              <span class="sr-only">{{ event.title }}</span>
             }
           </div>
-          <p class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal">
-            {{ event.title }}
-          </p>
-          <p class="num mt-0.5 line-clamp-2 text-[12px] leading-4 tracking-normal text-muted">
-            {{ eventCaption(event) }}
-          </p>
+          @if (names.shown()) {
+            <p class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal">
+              {{ event.title }}
+            </p>
+            <p class="num mt-0.5 line-clamp-2 text-[12px] leading-4 tracking-normal text-muted">
+              {{ eventCaption(event) }}
+            </p>
+          }
         </a>
       </li>
     }

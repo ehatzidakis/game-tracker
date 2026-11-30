@@ -315,6 +315,48 @@ export function coverHltb(game: TrackedGame, today: string): CoverHltb | null {
   return { cells, mine, platinum, mineColumn: cell === null ? 1 : 2 + cell * 2 };
 }
 
+/** A Library cover's width on a screen this wide (the frame stops growing at 448px). */
+export function coverWidth(screen: number, dense: boolean): number {
+  const inner = Math.min(screen, 448) - 32;
+  return dense ? (inner - 24) / 4 : (inner - 24) / 3;
+}
+
+/** A digit's width by its size: iPhone's font, the widest of the phones' (semibold, tabular). */
+const DIGIT = 0.64;
+
+/**
+ * Whether HowLongToBeat's badge fits its cover as it is, or is drawn compact: no logo beside the
+ * times, tighter, and in smaller figures if that's still too wide (three-digit times, four a row).
+ */
+export function hltbFit(
+  hltb: CoverHltb,
+  cover: number,
+  dense: boolean,
+): { compact: boolean; size: number; gap: number } {
+  const normalGap = dense ? 4 : 5;
+  const trophy = hltb.platinum ? (dense ? 11 : 12) : 0;
+  const mine = (hltb.mine?.length ?? 0) * 11 * DIGIT + trophy;
+  const columns = hltb.cells.map((cell, i) =>
+    Math.max(cell.length * 11 * DIGIT, hltb.mineColumn === i * 2 + 2 ? mine : 0),
+  );
+  const logo = Math.max(dense ? 10 : 12, hltb.mineColumn === 1 ? mine : 0);
+  // Padding, the two hairlines and five gaps; 6px of cover left of it, 2px or more right of it.
+  const fixed = dense ? 10 + 2 + 20 : 11 + 2 + 25;
+  const full = logo + fixed + columns.reduce((a, b) => a + b, 0);
+  if (full + 8 <= cover) return { compact: false, size: 11, gap: normalGap };
+  // Compact: 4px either side of it, 6px of padding, two hairlines and four gaps of 2px or more. Over the last
+  // column the trophy and your time reach leftwards, so they don't widen it.
+  const digits = hltb.cells.reduce((sum, cell, i) => {
+    const own = hltb.mineColumn === i * 2 + 2 && !hltb.platinum ? (hltb.mine?.length ?? 0) : 0;
+    return sum + Math.max(cell.length, own);
+  }, 0);
+  const fit = Math.floor(((cover - 24) / (digits * DIGIT)) * 2) / 2;
+  const size = Math.min(11, Math.max(8, fit));
+  // Room left over goes back into the gaps, up to the usual ones.
+  const spare = Math.floor((cover - 16 - digits * DIGIT * size) / 4);
+  return { compact: true, size, gap: Math.min(normalGap, Math.max(2, spare)) };
+}
+
 /**
  * The Library's Events tab: the events in your calendar still to come (or on now), soonest
  * first, which lead the tab whatever its sort, and the ones that are over. Archived ones (gone

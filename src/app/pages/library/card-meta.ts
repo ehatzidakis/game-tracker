@@ -1,0 +1,46 @@
+import { statusLabel, type TrackedGame } from '../../../../api/_lib/models.js';
+import { countdown, today as todayNow } from '../../core/dates';
+
+/** What a Library card says besides the name: under it, or on the cover's foot without names. */
+export interface CardMeta {
+  sold: boolean;
+  /** The countdown or release date, "Playing", or its list while searching. */
+  text: string | null;
+  /** The text in the accent: the next release, or a game you're playing. */
+  accent: boolean;
+}
+
+export interface CardMetaOptions {
+  /** Searching lists every tab's games together, so each says which list it's in. */
+  searching: boolean;
+  /** The next game to come out. */
+  nextId: number | null;
+  today?: string;
+}
+
+/** Null when there's nothing to say, so no empty foot is drawn. */
+export function cardMeta(game: TrackedGame, o: CardMetaOptions): CardMeta | null {
+  const meta: CardMeta = { sold: !!game.sold, text: null, accent: false };
+  const next = game.igdbId === o.nextId;
+  if (o.searching) {
+    meta.text = statusLabel(game.status);
+  } else if (game.status === 'wishlist') {
+    meta.text = countdown(game, o.today ?? todayNow()) ?? (game.releaseLabel || null);
+    meta.accent = next;
+  } else if (game.status === 'backlog') {
+    meta.text = game.playing ? 'Playing' : countdown(game, o.today ?? todayNow());
+    meta.accent = !!game.playing || next;
+  }
+  return meta.sold || meta.text ? meta : null;
+}
+
+/**
+ * Your rating, for the badge under the OpenCritic ring: only while the tab is sorted by it, so a
+ * card carries it when it's what you're looking at. Not while searching, which isn't sorted.
+ */
+export function cardRating(
+  game: TrackedGame,
+  o: { searching: boolean; sort: string },
+): number | null {
+  return o.sort === 'rating' && !o.searching ? game.rating || null : null;
+}

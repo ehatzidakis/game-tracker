@@ -5,6 +5,7 @@ import { LucideLoaderCircle, LucidePlus } from '@lucide/angular';
 import { platformIgdbId, platformLabel } from '../../../../api/_lib/platforms.js';
 import { DISCOVER_PAGE, IgdbService, type GameSearchResult } from '../../core/igdb';
 import { LibraryService } from '../../core/library.service';
+import { NamesService } from '../../core/names';
 import { PageTitle } from '../../core/page-title';
 import { Cover } from '../../shared/cover';
 import { DISCOVER, trackedLabel, uniqueGames, whenText } from '../search/discover-lists';
@@ -39,26 +40,43 @@ import { DISCOVER, trackedLabel, uniqueGames, whenText } from '../search/discove
           </button>
         </div>
       } @else {
-        <ul class="mt-4 grid grid-cols-3 gap-x-3 gap-y-5">
+        <ul
+          class="mt-4 grid grid-cols-3 gap-x-3"
+          [class]="names.shown() ? 'gap-y-5' : 'gap-y-3'"
+        >
           @for (game of games(); track game.id) {
             @let tracked = library.byId().get(game.id);
             <li class="min-w-0">
               <a [routerLink]="['/game', game.id]" class="block active:opacity-70">
                 <app-cover [coverId]="game.coverId" [name]="game.name">
-                  @if (tracked) {
-                    <span
-                      class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
-                    >
-                      {{ trackedLabel(tracked) }}
-                    </span>
+                  <div class="cover-bottom">
+                    <div class="cover-badges">
+                      @if (tracked) {
+                        <span
+                          class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                        >
+                          {{ trackedLabel(tracked) }}
+                        </span>
+                      }
+                    </div>
+                    @if (!names.shown()) {
+                      <div class="cover-foot">
+                        <p>{{ whenText(game) }}</p>
+                      </div>
+                    }
+                  </div>
+                  @if (!names.shown() && game.coverId) {
+                    <span class="sr-only">{{ game.name }}</span>
                   }
                 </app-cover>
-                <p class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal">
-                  {{ game.name }}
-                </p>
-                <p class="num mt-0.5 text-[12px] leading-4 tracking-normal text-muted">
-                  {{ whenText(game) }}
-                </p>
+                @if (names.shown()) {
+                  <p class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal">
+                    {{ game.name }}
+                  </p>
+                  <p class="num mt-0.5 text-[12px] leading-4 tracking-normal text-muted">
+                    {{ whenText(game) }}
+                  </p>
+                }
               </a>
             </li>
           } @empty {
@@ -101,6 +119,7 @@ export class DiscoverPage {
   readonly kind = input.required<string>();
   private readonly igdb = inject(IgdbService);
   protected readonly library = inject(LibraryService);
+  protected readonly names = inject(NamesService);
 
   protected readonly section = computed(() => DISCOVER.find((d) => d.kind === this.kind()) ?? null);
   private readonly platform = computed(() => this.library.settings().defaultPlatform);

@@ -192,6 +192,32 @@
   </p>
 </section>
 
+<!-- Covers: names under them, or not (core/names.ts). -->
+<section aria-labelledby="covers-title">
+  <h2 id="covers-title" class="section-title">
+    <span class="section-icon" aria-hidden="true"><svg lucideLayoutGrid [size]="17" [strokeWidth]="2.25"></svg></span>
+    Covers
+  </h2>
+  <div class="grouped">
+    <div class="row">
+      <span id="names-label" class="flex-1">Game names</span>
+      <button
+        type="button"
+        role="switch"
+        class="switch"
+        aria-labelledby="names-label"
+        [attr.aria-checked]="names.shown()"
+        (click)="names.set(!names.shown())"
+      >
+        <span></span>
+      </button>
+    </div>
+  </div>
+  <p class="group-footer">
+    Off, dates and other details move onto the covers. On this phone only.
+  </p>
+</section>
+
 <!-- Calendar subscription -->
 <section aria-labelledby="calendar-title">
   <h2 id="calendar-title" class="section-title">

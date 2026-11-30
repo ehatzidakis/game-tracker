@@ -631,6 +631,58 @@ dialog.sheet[open]::backdrop {
 }
 
 /*
+ * The bottom of a cover: its badges, and, while names are hidden (Settings → Game names), the foot:
+ * what would be under the name, over a dark fade. The badges' row has no height, so they sit 6px
+ * above whatever is under them, the foot or the cover's edge.
+ * 82% black keeps white and accent-raised text at 4.5:1 even over white art.
+ */
+.cover-bottom {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.cover-badges {
+  position: relative;
+  z-index: 1;
+}
+.cover-foot {
+  position: relative;
+  padding: 1px 6px 5px;
+  background: rgb(0 0 0 / 0.82);
+  color: #fff;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cover-foot::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 14px;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0));
+}
+.cover-foot > p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* An event with no logo says its name here, in up to two lines. */
+.cover-foot > .foot-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+/* Its icon moves up, clear of the foot and the badge on it. */
+app-event-art:has(+ .cover-bottom .foot-name) app-event-icon > svg {
+  translate: 0 -70%;
+}
+
+/*
  * The small dark badges on covers (score, HLTB, physical copy, release date). They're 70–75%
  * black already, so a light blur under them only softens the art a little. It's kept on iPhone,
  * which draws it cheaply. Elsewhere it's left off: Android redraws every blurred badge on every

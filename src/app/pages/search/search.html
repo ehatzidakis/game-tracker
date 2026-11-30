@@ -71,20 +71,34 @@
             <li class="w-26 shrink-0 snap-start">
               <a [routerLink]="['/game', game.id]" class="block active:opacity-70">
                 <app-cover [coverId]="game.coverId" [name]="game.name">
-                  @if (tracked) {
-                    <span
-                      class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
-                    >
-                      {{ trackedLabel(tracked) }}
-                    </span>
+                  <div class="cover-bottom">
+                    <div class="cover-badges">
+                      @if (tracked) {
+                        <span
+                          class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                        >
+                          {{ trackedLabel(tracked) }}
+                        </span>
+                      }
+                    </div>
+                    @if (!names.shown()) {
+                      <div class="cover-foot">
+                        <p>{{ whenText(game) }}</p>
+                      </div>
+                    }
+                  </div>
+                  @if (!names.shown() && game.coverId) {
+                    <span class="sr-only">{{ game.name }}</span>
                   }
                 </app-cover>
-                <p class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal">
-                  {{ game.name }}
-                </p>
-                <p class="num mt-0.5 text-[12px] leading-4 tracking-normal text-muted">
-                  {{ whenText(game) }}
-                </p>
+                @if (names.shown()) {
+                  <p class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal">
+                    {{ game.name }}
+                  </p>
+                  <p class="num mt-0.5 text-[12px] leading-4 tracking-normal text-muted">
+                    {{ whenText(game) }}
+                  </p>
+                }
               </a>
             </li>
           }
@@ -100,20 +114,37 @@
               <a [routerLink]="['/event', eventDocId(event.id)]" class="block active:opacity-70">
                 <!-- In your calendar: a badge like the games' Backlog / Wishlist. -->
                 <app-event-art class="aspect-video rounded-lg" [logoId]="event.logoId">
-                  @if (events.byId().has(eventDocId(event.id))) {
-                    <span
-                      class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
-                    >
-                      In Calendar
-                    </span>
+                  <div class="cover-bottom">
+                    <div class="cover-badges">
+                      @if (events.byId().has(eventDocId(event.id))) {
+                        <span
+                          class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                        >
+                          In Calendar
+                        </span>
+                      }
+                    </div>
+                    @if (!names.shown()) {
+                      <div class="cover-foot">
+                        @if (!event.logoId) {
+                          <p class="foot-name">{{ event.name }}</p>
+                        }
+                        <p>{{ eventWhen(event) }}</p>
+                      </div>
+                    }
+                  </div>
+                  @if (!names.shown() && event.logoId) {
+                    <span class="sr-only">{{ event.name }}</span>
                   }
                 </app-event-art>
-                <p class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal">
-                  {{ event.name }}
-                </p>
-                <p class="num mt-0.5 text-[12px] leading-4 tracking-normal text-muted">
-                  {{ eventWhen(event) }}
-                </p>
+                @if (names.shown()) {
+                  <p class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal">
+                    {{ event.name }}
+                  </p>
+                  <p class="num mt-0.5 text-[12px] leading-4 tracking-normal text-muted">
+                    {{ eventWhen(event) }}
+                  </p>
+                }
               </a>
             </li>
           }

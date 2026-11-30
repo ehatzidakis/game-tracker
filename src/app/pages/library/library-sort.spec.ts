@@ -9,6 +9,8 @@ import {
   DEFAULT_SORT,
   groupByYear,
   coverHltb,
+  coverWidth,
+  hltbFit,
   hltbHours,
   LIBRARY_TABS,
   matchesCopy,
@@ -432,5 +434,62 @@ describe('browseOrder', () => {
     ];
     expect(browseOrder(groups, [], (key) => key === '2025')).toEqual([1, 2, 4, 5]);
     expect(browseOrder(null, [g(9), g(8)], () => true)).toEqual([9, 8]);
+  });
+});
+
+describe('HowLongToBeat’s badge fits its cover', () => {
+  const badge = (cells: string[], mine: string | null = null, platinum = false, mineColumn = 1) => ({
+    cells,
+    mine,
+    platinum,
+    mineColumn,
+  });
+  // Each cover's width on phones 360, 375, 390 and 430 wide.
+  const phones = [360, 375, 390, 430];
+
+  it('knows a cover’s width at three and four a row, and the frame stops growing at 448', () => {
+    expect(coverWidth(390, false)).toBeCloseTo(111.33, 1);
+    expect(coverWidth(390, true)).toBeCloseTo(83.5, 1);
+    expect(coverWidth(1920, true)).toBe(coverWidth(448, true));
+  });
+
+  it('is left alone when there’s room', () => {
+    expect(hltbFit(badge(['8', '12', '20']), coverWidth(390, false), false)).toEqual({
+      compact: false,
+      size: 11,
+      gap: 5,
+    });
+    // Compact, but with room left over: the gaps stay the usual ones.
+    expect(
+      hltbFit(badge(['60', '101', '134'], '142', true, 6), coverWidth(390, false), false),
+    ).toEqual({ compact: true, size: 11, gap: 5 });
+    expect(hltbFit(badge(['8', '12', '20']), coverWidth(430, true), true).compact).toBe(false);
+  });
+
+  it('tightens for three-digit times at four a row', () => {
+    const fit = hltbFit(badge(['60', '101', '134'], '142', true, 6), coverWidth(390, true), true);
+    expect(fit.compact).toBe(true);
+    expect(fit.size).toBeGreaterThanOrEqual(8);
+    expect(fit.size).toBeLessThanOrEqual(11);
+  });
+
+  it('allows for a trophy and your time being wider than the time under them', () => {
+    const width = coverWidth(390, true);
+    const cells = ['9', '9', '9'];
+    expect(hltbFit(badge(cells), width, true).compact).toBe(false);
+    expect(hltbFit(badge(cells, '142', true, 6), width, true).compact).toBe(true);
+  });
+
+  it('stays readable: never under 8px, on any phone, with every time in three digits', () => {
+    for (const phone of phones) {
+      for (const dense of [true, false]) {
+        const fit = hltbFit(
+          badge(['160', '201', '334'], '342', true, 6),
+          coverWidth(phone, dense),
+          dense,
+        );
+        expect(fit.size).toBeGreaterThanOrEqual(8);
+      }
+    }
   });
 });

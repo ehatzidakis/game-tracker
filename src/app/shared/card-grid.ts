@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideChevronDown, LucideTrophy } from '@lucide/angular';
 import {
@@ -7,6 +7,7 @@ import {
   type EventKind,
   type TrackedGame,
 } from '../../../api/_lib/models.js';
+import { NamesService } from '../core/names';
 import { moreCount } from '../core/show-more';
 import { SheetPicker } from './sheet-picker';
 import { Cover } from './cover';
@@ -120,49 +121,68 @@ export function gameMarks(game: TrackedGame | undefined): Pick<GridCard, 'status
       }
     </div>
 
-    <ul class="mt-3 grid grid-cols-5 gap-x-2 gap-y-3">
+    <ul class="mt-3 grid grid-cols-5 gap-x-2" [class]="names.shown() ? 'gap-y-3' : 'gap-y-2'">
       @for (card of shown(); track card.id) {
         <li class="min-w-0">
           <a [routerLink]="card.link" class="block active:opacity-70" [attr.aria-label]="label(card)">
-            @if (card.event; as e) {
-              <app-event-art
-                class="aspect-3/4 rounded-md"
-                fit="contain"
-                [class.dimmed]="card.dim"
-                [logoId]="e.logoId"
-                [kind]="e.kind"
-                [iconSize]="28"
-              />
-            } @else {
-              <app-cover [coverId]="card.coverId" [name]="card.name" [class.dimmed]="card.dim">
-                @if (card.platinum) {
-                  <span
-                    class="absolute right-1 bottom-1 grid size-5 place-items-center rounded-full bg-black/75 ring-[0.5px] ring-white/20 badge-glass"
-                    aria-hidden="true"
-                  >
-                    <svg lucideTrophy [size]="11" [strokeWidth]="2.25"></svg>
-                  </span>
+            <div class="relative overflow-hidden rounded-md">
+              @if (card.event; as e) {
+                <app-event-art
+                  class="aspect-3/4 rounded-md"
+                  fit="contain"
+                  [class.dimmed]="card.dim"
+                  [logoId]="e.logoId"
+                  [kind]="e.kind"
+                  [iconSize]="28"
+                />
+              } @else {
+                <app-cover [coverId]="card.coverId" [name]="card.name" [class.dimmed]="card.dim" />
+              }
+              <!-- Outside the art, so a greyed-out card's text isn't faded with it. -->
+              <div class="cover-bottom" aria-hidden="true">
+                <div class="cover-badges">
+                  @if (card.platinum) {
+                    <span
+                      class="absolute right-1 bottom-1 grid size-5 place-items-center rounded-full bg-black/75 ring-[0.5px] ring-white/20 badge-glass"
+                      aria-hidden="true"
+                    >
+                      <svg lucideTrophy [size]="11" [strokeWidth]="2.25"></svg>
+                    </span>
+                  }
+                </div>
+                @if (!names.shown()) {
+                  <div class="cover-foot px-1!">
+                    @if (card.event && !card.event.logoId) {
+                      <p class="foot-name">{{ card.name }}</p>
+                    }
+                    <p>{{ card.line }}</p>
+                    @if (card.status) {
+                      <p>{{ card.status }}</p>
+                    }
+                  </div>
                 }
-              </app-cover>
-            }
-            @if (card.event) {
-              <!-- An event's logo is small at this size, and your own events show only their
-                   host's icon: the name says which it is. -->
-              <p class="mt-1 line-clamp-2 text-[12px] leading-4 tracking-normal" aria-hidden="true">
-                {{ card.name }}
+              </div>
+            </div>
+            @if (names.shown()) {
+              @if (card.event) {
+                <!-- An event's logo is small at this size, and your own events show only their
+                     host's icon: the name says which it is. -->
+                <p class="mt-1 line-clamp-2 text-[12px] leading-4 tracking-normal" aria-hidden="true">
+                  {{ card.name }}
+                </p>
+              }
+              <p
+                class="num truncate text-[12px] leading-4 tracking-normal text-muted"
+                [class.mt-1]="!card.event"
+                aria-hidden="true"
+              >
+                {{ card.line }}
               </p>
-            }
-            <p
-              class="num truncate text-[12px] leading-4 tracking-normal text-muted"
-              [class.mt-1]="!card.event"
-              aria-hidden="true"
-            >
-              {{ card.line }}
-            </p>
-            @if (card.status) {
-              <p class="truncate text-[12px] leading-4 tracking-normal" aria-hidden="true">
-                {{ card.status }}
-              </p>
+              @if (card.status) {
+                <p class="truncate text-[12px] leading-4 tracking-normal" aria-hidden="true">
+                  {{ card.status }}
+                </p>
+              }
             }
           </a>
         </li>
@@ -187,6 +207,7 @@ export function gameMarks(game: TrackedGame | undefined): Pick<GridCard, 'status
   `,
 })
 export class CardGrid {
+  protected readonly names = inject(NamesService);
   readonly cards = input.required<readonly GridCard[]>();
   readonly filters = input<readonly GridFilter[]>([]);
   /** The list's name ("Shown at"); without one, the toolbar says "80 games". */

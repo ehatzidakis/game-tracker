@@ -131,9 +131,9 @@ describe('CompanyPage', () => {
       'Cancelled thing, Cancelled',
       'Cancelled Port, Cancelled',
     ]);
-    // Cancelled covers are greyed out; the Platinum trophy sits on Elden Ring's.
+    // Cancelled covers are greyed out; the Platinum trophy is on Elden Ring's card.
     expect(el.querySelectorAll('[aria-label=Games] .dimmed').length).toBe(2);
-    expect(el.querySelectorAll('[aria-label=Games] app-cover svg').length).toBe(1);
+    expect(el.querySelectorAll('[aria-label=Games] li svg').length).toBe(1);
   });
 
   it('filters the grid by what the company did, all games to start', async () => {

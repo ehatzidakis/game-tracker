@@ -14,6 +14,7 @@ import { countdown, today } from '../../core/dates';
 import { BrowseService } from '../../core/browse';
 import { EventsService } from '../../core/events.service';
 import { LibraryService } from '../../core/library.service';
+import { NamesService } from '../../core/names';
 import { titleMatcher } from '../../core/title-search';
 import { Cover } from '../../shared/cover';
 import { EventArt } from '../../shared/event-art';
@@ -85,6 +86,8 @@ export class CalendarPage {
   private readonly router = inject(Router);
   private readonly events = inject(EventsService);
   private readonly eventSheet = inject(EventSheet);
+  /** Settings → Game names: hidden, what's under them moves onto the covers. */
+  protected readonly names = inject(NamesService);
   private readonly today = today();
 
   private readonly allGroups = computed(() =>
@@ -176,6 +179,13 @@ export class CalendarPage {
   );
   /** With cards: three or four a row, remembered on this device. */
   protected readonly columns = signal(remembered<'3' | '4'>('calendar-columns', '3', ['3', '4']));
+
+  /** Rows sit as close as columns when nothing is written under the covers. */
+  protected readonly gridClass = computed(() => {
+    const dense = this.columns() === '4';
+    if (!this.names.shown()) return dense ? 'grid grid-cols-4 gap-2' : 'grid grid-cols-3 gap-3';
+    return dense ? 'grid grid-cols-4 gap-x-2 gap-y-4' : 'grid grid-cols-3 gap-x-3 gap-y-5';
+  });
 
   protected toggleView(): void {
     const cards = !this.cardView();

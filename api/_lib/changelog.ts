@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-11-30-hide-names',
+    date: '2026-11-30',
+    title: 'Hide game names',
+    summary: 'Show just the covers: turn off game names in Settings.',
+    items: [
+      'Settings → Covers → Game names. Off, dates and other details move onto the covers.',
+      'Your rating now shows on a card only when Completed is sorted by Rating, right under the OpenCritic score.',
+    ],
+  },
+  {
     id: '2026-11-30-themes',
     date: '2026-11-30',
     title: 'Try out the new themes!',

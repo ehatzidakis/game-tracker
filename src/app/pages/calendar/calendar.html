@@ -108,11 +108,12 @@
          month headers: each date says its month, and its year when it isn't this one). A game:
          pre-ordered top left, its release alert top right, how long until it's out bottom left
          (blue for the next one); under it, its name, then the date and Owned / Playing / DLC. An
-         event: its logo and how long until it starts; under it, its name, day and time. -->
+         event: its logo and how long until it starts; under it, its name, day and time. With names
+         hidden (Settings), what's under a card is on its foot instead. -->
     @let dense = columns() === '4';
     <ul
       class="mt-5"
-      [class]="dense ? 'grid grid-cols-4 gap-x-2 gap-y-4' : 'grid grid-cols-3 gap-x-3 gap-y-5'"
+      [class]="gridClass()"
     >
       @for (item of cardItems(); track item.id) {
         @if (item.type === 'event') {
@@ -123,7 +124,7 @@
               class="block active:opacity-70"
               [attr.aria-label]="event.title + ', ' + eventWhen(event, item.date)"
             >
-              <div class="relative">
+              <div class="relative overflow-hidden rounded-md">
                 <app-event-art
                   class="aspect-3/4 rounded-md"
                   fit="contain"
@@ -131,29 +132,46 @@
                   [kind]="event.kind"
                   [iconSize]="dense ? 40 : 56"
                 />
-                @if (eventBadge(item.date); as left) {
-                  <span
-                    class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
-                    aria-hidden="true"
-                    >{{ left }}</span
-                  >
-                }
+                <div class="cover-bottom" aria-hidden="true">
+                  <div class="cover-badges">
+                    @if (eventBadge(item.date); as left) {
+                      <span
+                        class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                        aria-hidden="true"
+                        >{{ left }}</span
+                      >
+                    }
+                  </div>
+                  @if (!names.shown()) {
+                    <div class="cover-foot">
+                      @if (!event.logoId) {
+                        <p class="foot-name">{{ event.title }}</p>
+                      }
+                      <p>{{ cardDay(item.date) }}</p>
+                      @if (eventTime(event); as time) {
+                        <p>{{ time }}</p>
+                      }
+                    </div>
+                  }
+                </div>
               </div>
-              <p
-                class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal"
-                aria-hidden="true"
-              >
-                {{ event.title }}
-              </p>
-              <p
-                class="num mt-0.5 text-[12px] leading-4 tracking-normal text-muted"
-                aria-hidden="true"
-              >
-                {{ cardDay(item.date) }}
-                @if (eventTime(event); as time) {
-                  <br />{{ time }}
-                }
-              </p>
+              @if (names.shown()) {
+                <p
+                  class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal"
+                  aria-hidden="true"
+                >
+                  {{ event.title }}
+                </p>
+                <p
+                  class="num mt-0.5 text-[12px] leading-4 tracking-normal text-muted"
+                  aria-hidden="true"
+                >
+                  {{ cardDay(item.date) }}
+                  @if (eventTime(event); as time) {
+                    <br />{{ time }}
+                  }
+                </p>
+              }
             </a>
           </li>
         } @else {
@@ -189,30 +207,44 @@
                     <svg lucideBell [size]="dense ? 13 : 15" [strokeWidth]="2"></svg>
                   </span>
                 }
-                @if (countdown(game); as c) {
-                  <span
-                    class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
-                    [class.text-accent]="game.igdbId === nextId()"
-                    aria-hidden="true"
-                    >{{ badge(c) }}</span
-                  >
-                }
+                <div class="cover-bottom" aria-hidden="true">
+                  <div class="cover-badges">
+                    @if (countdown(game); as c) {
+                      <span
+                        class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                        [class.text-accent]="game.igdbId === nextId()"
+                        aria-hidden="true"
+                        >{{ badge(c) }}</span
+                      >
+                    }
+                  </div>
+                  @if (!names.shown()) {
+                    <div class="cover-foot">
+                      <p>{{ cardDate(game) }}</p>
+                      @if (coverLabel(game); as label) {
+                        <p class="text-white/80">{{ label }}</p>
+                      }
+                    </div>
+                  }
+                </div>
               </app-cover>
-              <p
-                class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal"
-                aria-hidden="true"
-              >
-                {{ game.name }}
-              </p>
-              <p
-                class="num mt-0.5 line-clamp-2 text-[12px] leading-4 tracking-normal text-muted"
-                aria-hidden="true"
-              >
-                {{ cardDate(game) }}
-                @if (coverLabel(game); as label) {
-                  · {{ label }}
-                }
-              </p>
+              @if (names.shown()) {
+                <p
+                  class="mt-1.5 line-clamp-2 text-[13px] leading-4 tracking-normal"
+                  aria-hidden="true"
+                >
+                  {{ game.name }}
+                </p>
+                <p
+                  class="num mt-0.5 line-clamp-2 text-[12px] leading-4 tracking-normal text-muted"
+                  aria-hidden="true"
+                >
+                  {{ cardDate(game) }}
+                  @if (coverLabel(game); as label) {
+                    · {{ label }}
+                  }
+                </p>
+              }
             </a>
           </li>
         }

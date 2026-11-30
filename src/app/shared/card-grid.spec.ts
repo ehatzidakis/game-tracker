@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { NamesService } from '../core/names';
 import { CardGrid, eventDateLine, type GridCard, type GridFilter } from './card-grid';
 
 const cards: GridCard[] = Array.from({ length: 23 }, (_, i) => ({
@@ -53,6 +54,25 @@ describe('CardGrid', () => {
     expect(labels[4]).toBe('Game 4, 2020, Completed, Platinum');
     expect(el.querySelectorAll('li')[4].querySelector('svg')).not.toBeNull();
     expect(el.querySelectorAll('.dimmed').length).toBe(1);
+  });
+
+  it('names hidden: what a card says is on its foot, and events with no logo keep their name', async () => {
+    const { el, fixture } = await render();
+    expect(el.querySelector('.cover-foot')).toBeNull();
+    TestBed.inject(NamesService).set(false);
+    fixture.componentRef.setInput('cards', [
+      cards[4],
+      { ...cards[6], event: { logoId: 'abc', kind: 'other' } },
+      { ...cards[7], name: 'Games night', event: { logoId: null, kind: 'other' } },
+    ]);
+    await fixture.whenStable();
+    const feet = [...el.querySelectorAll('li')].map((li) =>
+      [...li.querySelectorAll('.cover-foot p')].map(text),
+    );
+    expect(feet).toEqual([['2020', 'Completed'], ['2020'], ['Games night', '2020']]);
+    // Nothing is left under the cards.
+    expect(el.querySelectorAll('li a > p').length).toBe(0);
+    TestBed.inject(NamesService).set(true);
   });
 
   it('filters by the menu, leaving out empty filters and grouping the rest', async () => {
