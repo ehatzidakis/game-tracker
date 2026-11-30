@@ -40,7 +40,7 @@ that list without going back to it each time, the way you'd flick through photos
   - surviving a reload (if the app reloads on a game, swiping is off until you open a game from a
     list again);
   - showing the next game beside the current one while you drag;
-  - a "4 of 23" counter (my call; easy to add later).
+  - a "4 of 23" counter (my call; added at your request on 2026-11-30, see DESIGN.md).
 - **Anti-goals:**
   - a swipe that fights vertical scrolling: scrolling down a game's page must feel exactly as it
     does now;
@@ -84,7 +84,7 @@ roughly twice the work.
 - **Events are skipped:** a Calendar list swipes between its games only, not into event pages.
 - **Loading ahead:** the games on either side are loaded in the background, so the next page's
   details and artwork are usually ready.
-- **No indicator:** no dots and no counter.
+- **No indicator:** no dots. (A counter was added on 2026-11-30.)
 
 ## Left to the builder
 

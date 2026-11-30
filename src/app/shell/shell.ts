@@ -83,6 +83,8 @@ export class Shell {
   private readonly router = inject(Router);
   private readonly pageTitle = inject(PageTitle);
   private readonly browse = inject(BrowseService);
+  /** On a game's page opened from a list: which game of how many (swiping moves through them). */
+  protected readonly place = computed(() => (this.route().hero ? this.browse.place() : null));
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
   private readonly frame = viewChild.required<ElementRef<HTMLElement>>('frame');
   /** Started here so a saved wallpaper shows from the first screen. */

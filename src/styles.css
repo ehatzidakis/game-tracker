@@ -621,6 +621,15 @@ dialog.sheet[open]::backdrop {
   transition: transform 150ms ease;
 }
 
+/* The game page's place in its list (12/43), opposite Back: the same glass, a little more solid
+   since it holds small text, so it reads over bright artwork. */
+.place-glass {
+  background: rgb(var(--glass, 36 36 38) / 0.8);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 0.5px solid rgb(255 255 255 / 0.16);
+}
+
 /*
  * The small dark badges on covers (score, HLTB, physical copy, release date). They're 70–75%
  * black already, so a light blur under them only softens the art a little. It's kept on iPhone,

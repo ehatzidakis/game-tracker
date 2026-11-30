@@ -59,6 +59,28 @@ describe('BrowseService', () => {
     expect(browse.neighbours(2)).toEqual({ prev: null, next: null });
   });
 
+  it('says where you are in the list, following swipes', () => {
+    const { browse, land } = setup();
+    expect(browse.place()).toBeNull();
+    browse.start([7, 8, 9], 8, '/library');
+    land('/game/8');
+    expect(browse.place()).toEqual({ at: 2, of: 3 });
+    browse.moved(9);
+    land('/game/9');
+    expect(browse.place()).toEqual({ at: 3, of: 3 });
+    // A DLC link leaves the list.
+    land('/game/20');
+    expect(browse.place()).toBeNull();
+  });
+
+  it('has no place in a list of one, or for a game not in it', () => {
+    const { browse } = setup();
+    browse.start([7], 7, '/library');
+    expect(browse.place()).toBeNull();
+    browse.start([7, 8], 9, '/library');
+    expect(browse.place()).toBeNull();
+  });
+
   it('says which game to show after Back, once, and only after a swipe', () => {
     const { browse, land } = setup();
     browse.start([1, 2, 3], 1, '/library');

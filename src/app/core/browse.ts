@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 
 /**
@@ -16,11 +16,14 @@ export class BrowseService {
   private fromUrl: string | null = null;
   private tapped: number | null = null;
   private last: number | null = null;
+  private readonly spot = signal<{ at: number; of: number } | null>(null);
+  /** Where you are in the list (from 1), for the game page's counter; null if there's no list. */
+  readonly place = this.spot.asReadonly();
 
   constructor() {
     inject(Router).events.subscribe((event) => {
       if (event instanceof NavigationEnd && this.current !== null) {
-        if (!onGame(event.urlAfterRedirects, this.current)) this.current = null;
+        if (!onGame(event.urlAfterRedirects, this.current)) this.setCurrent(null);
       }
     });
   }
@@ -28,7 +31,7 @@ export class BrowseService {
   /** You tapped `id` in a list showing `ids`, at the address `fromUrl`. */
   start(ids: readonly number[], id: number, fromUrl: string): void {
     this.ids = [...ids];
-    this.current = id;
+    this.setCurrent(id);
     this.fromUrl = fromUrl;
     this.tapped = id;
     this.last = id;
@@ -43,8 +46,15 @@ export class BrowseService {
 
   /** A swipe moved you to `id`. */
   moved(id: number): void {
-    this.current = id;
+    this.setCurrent(id);
     this.last = id;
+  }
+
+  private setCurrent(id: number | null): void {
+    this.current = id;
+    const at = id === null ? -1 : this.ids.indexOf(id);
+    // A list of one has nothing to swipe to, so it has no counter.
+    this.spot.set(at >= 0 && this.ids.length > 1 ? { at: at + 1, of: this.ids.length } : null);
   }
 
   /**

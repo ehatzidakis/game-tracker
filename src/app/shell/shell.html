@@ -57,12 +57,23 @@
             <svg lucideChevronLeft [size]="26" [strokeWidth]="2.25" class="-ml-0.5"></svg>
           </button>
           <p
-            class="pointer-events-none absolute inset-x-16 truncate text-center text-[17px] font-bold transition-opacity duration-200"
+            class="pointer-events-none absolute truncate text-center text-[17px] font-bold transition-opacity duration-200"
+            [class]="place() ? 'inset-x-22' : 'inset-x-16'"
             [class.opacity-0]="!titleShown()"
             [attr.aria-hidden]="!titleShown()"
           >
             {{ title() }}
           </p>
+          <!-- Where you are in the list you're swiping through; opposite Back, and stays there as
+               the page scrolls or slides. -->
+          @if (place(); as p) {
+            <p
+              class="place-glass num pointer-events-none absolute right-3 rounded-full px-2.5 py-1.5 text-[13px] leading-4 font-semibold text-white"
+            >
+              <span aria-hidden="true">{{ p.at }}<span class="text-white/75">/{{ p.of }}</span></span>
+              <span class="sr-only">Game {{ p.at }} of {{ p.of }} in your list</span>
+            </p>
+          }
         </div>
       </header>
     } @else {
