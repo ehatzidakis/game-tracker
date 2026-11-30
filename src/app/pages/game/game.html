@@ -15,13 +15,11 @@
 
 <article>
   <!-- Artwork, full width under the see-through top bar, fading into the page. -->
-  <div class="relative -mx-4 h-75 overflow-hidden bg-group">
+  <div class="hero-art relative -mx-4 h-75 overflow-hidden bg-group">
     @if (heroUrl(); as url) {
       <img [src]="url" alt="" class="size-full object-cover" />
     }
-    <div
-      class="absolute inset-0 bg-[linear-gradient(to_top,#000_0%,rgb(0_0_0/0.55)_35%,rgb(0_0_0/0)_70%)]"
-    ></div>
+    <div class="hero-fade absolute inset-0"></div>
     <div class="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-black/50 to-transparent"></div>
   </div>
 

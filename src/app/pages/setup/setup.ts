@@ -31,7 +31,7 @@ import {
   imports: [Cover, Wordmark, LucideCheck, LucideTrophy],
   template: `
     <main
-      class="min-h-dvh bg-ground px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-[calc(env(safe-area-inset-bottom)+96px)]"
+      class="min-h-dvh px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-[calc(env(safe-area-inset-bottom)+96px)]"
     >
       <div class="flex min-h-11 items-center justify-between">
         <app-wordmark class="text-[20px] leading-6 font-bold" />

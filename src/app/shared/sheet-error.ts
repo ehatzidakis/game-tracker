@@ -48,7 +48,7 @@ export class SheetError {
   host: { class: 'block' },
   template: `
     <p
-      class="sheet-error mb-2 flex items-center gap-2.5 rounded-[14px] bg-[rgb(44_44_46/0.94)] px-4 py-3 text-[15px] leading-5 shadow-[0_8px_28px_rgb(0_0_0/0.5)] backdrop-blur-xl"
+      class="sheet-error mb-2 flex items-center gap-2.5 rounded-[14px] bg-sheet px-4 py-3 text-[15px] leading-5 shadow-[0_8px_28px_rgb(0_0_0/0.5)] backdrop-blur-xl"
       role="alert"
     >
       <svg lucideCircleAlert [size]="20" class="shrink-0 text-danger" aria-hidden="true"></svg>

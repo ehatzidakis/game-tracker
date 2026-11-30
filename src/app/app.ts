@@ -15,7 +15,7 @@ import { AppUpdate } from './core/app-update';
       class="ios-strip fixed inset-x-0 top-0 z-50 h-3 bg-ground pointer-events-none"
       aria-hidden="true"
     >
-      <!-- With a wallpaper, the same picture, so the strip still can't be seen. -->
+      <!-- With a wallpaper or a gradient theme, the same picture, so the strip still can't be seen. -->
       <div class="wall-img"></div>
     </div>
     @if (!ready()) {

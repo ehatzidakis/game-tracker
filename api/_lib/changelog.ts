@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-11-30-themes',
+    date: '2026-11-30',
+    title: 'Try out the new themes!',
+    summary: 'Fill the whole app with colour: Synthwave, Inferno, Toxic, RGB and more.',
+    items: [
+      'Themes: Arcade, Synthwave, Plasma, Frost, Toxic, Inferno, Treasure and RGB. Each is a colour gradient behind the whole screen, with its own accent. Settings → Background → Theme.',
+      'Arcade, until now one flat colour, is a gradient too, and game pages and sheets take the theme’s colours.',
+      'Charcoal and Midnight are gone. If you used one, your app is now Black.',
+    ],
+  },
+  {
     id: '2026-11-28-swipe-games',
     date: '2026-11-28',
     title: 'Swipe through your games',

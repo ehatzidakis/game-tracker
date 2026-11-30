@@ -108,11 +108,9 @@
   </p>
 </section>
 
-<!-- Background: three rows, so the choices only take room when you're choosing. Colour opens a
-     picker (the iPhone's own menu; the app's sheet elsewhere, with each colour's hint), the
-     swatch beside it showing the one in use. Wallpaper (pages/wallpaper) and Game art
-     (pages/art) open their own screens; only one picture shows at a time. All are kept on this
-     device and apply at once. -->
+<!-- Background: the theme (pages/theme), a wallpaper (pages/wallpaper) and game art (pages/art),
+     each on its own screen; only one picture shows at a time. All are kept on this device and
+     apply at once. -->
 <section aria-labelledby="ground-title">
   <h2 id="ground-title" class="section-title">
     <span class="section-icon" aria-hidden="true"><svg lucidePalette [size]="17" [strokeWidth]="2.25"></svg></span>
@@ -120,42 +118,27 @@
   </h2>
   <div class="grouped" style="--sep-inset: 60px">
     @let g = currentGround();
-    <label class="row">
-      <span class="sr-only">Background colour</span>
+    <a routerLink="/settings/theme" class="row">
+      <!-- The theme in use: its background, with a list and its accent on it. -->
       <span
         class="relative size-8 shrink-0 overflow-hidden rounded-lg ring-[0.5px] ring-white/20"
-        [style.background]="g.ground"
+        [attr.data-ground]="g.key"
         aria-hidden="true"
       >
-        <span
-          class="absolute inset-x-1.25 bottom-1.25 h-2.5 rounded-[3px]"
-          [style.background]="g.group"
-        >
-          @if (g.accent) {
-            <span
-              class="absolute top-0.75 left-0.75 size-1 rounded-full"
-              [style.background]="g.accent"
-            ></span>
-          }
+        <span class="theme-tile absolute inset-0"></span>
+        <span class="absolute inset-x-1.25 bottom-1.25 h-2.5 rounded-[3px] bg-group">
+          <span class="absolute top-0.75 left-0.75 size-1 rounded-full bg-accent"></span>
         </span>
       </span>
-      <span class="flex-1" aria-hidden="true">Colour</span>
-      <span class="relative flex items-center text-muted">
-        <!-- 16px or more so iOS doesn't zoom in when it opens. -->
-        <select
-          sheetPicker
-          class="appearance-none bg-transparent pr-5 text-right text-[17px] outline-none"
-          (change)="setGround($event)"
-        >
-          @for (o of grounds; track o.key) {
-            <option [value]="o.key" [selected]="o.key === g.key" [attr.data-hint]="o.hint">
-              {{ o.label }}
-            </option>
-          }
-        </select>
-        <svg lucideChevronsUpDown [size]="15" class="pointer-events-none absolute right-0"></svg>
-      </span>
-    </label>
+      <span class="flex-1">Theme</span>
+      <span class="row-value">{{ g.label }}</span>
+      <svg
+        lucideChevronRight
+        [size]="18"
+        [strokeWidth]="2.25"
+        class="-mr-1 shrink-0 text-faint"
+      ></svg>
+    </a>
 
     <a routerLink="/settings/wallpaper" class="row">
       <span

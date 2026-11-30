@@ -108,7 +108,7 @@ export class ChoiceSheet {
       @if (sheet.request(); as req) {
         <!-- iOS action sheet: the choices in one rounded group, Cancel in its own. -->
         <div class="px-2 pb-[max(env(safe-area-inset-bottom),8px)]">
-          <div class="grouped rounded-[14px]! bg-[rgb(44_44_46/0.94)]! backdrop-blur-xl">
+          <div class="grouped rounded-[14px]! bg-sheet! backdrop-blur-xl">
             <h2
               id="choice-sheet-title"
               class="truncate px-4 py-3.5 text-center text-[13px] leading-4.5 text-muted"
@@ -155,7 +155,7 @@ export class ChoiceSheet {
               }
             </div>
           </div>
-          <div class="grouped mt-2 rounded-[14px]! bg-[rgb(44_44_46/0.94)]! backdrop-blur-xl">
+          <div class="grouped mt-2 rounded-[14px]! bg-sheet! backdrop-blur-xl">
             <button
               type="button"
               class="row min-h-14.25! justify-center text-[17px] font-semibold text-accent-raised"

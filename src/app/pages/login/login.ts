@@ -15,7 +15,7 @@ const MESSAGES: Record<string, string> = {
   selector: 'app-login',
   imports: [Wordmark],
   template: `
-    <main class="grid min-h-dvh place-items-center bg-ground px-4">
+    <main class="grid min-h-dvh place-items-center px-4">
       <form class="w-full max-w-sm" (submit)="signIn($event)">
         <div class="text-center">
           <img

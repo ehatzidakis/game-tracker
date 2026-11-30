@@ -13,9 +13,10 @@
          by that screen's Blur and Brightness sliders (core/backdrop.ts). It stays still while the page scrolls. It starts below a
          tab screen's top (which is solid), so there's no edge, and the game screen, which has
          its own artwork, hides it. -->
-    <!-- A wallpaper (Settings → Wallpaper): the picture behind the whole app, from the very top
-         (core/wallpaper.ts). The game screen has its own artwork, so it hides it. -->
-    <div class="wall-layer" [class.hidden]="route().hero" aria-hidden="true">
+    <!-- A wallpaper (Settings → Wallpaper, core/wallpaper.ts) or a gradient theme (Settings →
+         Theme, core/ground.ts) behind the whole app, from the very top. The game screen has its
+         own artwork, so it hides a wallpaper; a theme fills the page under the artwork. -->
+    <div class="wall-layer" [class.on-hero]="route().hero" aria-hidden="true">
       <div class="wall-img"></div>
     </div>
     @if (backdrop.url(); as art) {

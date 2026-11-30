@@ -27,7 +27,7 @@ import { PushService } from '../../core/push.service';
 import { ToastService } from '../../core/toast.service';
 import { BackdropService } from '../../core/backdrop';
 import { WallpaperService } from '../../core/wallpaper';
-import { GROUNDS, GroundService, type Ground } from '../../core/ground';
+import { GROUNDS, GroundService } from '../../core/ground';
 import { subscribeUrl } from '../../core/calendar-link';
 import { isAndroid } from '../../core/platform';
 import { changelogDate, WhatsNew } from '../../core/whats-new';
@@ -66,9 +66,8 @@ export class SettingsPage {
   protected readonly auth = inject(AuthService);
   protected readonly library = inject(LibraryService);
   protected readonly push = inject(PushService);
-  /** The background, chosen here and kept on this device. */
+  /** The theme (its own screen, pages/theme), kept on this device. */
   protected readonly ground = inject(GroundService);
-  protected readonly grounds = GROUNDS;
   protected readonly currentGround = computed(
     () => GROUNDS.find((g) => g.key === this.ground.current()) ?? GROUNDS[0],
   );
@@ -92,10 +91,6 @@ export class SettingsPage {
   protected readonly psnGames = this.psn;
   /** Checking or removing the PlayStation link. */
   protected readonly psnBusy = signal(false);
-
-  protected setGround(event: Event): void {
-    this.ground.set((event.target as HTMLSelectElement).value as Ground);
-  }
 
   protected async linkPsn(event: Event, field: HTMLInputElement): Promise<void> {
     event.preventDefault();

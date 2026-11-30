@@ -94,6 +94,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/whats-new/whats-new').then((m) => m.WhatsNewPage),
       },
       {
+        path: 'settings/theme',
+        title: 'Theme · Questloggd',
+        data: { title: 'Theme', back: true },
+        loadComponent: () => import('./pages/theme/theme').then((m) => m.ThemePage),
+      },
+      {
         path: 'settings/wallpaper',
         title: 'Wallpaper · Questloggd',
         data: { title: 'Wallpaper', back: true },

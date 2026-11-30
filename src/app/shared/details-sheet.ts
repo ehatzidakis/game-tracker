@@ -286,7 +286,7 @@ export function parsePrice(text: string): number | null | undefined {
           (input)="err.touched($event)"
           (click)="err.touched($event)"
         >
-          <div class="grouped rounded-[14px]! bg-[rgb(44_44_46/0.94)]! backdrop-blur-xl">
+          <div class="grouped rounded-[14px]! bg-sheet! backdrop-blur-xl">
             <h2
               id="details-sheet-title"
               class="px-4 pt-3.5 pb-1 text-center text-[13px] leading-4.5 text-muted"
@@ -531,7 +531,7 @@ export function parsePrice(text: string): number | null | undefined {
           @let extras = req.extras;
           @if (extras?.scores || extras?.action) {
             <!-- Scores: for the few games OpenCritic matches wrong (old ones, some editions). -->
-            <div class="grouped mt-2 rounded-[14px]! bg-[rgb(44_44_46/0.94)]! backdrop-blur-xl">
+            <div class="grouped mt-2 rounded-[14px]! bg-sheet! backdrop-blur-xl">
               <h3 class="px-4 pt-3 pb-1 text-[13px] leading-4.5 text-muted">Scores</h3>
               @if (extras?.scores; as scores) {
                 <!-- Each score, then how many it's from (shown as the card's caption). -->
@@ -626,7 +626,7 @@ export function parsePrice(text: string): number | null | undefined {
           @if (extras?.hltbUrl; as hltbUrl) {
             <!-- HowLongToBeat has no API: its page is a tap away, its times typed in here. -->
             @let times = req.initial.hltb;
-            <div class="grouped mt-2 rounded-[14px]! bg-[rgb(44_44_46/0.94)]! backdrop-blur-xl">
+            <div class="grouped mt-2 rounded-[14px]! bg-sheet! backdrop-blur-xl">
               <a [href]="hltbUrl" target="_blank" rel="noopener" class="row text-accent-raised">
                 <img src="icons/hltb.png" alt="" class="size-5 shrink-0 rounded-sm" />
                 <span class="flex-1">HowLongToBeat</span>
@@ -681,7 +681,7 @@ export function parsePrice(text: string): number | null | undefined {
             <div class="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                class="grouped min-h-14.25 rounded-[14px]! bg-[rgb(44_44_46/0.94)]! text-[17px] text-accent-raised backdrop-blur-xl active:bg-pressed!"
+                class="grouped min-h-14.25 rounded-[14px]! bg-sheet! text-[17px] text-accent-raised backdrop-blur-xl active:bg-pressed!"
                 (click)="sheet.finish(null)"
               >
                 {{ req.dismiss }}

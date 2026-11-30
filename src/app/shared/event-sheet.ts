@@ -169,7 +169,7 @@ export class EventSheet {
           (input)="err.touched($event)"
           (click)="err.touched($event)"
         >
-          <div class="grouped rounded-[14px]! bg-[rgb(44_44_46/0.94)]! backdrop-blur-xl">
+          <div class="grouped rounded-[14px]! bg-sheet! backdrop-blur-xl">
             <h2
               id="event-sheet-title"
               class="px-4 pt-3.5 pb-3 text-center text-[13px] leading-4.5 font-semibold text-muted"
@@ -312,7 +312,7 @@ export class EventSheet {
             }
           </div>
           @if (req.event) {
-            <div class="grouped mt-2 rounded-[14px]! bg-[rgb(44_44_46/0.94)]! backdrop-blur-xl">
+            <div class="grouped mt-2 rounded-[14px]! bg-sheet! backdrop-blur-xl">
               <button
                 type="button"
                 class="row min-h-12.5! justify-center text-[17px] text-danger"
@@ -331,7 +331,7 @@ export class EventSheet {
             <div class="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                class="grouped min-h-14.25 rounded-[14px]! bg-[rgb(44_44_46/0.94)]! text-[17px] text-accent-raised backdrop-blur-xl active:bg-pressed!"
+                class="grouped min-h-14.25 rounded-[14px]! bg-sheet! text-[17px] text-accent-raised backdrop-blur-xl active:bg-pressed!"
                 (click)="sheet.finish(null)"
               >
                 Cancel

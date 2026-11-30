@@ -28,6 +28,8 @@
   --color-accent-fill: #2462e8;
   --color-danger: #ff453a;
   --color-fill: rgb(118 118 128 / 0.24);
+  /* Bottom sheets' cards, over the dimmed page. */
+  --color-sheet: rgb(44 44 46 / 0.94);
 
   --text-large-title: 34px;
   --text-large-title--line-height: 41px;
@@ -35,58 +37,249 @@
 }
 
 /*
- * Other backgrounds, chosen in Settings → Background (core/ground.ts) and kept on this device.
- * Each moves the ground and the greys stepped up from it (lists, sheets, pressed rows) together,
- * so lists still read against the page and text stays at 4.5:1 or more everywhere. Black is the
- * @theme values above. All stay dark: the status bar is always black in the home-screen app.
+ * Themes, chosen in Settings → Theme (core/ground.ts) and kept on this device. Black is the
+ * @theme values above, and Slate is as plain; the rest are gradients (--theme-image) that fill the
+ * whole screen behind everything, drawn by .wall-img below. They start black at the very top, to
+ * meet the iPhone's status bar (always black in the home-screen app), and the colour grows from
+ * there. Each has its own lists, sheets, tab bar and accent: colour only, no glowing outlines,
+ * nothing borrowed from a console's interface. Text keeps 4.5:1 or more everywhere, also straight
+ * on the gradient's brightest part.
+ *
+ * On any element, not just <html>: the Theme screen's tiles show each theme with its own tokens.
  */
-:root[data-ground='charcoal'] {
-  --color-ground: #0e0e10;
-  --color-group: #1f1f22;
-  --color-raised: #2e2e31;
-  --color-pressed: #3c3c40;
-}
-/* A hint of the accent's hue, kept low so it never reads as a blue screen. */
-:root[data-ground='midnight'] {
-  --color-ground: #080b12;
-  --color-group: #1a1f2b;
-  --color-raised: #262c3a;
-  --color-pressed: #323a4b;
+[data-ground] {
+  --color-ground: #000000;
+  --color-group: #1c1c1e;
+  --color-raised: #2c2c2e;
+  --color-pressed: #3a3a3c;
+  --color-sep: rgb(84 84 88 / 0.65);
+  --color-muted: #98989f;
+  --color-faint: #48484a;
+  --color-fill: rgb(118 118 128 / 0.24);
+  --color-accent: #4c86ff;
+  --color-accent-raised: #6a9bff;
+  --color-accent-fill: #2462e8;
+  --color-danger: #ff453a;
+  --color-sheet: rgb(44 44 46 / 0.94);
+  --theme-image: none;
 }
 /* Slate: a cool blue-grey; lists and sheets keep its tint. Blue and red text on lists 4.51:1. */
-:root[data-ground='slate'] {
+[data-ground='slate'] {
   --color-ground: #16181c;
   --color-group: #22252b;
   --color-raised: #2d3037;
   --color-pressed: #3a3d45;
 }
-/*
- * Arcade: the one loud option, opt-in. A deep grape page with lists in the same hue, and the
- * accent swapped from blue to hot pink everywhere (links, tabs, switches, selected segments).
- * Colour only: no glow or neon effects, and nothing borrowed from a console's interface.
- * Pink text 6.1:1 on lists, 5.4:1 on sheets (raised pink 6.3:1); white on pink fill 5.6:1;
- * lavender secondary text 7.5:1 on lists, 6.6:1 on sheets.
- */
-:root[data-ground='arcade'] {
+/* Arcade: grape with a hot pink corner; pink accent. */
+[data-ground='arcade'] {
   --color-ground: #120a1f;
   --color-group: #231736;
   --color-raised: #2f2047;
   --color-pressed: #3d2b5b;
-  --color-sep: rgb(132 104 184 / 0.5);
-  --color-muted: #b4a6d0;
-  --color-faint: #54447a;
-  --color-fill: rgb(150 112 220 / 0.24);
-  --color-accent: #ff5cc6;
-  --color-accent-raised: #ff7ad2;
+  --color-sep: rgb(150 120 210 / 0.45);
+  --color-muted: #c2b4de;
+  --color-faint: #5d4c86;
+  --color-fill: rgb(150 112 220 / 0.16);
+  --color-accent: #ff8fd8;
+  --color-accent-raised: #ff97db;
   --color-accent-fill: #c4137f;
-  --color-danger: #ff5c52;
+  --color-danger: #ff8a86;
+  --color-sheet: rgb(47 32 71 / 0.94);
+  --glass: 47 32 71;
+  --tab-line: rgb(255 151 219 / 0.22);
+  --tab-pill: rgb(255 143 216 / 0.16);
+  --theme-image:
+    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    radial-gradient(95% 42% at 100% 14%, rgb(96 32 170 / 0.75), transparent),
+    radial-gradient(110% 46% at 0% 100%, rgb(168 18 118 / 0.62), transparent),
+    radial-gradient(90% 40% at 100% 62%, rgb(58 40 160 / 0.55), transparent),
+    linear-gradient(#150a28, #1d0c36);
 }
-:root[data-ground='arcade'] .tab-bar {
-  background: rgb(46 30 72 / 0.74);
-  border-color: rgb(255 122 210 / 0.22);
+/* Synthwave: a night sky over a magenta and orange sunset; cyan accent. */
+[data-ground='synthwave'] {
+  --color-ground: #0f0a26;
+  --color-group: #1d173d;
+  --color-raised: #29214f;
+  --color-pressed: #372d66;
+  --color-sep: rgb(124 116 210 / 0.45);
+  --color-muted: #cbc7ec;
+  --color-faint: #564f8c;
+  --color-fill: rgb(120 116 220 / 0.16);
+  --color-accent: #5fdcff;
+  --color-accent-raised: #6fe0ff;
+  --color-accent-fill: #0b73a6;
+  --color-danger: #ff9a96;
+  --color-sheet: rgb(41 33 79 / 0.94);
+  --glass: 41 33 79;
+  --tab-line: rgb(111 224 255 / 0.22);
+  --tab-pill: rgb(95 220 255 / 0.16);
+  --theme-image:
+    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    radial-gradient(100% 26% at 50% 104%, rgb(226 92 30 / 0.3), transparent),
+    radial-gradient(140% 44% at 50% 100%, rgb(166 20 118 / 0.5), transparent),
+    radial-gradient(90% 40% at 0% 22%, rgb(44 44 160 / 0.6), transparent),
+    linear-gradient(#0d0a2c 20%, #24104c 70%, #35104e);
 }
-:root[data-ground='arcade'] .tab-pill {
-  background: rgb(255 92 198 / 0.16);
+/* Plasma: electric blue into violet; violet accent. */
+[data-ground='plasma'] {
+  --color-ground: #0a0b24;
+  --color-group: #171a3c;
+  --color-raised: #22264e;
+  --color-pressed: #2f3466;
+  --color-sep: rgb(116 124 220 / 0.45);
+  --color-muted: #b8bee8;
+  --color-faint: #4c528e;
+  --color-fill: rgb(112 124 230 / 0.16);
+  --color-accent: #c3b2ff;
+  --color-accent-raised: #c7b7ff;
+  --color-accent-fill: #6b43e0;
+  --color-danger: #ff8c8a;
+  --color-sheet: rgb(34 38 78 / 0.94);
+  --glass: 34 38 78;
+  --tab-line: rgb(199 183 255 / 0.22);
+  --tab-pill: rgb(195 178 255 / 0.16);
+  --theme-image:
+    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    radial-gradient(85% 38% at 0% 20%, rgb(14 88 200 / 0.6), transparent),
+    radial-gradient(95% 42% at 100% 52%, rgb(104 34 196 / 0.6), transparent),
+    radial-gradient(110% 40% at 0% 100%, rgb(10 110 170 / 0.55), transparent),
+    linear-gradient(#0a0c2a, #0f0c34);
+}
+/* Frost: deep navy into ice; ice-blue accent. */
+[data-ground='frost'] {
+  --color-ground: #06111c;
+  --color-group: #11212f;
+  --color-raised: #1a2e3f;
+  --color-pressed: #253e53;
+  --color-sep: rgb(110 160 190 / 0.4);
+  --color-muted: #bcd2df;
+  --color-faint: #42617a;
+  --color-fill: rgb(110 160 200 / 0.16);
+  --color-accent: #74dcff;
+  --color-accent-raised: #7fdfff;
+  --color-accent-fill: #0a72a0;
+  --color-danger: #ff9089;
+  --color-sheet: rgb(26 46 63 / 0.94);
+  --glass: 26 46 63;
+  --tab-line: rgb(127 223 255 / 0.22);
+  --tab-pill: rgb(116 220 255 / 0.16);
+  --theme-image:
+    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    radial-gradient(100% 40% at 100% 16%, rgb(16 96 150 / 0.65), transparent),
+    radial-gradient(130% 50% at 30% 100%, rgb(8 116 142 / 0.56), transparent),
+    radial-gradient(80% 34% at 0% 50%, rgb(30 60 130 / 0.5), transparent),
+    linear-gradient(#06131f, #08202f);
+}
+/* Toxic: black into acid green; green accent. */
+[data-ground='toxic'] {
+  --color-ground: #07110a;
+  --color-group: #142018;
+  --color-raised: #1e2d22;
+  --color-pressed: #2a3d2f;
+  --color-sep: rgb(110 170 120 / 0.38);
+  --color-muted: #bad4bf;
+  --color-faint: #456550;
+  --color-fill: rgb(110 180 120 / 0.16);
+  --color-accent: #8dff5e;
+  --color-accent-raised: #97ff6c;
+  --color-accent-fill: #2a7a1c;
+  --color-danger: #ff958c;
+  --color-sheet: rgb(30 45 34 / 0.94);
+  --glass: 30 45 34;
+  --tab-line: rgb(151 255 108 / 0.22);
+  --tab-pill: rgb(141 255 94 / 0.16);
+  --theme-image:
+    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    radial-gradient(100% 38% at 0% 18%, rgb(26 104 40 / 0.6), transparent),
+    radial-gradient(120% 48% at 100% 100%, rgb(62 130 10 / 0.54), transparent),
+    radial-gradient(80% 34% at 100% 56%, rgb(4 92 84 / 0.5), transparent),
+    linear-gradient(#07130b, #0a1f10);
+}
+/* Inferno: black into crimson and embers; orange accent. */
+[data-ground='inferno'] {
+  --color-ground: #150706;
+  --color-group: #281412;
+  --color-raised: #371e1a;
+  --color-pressed: #4a2a24;
+  --color-sep: rgb(190 120 100 / 0.38);
+  --color-muted: #e2c6bb;
+  --color-faint: #785048;
+  --color-fill: rgb(210 120 96 / 0.16);
+  --color-accent: #ffb476;
+  --color-accent-raised: #ffb97f;
+  --color-accent-fill: #bb4406;
+  --color-danger: #ff9a94;
+  --color-sheet: rgb(55 30 26 / 0.94);
+  --glass: 55 30 26;
+  --tab-line: rgb(255 185 127 / 0.22);
+  --tab-pill: rgb(255 180 118 / 0.16);
+  --theme-image:
+    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    radial-gradient(110% 30% at 50% 104%, rgb(220 92 10 / 0.34), transparent),
+    radial-gradient(130% 52% at 30% 100%, rgb(170 18 18 / 0.56), transparent),
+    radial-gradient(90% 38% at 100% 18%, rgb(130 18 34 / 0.65), transparent),
+    linear-gradient(#170707, #2a0a0a);
+}
+/* Treasure: dark bronze into gold; gold accent. */
+[data-ground='treasure'] {
+  --color-ground: #120d05;
+  --color-group: #241c10;
+  --color-raised: #322818;
+  --color-pressed: #443722;
+  --color-sep: rgb(180 150 96 / 0.38);
+  --color-muted: #dacbab;
+  --color-faint: #6e5c3c;
+  --color-fill: rgb(200 164 96 / 0.16);
+  --color-accent: #ffcf5c;
+  --color-accent-raised: #ffd369;
+  --color-accent-fill: #8f6200;
+  --color-danger: #ff9384;
+  --color-sheet: rgb(50 40 24 / 0.94);
+  --glass: 50 40 24;
+  --tab-line: rgb(255 211 105 / 0.22);
+  --tab-pill: rgb(255 207 92 / 0.16);
+  --theme-image:
+    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    radial-gradient(100% 40% at 100% 16%, rgb(120 84 10 / 0.65), transparent),
+    radial-gradient(130% 48% at 20% 100%, rgb(156 92 8 / 0.62), transparent),
+    radial-gradient(80% 34% at 0% 54%, rgb(110 40 16 / 0.5), transparent),
+    linear-gradient(#140e05, #231605);
+}
+/* RGB: a keyboard's red, violet, blue, teal and green down the screen; pale blue accent. */
+[data-ground='rgb'] {
+  --color-ground: #0c0c12;
+  --color-group: #1b1b25;
+  --color-raised: #272733;
+  --color-pressed: #353544;
+  --color-sep: rgb(140 140 170 / 0.4);
+  --color-muted: #c2c2d0;
+  --color-faint: #54546a;
+  --color-fill: rgb(140 140 180 / 0.16);
+  --color-accent: #9cc2ff;
+  --color-accent-raised: #a4c8ff;
+  --color-accent-fill: #2a62e0;
+  --color-danger: #ff8f8a;
+  --color-sheet: rgb(39 39 51 / 0.94);
+  --glass: 39 39 51;
+  --tab-line: rgb(164 200 255 / 0.22);
+  --tab-pill: rgb(156 194 255 / 0.16);
+  --theme-image:
+    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    radial-gradient(85% 36% at 0% 18%, rgb(170 16 52 / 0.65), transparent),
+    radial-gradient(90% 38% at 100% 34%, rgb(126 24 160 / 0.58), transparent),
+    radial-gradient(90% 38% at 0% 62%, rgb(22 60 190 / 0.6), transparent),
+    radial-gradient(100% 38% at 100% 80%, rgb(0 116 130 / 0.55), transparent),
+    radial-gradient(100% 32% at 0% 104%, rgb(16 126 50 / 0.6), transparent),
+    linear-gradient(#0b0b13, #0e0e18);
+}
+/* A small picture of a theme (Settings and the Theme screen), inside an element with its
+   data-ground. */
+.theme-tile {
+  background: var(--theme-image) no-repeat var(--color-ground);
+}
+/* Lists and cards keep an edge where the gradient comes close to their own colour. */
+:root[data-gradient] .grouped {
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
 }
 
 @layer base {
@@ -418,7 +611,7 @@ dialog.sheet[open]::backdrop {
 
 /* Round frosted button on the top bar (Back), the same glass as the tab bar. */
 .glass-button {
-  background: rgb(36 36 38 / 0.62);
+  background: rgb(var(--glass, 36 36 38) / 0.62);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   backdrop-filter: blur(20px) saturate(180%);
   border: 0.5px solid rgb(255 255 255 / 0.16);
@@ -460,10 +653,10 @@ dialog.sheet[open]::backdrop {
   bottom: var(--tab-bar-bottom);
   border-radius: 999px;
   /* Solid enough that a page changing underneath doesn't show through as a flicker. */
-  background: rgb(36 36 38 / 0.74);
+  background: rgb(var(--glass, 36 36 38) / 0.74);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
-  border: 0.5px solid rgb(255 255 255 / 0.14);
+  border: 0.5px solid var(--tab-line, rgb(255 255 255 / 0.14));
   box-shadow:
     0 12px 32px rgb(0 0 0 / 0.5),
     inset 0 0.5px 0 rgb(255 255 255 / 0.18);
@@ -483,7 +676,7 @@ dialog.sheet[open]::backdrop {
   left: 4px;
   width: calc((100% - 8px) / 4);
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.1);
+  background: var(--tab-pill, rgb(255 255 255 / 0.1));
   /* No will-change: kept on a layer of its own, iOS sometimes left it drawn under the old tab
      after the app came back (Library highlighted, Calendar coloured). Without it, it's painted with
      the labels at rest; the browser still gives it a layer while it slides. */
@@ -588,7 +781,8 @@ dialog.sheet[open]::backdrop {
  * instead, lined up with it from the frame's top-left: a tab screen's top (.pinned-wall, added by
  * shared/pinned-top.ts) with the fade under it, the band while that top is away (.tab-top-fade),
  * the back screens' top (.top-fade) and the iPhone strip (app.ts). So the top looks see-through
- * while the list still disappears under it. Only while <html data-wall> is set.
+ * while the list still disappears under it. Only while <html data-wall> is set,
+ * or <html data-gradient>: a gradient theme is drawn the same way, as --theme-image.
  */
 .wall-img {
   display: none;
@@ -598,16 +792,19 @@ dialog.sheet[open]::backdrop {
   width: 100%;
   height: var(--frame-h, 100dvh);
   background-color: var(--color-ground);
+  background-image: var(--theme-image);
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+:root[data-wall] .wall-img {
   background-image: var(--wall-scrim), var(--wall-image);
   background-size:
     100% 100%,
     cover;
   background-position: center;
-  background-repeat: no-repeat;
   image-rendering: var(--wall-rendering, auto);
-  pointer-events: none;
 }
-:root[data-wall] .wall-img {
+:root:is([data-wall], [data-gradient]) .wall-img {
   display: block;
 }
 .wall-layer {
@@ -615,6 +812,39 @@ dialog.sheet[open]::backdrop {
   inset: 0;
   z-index: -1;
   overflow: hidden;
+  pointer-events: none;
+}
+/* The game screen has its own artwork instead of a wallpaper. A theme still fills the page, and
+   the artwork fades out into it. */
+:root[data-wall] .wall-layer.on-hero {
+  display: none;
+}
+.hero-fade {
+  background: linear-gradient(
+    to top,
+    var(--color-ground) 0%,
+    color-mix(in srgb, var(--color-ground) 55%, transparent) 35%,
+    transparent 70%
+  );
+}
+:root[data-gradient]:not([data-wall]) .hero-art {
+  -webkit-mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / 0.45) 35%, black 70%);
+  mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / 0.45) 35%, black 70%);
+}
+:root[data-gradient]:not([data-wall]) .hero-fade {
+  display: none;
+}
+/* Outside the app's frame (opening, signing in, first-time setup) the theme is behind the page
+   too, fixed, so it fills the screen from the top edge to the bottom one. */
+:root[data-gradient] body {
+  background: transparent;
+}
+:root[data-gradient] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--theme-image) no-repeat;
   pointer-events: none;
 }
 /* A tab screen's top: the picture instead of the page colour, 16px more fading out once the
@@ -629,10 +859,10 @@ dialog.sheet[open]::backdrop {
   overflow: hidden;
   pointer-events: none;
 }
-:root[data-wall] .pinned-wall {
+:root:is([data-wall], [data-gradient]) .pinned-wall {
   display: block;
 }
-:root[data-wall] .is-scrolled .pinned-wall {
+:root:is([data-wall], [data-gradient]) .is-scrolled .pinned-wall {
   height: calc(100% + 1rem);
   -webkit-mask-image: linear-gradient(black calc(100% - 1rem), transparent);
   mask-image: linear-gradient(black calc(100% - 1rem), transparent);
@@ -648,19 +878,19 @@ dialog.sheet[open]::backdrop {
     transition: none;
   }
 }
-:root[data-wall] .pinned-top {
+:root:is([data-wall], [data-gradient]) .pinned-top {
   background: transparent;
 }
-:root[data-wall] .pinned-top::after {
+:root:is([data-wall], [data-gradient]) .pinned-top::after {
   display: none;
 }
-:root[data-wall] .tab-top-fade {
+:root:is([data-wall], [data-gradient]) .tab-top-fade {
   overflow: hidden;
   background: none;
   -webkit-mask-image: linear-gradient(black calc(100% - 1rem), transparent);
   mask-image: linear-gradient(black calc(100% - 1rem), transparent);
 }
-:root[data-wall] .top-fade {
+:root:is([data-wall], [data-gradient]) .top-fade {
   overflow: hidden;
   background: none;
   -webkit-backdrop-filter: none;

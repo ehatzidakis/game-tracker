@@ -39,7 +39,7 @@ A personal tracker shaped around one player's habits rather than a social catalo
 - Name: Questloggd.
 - Dark, cool interface with one accent colour: PlayStation blue. Glow only on press or focus, never as decoration.
 - Standing preference (chosen 2026-11-07): the category standard, a native-feeling iOS app, rather than an invented visual world. Quality bar: Letterboxd and Things 3.
-- Must not look like a copy of the PS5 interface or use Sony's branding. Not flashy or "gamer" styled: no neon, RGB effects or "epic" language.
+- Must not look like a copy of the PS5 interface or use Sony's branding. Not flashy or "gamer" styled: no neon, RGB effects or "epic" language. Exception, at the user's request (2026-11-30): the opt-in gradient themes in Settings → Theme may use gamer colours, colour only.
 
 ## Evidence on Hand
 

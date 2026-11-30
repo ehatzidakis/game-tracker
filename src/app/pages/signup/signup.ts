@@ -15,7 +15,7 @@ import { Wordmark } from '../../shared/wordmark';
   selector: 'app-signup',
   imports: [RouterLink, Wordmark, LucideCheck, LucideCircle],
   template: `
-    <main class="grid min-h-dvh place-items-center bg-ground px-4 py-10">
+    <main class="grid min-h-dvh place-items-center px-4 py-10">
       <form class="w-full max-w-sm" (submit)="create($event)" novalidate>
         <div class="text-center">
           <img

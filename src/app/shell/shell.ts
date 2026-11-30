@@ -130,7 +130,8 @@ export class Shell {
     if (!id || sample?.id !== id) return null;
     const ground = GROUNDS.find((g) => g.key === this.ground.current()) ?? GROUNDS[0];
     const patches = patchesAt(sample.thumb, this.backdrop.look().blur);
-    return artStrength(patches, ground.ground, ground.muted ?? MUTED);
+    // Over a gradient, its brightest part decides.
+    return artStrength(patches, ground.peak ?? ground.ground, ground.muted ?? MUTED);
   });
   /**
    * How strong the glow is: the readable strength times the Brightness slider. Null until the
