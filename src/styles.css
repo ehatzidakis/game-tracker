@@ -27,6 +27,8 @@
   /* Blue behind white text (5.2:1). */
   --color-accent-fill: #2462e8;
   --color-danger: #ff453a;
+  /* The small badges on covers: one darkness for all, on every theme. */
+  --color-badge: rgb(0 0 0 / 0.85);
   --color-fill: rgb(118 118 128 / 0.24);
   /* Bottom sheets' cards, over the dimmed page. */
   --color-sheet: rgb(44 44 46 / 0.94);
@@ -683,17 +685,12 @@ app-event-art:has(+ .cover-bottom .foot-name) app-event-icon > svg {
 }
 
 /*
- * The small dark badges on covers (score, HLTB, physical copy, release date). They're 70–75%
- * black already, so a light blur under them only softens the art a little. It's kept on iPhone,
- * which draws it cheaply. Elsewhere it's left off: Android redraws every blurred badge on every
- * scrolled frame, and a screen of covers holds dozens of them, which made scrolling stutter.
+ * The small dark badges on covers (score, HLTB, copy, release date) have no backdrop blur, on any
+ * phone. Each one is a layer the GPU redraws on every scrolled frame, and a screen of covers holds
+ * dozens: it made scrolling stutter on Android, and on iPhone once names were hidden and more
+ * covers fit on screen (70 blurs at once). They're 85% black instead (bg-badge), so
+ * the art hardly shows through.
  */
-@supports (-webkit-touch-callout: none) {
-  .badge-glass {
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-  }
-}
 
 /* Behind the top bar once scrolled: dark at the top, fading (and un-blurring) into the page. */
 .top-fade {

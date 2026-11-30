@@ -53,7 +53,7 @@ import { DISCOVER, trackedLabel, uniqueGames, whenText } from '../search/discove
                     <div class="cover-badges">
                       @if (tracked) {
                         <span
-                          class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                          class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
                         >
                           {{ trackedLabel(tracked) }}
                         </span>

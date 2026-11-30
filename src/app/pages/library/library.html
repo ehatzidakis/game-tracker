@@ -378,7 +378,7 @@
           >
             @if (game.sold) {
               <span
-                class="absolute top-1.5 right-1.5 grid place-items-center rounded-full bg-black/75 ring-[0.5px] ring-white/20 badge-glass"
+                class="absolute top-1.5 right-1.5 grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
                 [class]="dense ? 'size-6' : 'size-7'"
                 aria-label="Sold"
               >
@@ -388,7 +388,7 @@
               @let copyType = copyOf(game);
               @if (copyType) {
                 <span
-                  class="absolute top-1.5 right-1.5 grid place-items-center rounded-full bg-black/75 ring-[0.5px] ring-white/20 badge-glass"
+                  class="absolute top-1.5 right-1.5 grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
                   [class]="dense ? 'size-6' : 'size-7'"
                   [attr.aria-label]="copyLabel(copyType)"
                 >
@@ -421,7 +421,7 @@
             @let rating = cardRating(game);
             @if (rating) {
               <span
-                class="num absolute left-1.5 flex items-center gap-0.75 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                class="num absolute left-1.5 flex items-center gap-0.75 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
                 [class]="score == null ? 'top-1.5' : dense ? 'top-8' : 'top-9.25'"
                 role="img"
                 [attr.aria-label]="'Your rating: ' + rating + ' out of 10'"
@@ -447,7 +447,7 @@
               <div class="cover-badges">
                 @if (!hltb && game.status === 'completed' && game.completion === 'platinum') {
                   <span
-                    class="absolute right-1.5 bottom-1.5 grid place-items-center rounded-full bg-black/75 ring-[0.5px] ring-white/20 badge-glass"
+                    class="absolute right-1.5 bottom-1.5 grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
                     [class]="dense ? 'size-6' : 'size-7'"
                     aria-label="Platinum"
                   >
@@ -461,7 +461,7 @@
                   @let fit = hltbFit(hltb, coverWidth(), dense);
                   @let first = fit.compact ? 1 : 2;
                   <span
-                    class="num absolute grid items-center justify-items-center gap-y-0.75 rounded-[5px] bg-black/70 py-0.75 leading-none font-semibold tracking-normal badge-glass"
+                    class="num absolute grid items-center justify-items-center gap-y-0.75 rounded-[5px] bg-badge py-0.75 leading-none font-semibold tracking-normal"
                     [class]="
                       fit.compact
                         ? 'bottom-1 left-1 grid-cols-[repeat(5,auto)] px-0.75'
@@ -535,20 +535,20 @@
                   </span>
                 } @else if (clock) {
                   <span
-                    class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                    class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
                     [attr.aria-label]="formatPlaytime(game.hoursPlayed) + ' played'"
                   >
                     {{ clock }}
                   </span>
                 } @else if (isDlc(game)) {
                   <span
-                    class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                    class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
                   >
                     {{ game.preordered && game.status === 'wishlist' ? 'DLC · Pre-ordered' : 'DLC' }}
                   </span>
                 } @else if (game.preordered && game.status === 'wishlist' && countdown(game) !== null) {
                   <span
-                    class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                    class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
                   >
                     Pre-ordered
                   </span>
@@ -619,7 +619,7 @@
               <div class="cover-badges">
                 @if (eventBadge(event); as left) {
                   <span
-                    class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-black/70 px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal badge-glass"
+                    class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
                   >
                     {{ left }}
                   </span>

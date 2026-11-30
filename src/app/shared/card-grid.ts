@@ -143,7 +143,7 @@ export function gameMarks(game: TrackedGame | undefined): Pick<GridCard, 'status
                 <div class="cover-badges">
                   @if (card.platinum) {
                     <span
-                      class="absolute right-1 bottom-1 grid size-5 place-items-center rounded-full bg-black/75 ring-[0.5px] ring-white/20 badge-glass"
+                      class="absolute right-1 bottom-1 grid size-5 place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
                       aria-hidden="true"
                     >
                       <svg lucideTrophy [size]="11" [strokeWidth]="2.25"></svg>
