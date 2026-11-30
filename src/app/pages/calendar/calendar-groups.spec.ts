@@ -132,7 +132,7 @@ describe('vagueDateWithYear', () => {
     expect(at('2027-11-01', 'month', 'Nov 2027')).toBe('Nov 2027');
     expect(at('2027-09-30', 'quarter', 'Q3 2027')).toBe('Jul–Sep 2027');
     expect(at('2028-12-31', 'year', '2028')).toBe('2028');
-    expect(at(null, 'tbd', 'TBA')).toBe('Date not announced');
+    expect(at(null, 'tbd', 'TBA')).toBe('TBA');
   });
 });
 

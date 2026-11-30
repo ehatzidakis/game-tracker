@@ -45,13 +45,13 @@ const MONTH_SHORT = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone:
 
 /**
  * A game without an exact day where no header gives the year (the Calendar's cards): "Nov 2027",
- * "Jul–Sep 2027", "2028", or "Date not announced".
+ * "Jul–Sep 2027", "2028", or "TBA" (short enough for a cover's foot).
  */
 export function vagueDateWithYear(
   game: Pick<TrackedGame, 'releaseDate' | 'releasePrecision' | 'releaseLabel'>,
 ): string {
   const date = game.releaseDate ? new Date(`${game.releaseDate}T00:00:00Z`) : null;
-  if (!date || Number.isNaN(date.getTime())) return 'Date not announced';
+  if (!date || Number.isNaN(date.getTime())) return 'TBA';
   const year = date.getUTCFullYear();
   if (game.releasePrecision === 'month') return `${MONTH_SHORT.format(date)} ${year}`;
   if (game.releasePrecision === 'quarter') return `${vagueDate(game)} ${year}`;
