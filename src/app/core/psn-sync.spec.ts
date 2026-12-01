@@ -191,6 +191,28 @@ describe('a Platinum completes its game', () => {
     ]);
   });
 
+  it('reaches every list, playing or not, and every completion below Platinum', () => {
+    const states: Partial<TrackedGame>[] = [
+      { status: 'backlog' },
+      { status: 'backlog', playing: true },
+      { status: 'shelved' },
+      { status: 'wishlist' },
+      { status: 'completed', completion: 'main', completedAt: 5 },
+      { status: 'completed', completion: 'main_sides', completedAt: 5 },
+      { status: 'completed', completion: null, completedAt: 5 },
+    ];
+    for (const state of states) {
+      const g = game(1, state);
+      const moves = platinumMoves([g], [plat('A', 1)], new Map([[1, ['A']]]));
+      expect(moves.length, JSON.stringify(state)).toBe(1);
+      const after = { ...g, ...platinumUpdate(g, now - 1, now) };
+      expect(after.status).toBe('completed');
+      expect(after.completion).toBe('platinum');
+      expect(after.playing ?? false).toBe(false);
+      expect(after.completedAt).toBe(state.completedAt ?? now - 1);
+    }
+  });
+
   it('dates a game added from PlayStation as Completed with its Platinum, quietly', () => {
     const added = game(3, { status: 'completed', completion: 'platinum', completedAt: null });
     const moves = platinumMoves([added], [plat('C', 1)], new Map([[3, ['C']]]));

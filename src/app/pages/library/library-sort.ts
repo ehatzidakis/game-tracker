@@ -278,6 +278,11 @@ export function showsPlaytime(game: TrackedGame): boolean {
   );
 }
 
+/** A completed game you got the Platinum in: its cover shows a small trophy left of your time. */
+export function isPlatinum(game: TrackedGame): boolean {
+  return game.status === 'completed' && game.completion === 'platinum';
+}
+
 /** Which of HowLongToBeat's times matches how far you got: a Platinum is its Completionist. */
 const COMPLETION_CELL: Record<Completion, number> = { main: 0, main_sides: 1, platinum: 2 };
 
@@ -288,8 +293,8 @@ export interface CoverHltb {
   /** Your time played in whole hours ("34"), on covers that show it and have one. */
   mine: string | null;
   /**
-   * A completed game you got the Platinum in: the trophy sits with your time, over
-   * Completionist (it replaces the cover's own trophy badge while the times show).
+   * A completed game you got the Platinum in: the trophy sits left of your time, over
+   * Completionist.
    */
   platinum: boolean;
   /**
@@ -311,8 +316,7 @@ export function coverHltb(game: TrackedGame, today: string): CoverHltb | null {
   if (!cells.length) return null;
   const mine = showsPlaytime(game) && game.hoursPlayed ? wholeHours(game.hoursPlayed) : null;
   const cell = game.completion ? COMPLETION_CELL[game.completion] : null;
-  const platinum = game.status === 'completed' && game.completion === 'platinum';
-  return { cells, mine, platinum, mineColumn: cell === null ? 1 : 2 + cell * 2 };
+  return { cells, mine, platinum: isPlatinum(game), mineColumn: cell === null ? 1 : 2 + cell * 2 };
 }
 
 /** A Library cover's width on a screen this wide (the frame stops growing at 448px). */

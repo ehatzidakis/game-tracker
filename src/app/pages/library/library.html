@@ -437,23 +437,13 @@
                  is HowLongToBeat's Completionist, and its trophy sits there too, in the Platinum
                  colour, even without a time), or over the logo without a completion style.
                  Otherwise your time played in a badge of its own (Completed, Shelved, and Backlog
-                 games you're playing); or DLC / Pre-ordered, only while it's on the Wishlist (a
+                 games you're playing), a Platinum's trophy left of it or alone without a time; or DLC / Pre-ordered, only while it's on the Wishlist (a
                  pre-order that's out is just a game you own). -->
             @let hltb = coverHltb(game);
             @let clock = !hltb && showsPlaytime(game) ? coverPlaytime(game.hoursPlayed) : '';
-            <!-- Bottom right: the Platinum trophy, under the disc; while HowLongToBeat's times
-                 show, it sits in their badge instead, over Completionist. -->
+            @let platinum = isPlatinum(game);
             <div class="cover-bottom">
               <div class="cover-badges">
-                @if (!hltb && game.status === 'completed' && game.completion === 'platinum') {
-                  <span
-                    class="absolute right-1.5 bottom-1.5 grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
-                    [class]="dense ? 'size-6' : 'size-7'"
-                    aria-label="Platinum"
-                  >
-                    <svg lucideTrophy [size]="dense ? 13 : 15" [strokeWidth]="2"></svg>
-                  </span>
-                }
                 @if (hltb) {
                   @let row = hltb.mine || hltb.platinum ? 2 : 1;
                   <!-- Too wide for the cover (three-digit times): compact, with the logo up beside
@@ -533,12 +523,23 @@
                       >
                     }
                   </span>
-                } @else if (clock) {
+                } @else if (clock || platinum) {
                   <span
-                    class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
-                    [attr.aria-label]="formatPlaytime(game.hoursPlayed) + ' played'"
+                    class="num absolute bottom-1.5 left-1.5 flex min-h-4.25 items-center gap-0.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                    role="img"
+                    [attr.aria-label]="clockLabel(game)"
                   >
-                    {{ clock }}
+                    @if (platinum) {
+                      <svg
+                        lucideTrophy
+                        class="trophy-platinum block shrink-0"
+                        [size]="dense ? 9 : 10"
+                        [strokeWidth]="2.5"
+                      ></svg>
+                    }
+                    @if (clock) {
+                      <span>{{ clock }}</span>
+                    }
                   </span>
                 } @else if (isDlc(game)) {
                   <span

@@ -60,6 +60,7 @@ import {
   coverHltb,
   coverWidth,
   hltbFit,
+  isPlatinum,
   type CoverHltb,
   showsPlaytime,
   LIBRARY_TABS,
@@ -494,7 +495,14 @@ export class LibraryPage {
     if (!this.names.shown()) return dense ? 'grid grid-cols-4 gap-2' : 'grid grid-cols-3 gap-3';
     return dense ? 'grid grid-cols-4 gap-x-2 gap-y-4' : 'grid grid-cols-3 gap-x-3 gap-y-5';
   });
-  protected readonly formatPlaytime = formatPlaytime;
+  protected readonly isPlatinum = isPlatinum;
+
+  /** What a screen reader says for the badge with your time: "Platinum, 34h 21m played". */
+  protected clockLabel(game: TrackedGame): string {
+    return [isPlatinum(game) ? 'Platinum' : '', game.hoursPlayed ? `${formatPlaytime(game.hoursPlayed)} played` : '']
+      .filter(Boolean)
+      .join(', ');
+  }
   protected readonly isDlc = isDlc;
   protected readonly copyOf = copyOf;
   protected copyLabel(copy: CopyType): string {
