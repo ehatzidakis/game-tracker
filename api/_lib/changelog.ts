@@ -23,11 +23,13 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     title: 'Search just games, events or companies',
     summary: 'Pick what you’re searching for, and keep going past the first 30 results.',
     items: [
-      'Under Search’s field, pick All, Games, Events or Companies. Your choice is remembered.',
+      'Above Search’s field, pick All, Games, Events, Companies or Franchises; more kinds are under ••• beside the field. Your choice is remembered.',
       'All shows a few of each, with See all to list only that kind.',
       'Show 30 more at the bottom keeps going through the results.',
       'Search now keeps what you typed when you open a result and come back.',
       'Franchises and series: find one, see its games newest or oldest first and which ones you haven’t played.',
+      'Platforms: see what a console cost in Europe and how its price changed, when it came out and its versions.',
+      'Characters and engines: find one and see its games.',
     ],
   },
   {
@@ -55,7 +57,8 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     id: '2026-11-28-swipe-games',
     date: '2026-11-28',
     title: 'Swipe through your games',
-    summary: 'On a game’s page, swipe left or right to go to the next or previous game in your list.',
+    summary:
+      'On a game’s page, swipe left or right to go to the next or previous game in your list.',
     items: [
       'Open a game from the Library, the Calendar or Now playing, then swipe left for the next game and right for the previous one, in the order you saw them.',
       'Back takes you straight to your list, scrolled to the last game you looked at.',
@@ -100,7 +103,8 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     id: '2026-11-26-now-playing',
     date: '2026-11-26',
     title: 'Now playing, on your Calendar',
-    summary: 'The game you’re playing now sits at the top of your Calendar, with its playtime and trophies.',
+    summary:
+      'The game you’re playing now sits at the top of your Calendar, with its playtime and trophies.',
     items: [
       'Now playing: the game you’re playing sits at the top of the Calendar, with your PlayStation playtime and trophies. Playing more than one? Tap it to see them all and pick which one shows.',
       'Don’t want it? The joystick button next to the Calendar’s search hides it.',

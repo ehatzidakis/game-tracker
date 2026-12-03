@@ -33,6 +33,8 @@ import {
   buildMultiquery,
   buildEngineGamesQuery,
   toCharacterPage,
+  engineLinks,
+  buildDetailsQuery,
 } from './igdb';
 
 describe('buildSearchQuery', () => {
@@ -660,5 +662,21 @@ describe('character and engine pages', () => {
       games: [],
       total: 0,
     });
+  });
+});
+
+describe('engineLinks', () => {
+  it('links each of a game’s engines to its page', () => {
+    expect(buildDetailsQuery(1)).toContain('game_engines.id');
+    expect(engineLinks({ game_engines: [{ id: 982, name: 'Unreal Engine 5' }] })).toEqual([
+      { name: 'Unreal Engine 5', link: ['/engine', 982] },
+    ]);
+  });
+
+  it('names an engine without an id (details cached before ids were asked for) unlinked', () => {
+    expect(engineLinks({ game_engines: [{ name: 'Dantelion' }] })).toEqual([
+      { name: 'Dantelion', link: null },
+    ]);
+    expect(engineLinks({})).toEqual([]);
   });
 });

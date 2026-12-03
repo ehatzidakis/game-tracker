@@ -662,7 +662,25 @@
           @for (fact of facts(); track fact.label) {
             <div class="row items-start!">
               <span class="shrink-0">{{ fact.label }}</span>
-              <span class="row-value min-w-0">{{ fact.value }}</span>
+              @if (fact.links?.length) {
+                <!-- Each engine opens its page. -->
+                <span class="row-value min-w-0">
+                  @for (e of fact.links; track $index; let last = $last) {
+                    @if (e.link) {
+                      <a [routerLink]="e.link" class="text-accent active:opacity-60">{{
+                        e.name
+                      }}</a>
+                    } @else {
+                      <span>{{ e.name }}</span>
+                    }
+                    @if (!last) {
+                      <span>, </span>
+                    }
+                  }
+                </span>
+              } @else {
+                <span class="row-value min-w-0">{{ fact.value }}</span>
+              }
             </div>
           }
         </div>

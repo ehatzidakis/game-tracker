@@ -45,6 +45,7 @@ import {
   DLC_GAME_TYPES,
   dlcsOf,
   IgdbService,
+  engineLinks,
   linksOf,
   remakeOf,
   seriesOf,
@@ -615,6 +616,7 @@ export class GamePage {
       {
         label: (d?.game_engines?.length ?? 0) > 1 ? 'Engines' : 'Engine',
         value: list(d?.game_engines),
+        links: d ? engineLinks(d) : [],
       },
       { label: 'Age rating', value: pegi ? `PEGI ${pegi.rating}` : '' },
     ].filter((f) => f.value);

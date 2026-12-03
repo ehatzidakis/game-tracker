@@ -263,7 +263,7 @@ export interface GameDetails extends IgdbSyncGame {
   game_type?: number;
   /** The main game of a DLC, or the original of a remake or remaster. */
   parent_game?: { id: number; name: string; first_release_date?: number };
-  game_engines?: { name: string }[];
+  game_engines?: { id?: number; name: string }[];
   dlcs?: GameSummary[];
   expansions?: GameSummary[];
   /** Players' score out of 100 on IGDB, and how many ratings. (OpenCritic has no player scores.) */
@@ -1103,6 +1103,16 @@ export function newestFirst<T extends GameSummary & { game_status?: number }>(
     .map((x) => x.game);
 }
 
+/** A game's engines, each linked to its page (unlinked when cached details lack its id). */
+export function engineLinks(
+  details: Pick<GameDetails, 'game_engines'>,
+): { name: string; link: (string | number)[] | null }[] {
+  return (details.game_engines ?? []).map((e) => ({
+    name: e.name,
+    link: e.id ? ['/engine', e.id] : null,
+  }));
+}
+
 /** Several queries in one IGDB request (not for its `search` text search, which answers nothing there). */
 export function buildMultiquery(
   parts: readonly { endpoint: string; name: string; query: string }[],
@@ -1143,7 +1153,7 @@ export function buildDetailsQuery(id: number): string {
   return [
     `fields ${SYNC_FIELDS}, platforms.abbreviation, platforms.name, first_release_date,`,
     'artworks.image_id, screenshots.image_id, videos.video_id, videos.name,',
-    'game_type, parent_game.name, parent_game.first_release_date, game_engines.name,',
+    'game_type, parent_game.name, parent_game.first_release_date, game_engines.id, game_engines.name,',
     'dlcs.name, dlcs.cover.image_id, dlcs.first_release_date,',
     'expansions.name, expansions.cover.image_id, expansions.first_release_date,',
     'rating, rating_count,',
