@@ -22,7 +22,7 @@ export interface GameSearchResult {
   dlcOf: { id: number; name: string } | null;
 }
 
-interface IgdbGame {
+export interface IgdbGame {
   id: number;
   name: string;
   cover?: { image_id: string };
@@ -54,7 +54,8 @@ const SEARCHABLE_GAME_TYPES = '(0,1,2,4,8,9,10,11)';
 const SEARCH_FIELDS =
   'fields name, alternative_names.name, cover.image_id, first_release_date, platforms.abbreviation, platforms.name, hypes, total_rating_count, game_status, game_type, parent_game.name, parent_game.hypes, parent_game.total_rating_count;';
 const SEARCH_FILTER = `version_parent = null & game_type = ${SEARCHABLE_GAME_TYPES}`;
-const MAX_RESULTS = 30;
+/** Search lists 30 of a kind at a time ("Show 30 more"). */
+export const SEARCH_PAGE = 30;
 // Fetch more than we show: the ranking below pulls well-known games up from further down.
 const FETCH_LIMIT = 50;
 
@@ -63,23 +64,34 @@ function escapeTerm(term: string): string {
 }
 
 /** IGDB's text search: forgiving (typos, accents), but often misses brand-new games. */
-export function buildSearchQuery(term: string): string {
+export function buildSearchQuery(term: string, offset = 0): string {
   return [
     `search "${escapeTerm(term)}";`,
     SEARCH_FIELDS,
     `where ${SEARCH_FILTER};`,
     `limit ${FETCH_LIMIT};`,
-  ].join(' ');
+    offsetClause(offset),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+function offsetClause(offset: number): string {
+  const n = Math.max(0, Math.trunc(offset));
+  return n ? `offset ${n};` : '';
 }
 
 /** Names containing the term, newest first. Catches new and upcoming games the text search ranks low. */
-export function buildNameQuery(term: string): string {
+export function buildNameQuery(term: string, offset = 0): string {
   return [
     SEARCH_FIELDS,
     `where name ~ *"${escapeTerm(term)}"* & ${SEARCH_FILTER};`,
     'sort first_release_date desc;',
     `limit ${FETCH_LIMIT};`,
-  ].join(' ');
+    offsetClause(offset),
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** Lowercase, no accents or punctuation: "Ragnarök: Valhalla" → "ragnarok valhalla". */
@@ -133,8 +145,67 @@ export function rankSearchResults(
       (a, b) =>
         a.tier - b.tier || (a.tier < 2 ? date(b.game) - date(a.game) : 0) || a.index - b.index,
     )
-    .slice(0, MAX_RESULTS)
     .map((r) => r.game);
+}
+
+/**
+ * Where the next 30 games come from: IGDB's offset for both searches, the ranked games fetched but
+ * not shown yet, the ids already shown, and whether both searches have run out.
+ */
+export interface GamePageParam {
+  offset: number;
+  carry: IgdbGame[];
+  shown: number[];
+  exhausted: boolean;
+}
+
+export const FIRST_GAME_PAGE: GamePageParam = { offset: 0, carry: [], shown: [], exhausted: false };
+
+export interface GamePage {
+  games: GameSearchResult[];
+  /** Null when there are no more. */
+  next: GamePageParam | null;
+}
+
+/** Ask IGDB again only when fewer than a page are left over and it may have more. */
+export function needsFetch(param: GamePageParam): boolean {
+  return !param.exhausted && param.carry.length < SEARCH_PAGE;
+}
+
+/**
+ * The next 30 games: what was left over plus anything just fetched (`hits`, null when nothing
+ * was), ranked together, leaving out games already shown. Rows already shown never move: a
+ * well-known game found later leads the new rows rather than jumping above the old ones.
+ */
+export function nextGamePage(
+  term: string,
+  param: GamePageParam,
+  hits: { search: IgdbGame[]; name: IgdbGame[] } | null,
+): GamePage {
+  const shown = new Set(param.shown);
+  const fresh = (games: IgdbGame[]) => games.filter((g) => !shown.has(g.id));
+  const ranked = rankSearchResults(
+    term,
+    fresh([...param.carry, ...(hits?.search ?? [])]),
+    fresh(hits?.name ?? []),
+  );
+  const page = ranked.slice(0, SEARCH_PAGE);
+  const carry = ranked.slice(SEARCH_PAGE);
+  const exhausted = hits
+    ? hits.search.length < FETCH_LIMIT && hits.name.length < FETCH_LIMIT
+    : param.exhausted;
+  return {
+    games: page.map(toSearchResult),
+    next:
+      !carry.length && exhausted
+        ? null
+        : {
+            offset: param.offset + (hits ? FETCH_LIMIT : 0),
+            carry,
+            shown: [...param.shown, ...page.map((g) => g.id)],
+            exhausted,
+          },
+  };
 }
 
 export function toSearchResult(game: IgdbGame): GameSearchResult {
@@ -264,13 +335,16 @@ function toEventSummary(event: IgdbEvent): EventSummary | null {
 const EVENT_SUMMARY_FIELDS = 'fields name, event_logo.image_id, start_time;';
 
 /** Events whose name has what you typed, newest first. (IGDB can't text-search events.) */
-export function buildEventSearchQuery(term: string): string {
+export function buildEventSearchQuery(term: string, offset = 0): string {
   return [
     EVENT_SUMMARY_FIELDS,
     `where name ~ *"${escapeTerm(term)}"* & start_time != null;`,
     'sort start_time desc;',
-    'limit 20;',
-  ].join(' ');
+    `limit ${SEARCH_PAGE};`,
+    offsetClause(offset),
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** A developer or publisher as Search lists it. */
@@ -302,12 +376,10 @@ export function buildCompanySearchQuery(term: string): string {
   return [
     'fields name, logo.image_id, country, developed, published;',
     `where name ~ *"${escapeTerm(term)}"* & (developed != null | published != null);`,
-    // IGDB doesn't order these, so ask for plenty and rank them here.
-    'limit 100;',
+    // IGDB doesn't order these, so ask for all it allows (500) and rank them here.
+    'limit 500;',
   ].join(' ');
 }
-
-const SHOWN_COMPANIES = 20;
 
 /**
  * Names starting with what you typed first, then a word in the name starting with it, then the
@@ -326,7 +398,6 @@ export function rankCompanies(term: string, hits: readonly IgdbCompanyHit[]): Co
   return [...hits]
     .sort((a, b) => tier(a.name) - tier(b.name) || size(b) - size(a))
     .filter((c) => !names.has(normalize(c.name)) && !!names.add(normalize(c.name)))
-    .slice(0, SHOWN_COMPANIES)
     .map((c) => {
       const developer = !!c.developed?.length;
       const publisher = !!c.published?.length;
@@ -650,15 +721,22 @@ export function buildDiscoverQuery(
 export class IgdbService {
   private readonly auth = inject(AuthService);
 
+  /** The first 30 games for a term. */
   async search(term: string): Promise<GameSearchResult[]> {
+    return (await this.searchGames(term, FIRST_GAME_PAGE)).games;
+  }
+
+  /** The next 30 games, asking IGDB only when fewer than 30 are left over (nextGamePage). */
+  async searchGames(term: string, param: GamePageParam): Promise<GamePage> {
+    if (!needsFetch(param)) return nextGamePage(term, param, null);
     const [searchHits, nameHits] = await Promise.allSettled([
-      this.query<IgdbGame[]>('games', buildSearchQuery(term)),
-      this.query<IgdbGame[]>('games', buildNameQuery(term)),
+      this.query<IgdbGame[]>('games', buildSearchQuery(term, param.offset)),
+      this.query<IgdbGame[]>('games', buildNameQuery(term, param.offset)),
     ]);
     // The text search must work; the name search only adds to it.
     if (searchHits.status === 'rejected') throw searchHits.reason;
     const extra = nameHits.status === 'fulfilled' ? nameHits.value : [];
-    return rankSearchResults(term, searchHits.value, extra).map(toSearchResult);
+    return nextGamePage(term, param, { search: searchHits.value, name: extra });
   }
 
   async game(id: number): Promise<GameDetails | null> {
@@ -667,8 +745,8 @@ export class IgdbService {
   }
 
   /** IGDB's events whose name has the term, newest first. */
-  async searchEvents(term: string): Promise<EventSummary[]> {
-    return this.eventSummaries(buildEventSearchQuery(term));
+  async searchEvents(term: string, offset = 0): Promise<EventSummary[]> {
+    return this.eventSummaries(buildEventSearchQuery(term, offset));
   }
 
   /** Developers and publishers whose name has the term, the best-known first. */

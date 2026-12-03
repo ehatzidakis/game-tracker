@@ -13,6 +13,10 @@ import {
   buildSearchQuery,
   rankSearchResults,
   toSearchResult,
+  FIRST_GAME_PAGE,
+  needsFetch,
+  nextGamePage,
+  type IgdbGame,
 } from './igdb';
 
 describe('buildSearchQuery', () => {
@@ -312,5 +316,70 @@ describe('company search', () => {
       'Publisher',
       'Developer',
     ]);
+  });
+});
+
+describe('search paging', () => {
+  const hit = (id: number, extra: Partial<IgdbGame> = {}) =>
+    ({
+      id,
+      name: `Zelda ${id}`,
+      total_rating_count: 500,
+      first_release_date: 1_600_000_000 - id,
+      ...extra,
+    }) as IgdbGame;
+  const many = (from: number, n: number) => Array.from({ length: n }, (_, i) => hit(from + i));
+
+  it('adds offsets to both game searches after the first page', () => {
+    expect(buildSearchQuery('zelda', 50)).toContain('offset 50;');
+    expect(buildNameQuery('zelda', 100)).toContain('offset 100;');
+    expect(buildSearchQuery('zelda')).not.toContain('offset');
+  });
+
+  it('shows 30, keeps the rest for the next page, and never repeats a game', () => {
+    const first = nextGamePage('zelda', FIRST_GAME_PAGE, {
+      search: many(1, 50),
+      name: many(40, 50),
+    });
+    expect(first.games).toHaveLength(30);
+    expect(first.next).toMatchObject({ offset: 50, exhausted: false });
+    // 89 different games, 30 shown.
+    expect(first.next!.carry).toHaveLength(59);
+    expect(needsFetch(first.next!)).toBe(false);
+
+    const second = nextGamePage('zelda', first.next!, null);
+    const ids = [...first.games, ...second.games].map((g) => g.id);
+    expect(new Set(ids).size).toBe(60);
+    expect(second.next!.offset).toBe(50);
+  });
+
+  it('drops games already shown when a later page brings them again', () => {
+    const param = { offset: 50, carry: [], shown: [1, 2], exhausted: false };
+    const page = nextGamePage('zelda', param, { search: [hit(1), hit(3)], name: [hit(2)] });
+    expect(page.games.map((g) => g.id)).toEqual([3]);
+  });
+
+  it('ends when both searches came back short and nothing is left over', () => {
+    const page = nextGamePage('zelda', FIRST_GAME_PAGE, {
+      search: many(1, 10),
+      name: many(5, 10),
+    });
+    expect(page.games).toHaveLength(14);
+    expect(page.next).toBeNull();
+  });
+
+  it('pages events 30 at a time and asks for up to 500 companies', () => {
+    expect(buildEventSearchQuery('state', 30)).toContain('limit 30;');
+    expect(buildEventSearchQuery('state', 30)).toContain('offset 30;');
+    expect(buildCompanySearchQuery('sony')).toContain('limit 500;');
+  });
+
+  it('ranks every company it is given, not just 20', () => {
+    const hits = Array.from({ length: 45 }, (_, i) => ({
+      id: i,
+      name: `Studio ${i}`,
+      developed: [1],
+    }));
+    expect(rankCompanies('studio', hits)).toHaveLength(45);
   });
 });
