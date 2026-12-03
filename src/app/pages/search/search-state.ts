@@ -19,6 +19,15 @@ export const PREVIEW: Record<Exclude<SearchKind, 'all'>, number> = {
   companies: 4,
 };
 
+/** How many of each kind one page adds ("Show 30 more"). */
+const PAGE = 30;
+
+/**
+ * Cache times for Search's queries: fresh for 5 minutes, kept for as long as the app is open, so
+ * Back from a result finds every page loaded (TanStack would drop them 5 minutes after leaving).
+ */
+export const SEARCH_CACHE = { staleTime: 5 * 60_000, gcTime: Infinity } as const;
+
 /** Where the kind is kept on this device. */
 export const SEARCH_KIND_KEY = 'search-kind';
 
@@ -28,7 +37,26 @@ export const SEARCH_KIND_KEY = 'search-kind';
  */
 @Injectable({ providedIn: 'root' })
 export class SearchState {
-  readonly term = signal('');
+  private readonly termValue = signal('');
+  readonly term = this.termValue.asReadonly();
+  /** Companies come all at once and show 30 at a time; kept until the words change. */
+  private readonly companyCount = signal(PAGE);
+  readonly companyShown = this.companyCount.asReadonly();
+
+  setTerm(term: string): void {
+    if (term.trim() !== this.termValue().trim()) this.companyCount.set(PAGE);
+    this.termValue.set(term);
+  }
+
+  /** Another screen sent words to search (the Calendar's "Search all games for '…'"). */
+  openWith(term: string): void {
+    this.setTerm(term);
+    this.setKind('games');
+  }
+
+  showMoreCompanies(): void {
+    this.companyCount.update((n) => n + PAGE);
+  }
   private readonly kindValue = signal<SearchKind>(
     remembered(
       SEARCH_KIND_KEY,

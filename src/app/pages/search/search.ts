@@ -1,6 +1,6 @@
-import { Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   injectInfiniteQuery,
   injectQuery,
@@ -45,7 +45,8 @@ import { ToastService } from '../../core/toast.service';
 import { ChoiceSheet } from '../../shared/choice-sheet';
 import { PinnedTop } from '../../shared/pinned-top';
 import { TabTitle } from '../../shared/tab-title';
-import { PREVIEW, SEARCH_KINDS, SearchState, type SearchKind } from './search-state';
+import { PREVIEW, SEARCH_CACHE, SEARCH_KINDS, SearchState, type SearchKind } from './search-state';
+import { allStatus, moreStatus } from './search-status';
 
 const MIN_LENGTH = 2;
 
@@ -90,6 +91,22 @@ export class SearchPage {
   private readonly state = inject(SearchState);
   private readonly host = inject(ElementRef<HTMLElement>);
 
+  /**
+   * Another screen sent words to search (the Calendar's "Search all games for '…'", ?q=). Read
+   * before anything starts searching, then dropped from the address, so Back to Search later
+   * finds what you typed since rather than the link's words.
+   */
+  private readonly fromLink = (() => {
+    const q = inject(ActivatedRoute).snapshot.queryParamMap.get('q');
+    if (q === null) return;
+    this.state.openWith(q);
+    void inject(Router).navigate([], {
+      queryParams: { q: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  })();
+
   /** What you typed, kept while the app is open (SearchState). */
   protected readonly term = this.state.term;
   /** All, Games, Events or Companies: the segmented control, remembered on this device. */
@@ -123,7 +140,9 @@ export class SearchPage {
     initialPageParam: FIRST_GAME_PAGE,
     getNextPageParam: (last: GamePage) => last.next ?? undefined,
     enabled: !this.tooShort() && this.shows('games'),
-    staleTime: 5 * 60_000,
+    ...SEARCH_CACHE,
+    // One retry, so a failure shows in seconds rather than after three.
+    retry: 1,
     placeholderData: keepPreviousData,
   }));
   protected readonly foundGames = computed(
@@ -140,7 +159,9 @@ export class SearchPage {
     getNextPageParam: (last: EventSummary[], pages: EventSummary[][]) =>
       last.length < SEARCH_PAGE ? undefined : pages.length * SEARCH_PAGE,
     enabled: !this.tooShort() && this.shows('events'),
-    staleTime: 5 * 60_000,
+    ...SEARCH_CACHE,
+    // One retry, so a failure shows in seconds rather than after three.
+    retry: 1,
     placeholderData: keepPreviousData,
   }));
   protected readonly foundEvents = computed(() => this.eventPages.data()?.pages.flat() ?? []);
@@ -153,13 +174,14 @@ export class SearchPage {
     queryKey: ['igdb-company-search', this.searchTerm()],
     queryFn: () => this.igdb.searchCompanies(this.searchTerm()),
     enabled: !this.tooShort() && this.shows('companies'),
-    staleTime: 5 * 60_000,
+    ...SEARCH_CACHE,
+    // One retry, so a failure shows in seconds rather than after three.
+    retry: 1,
     placeholderData: keepPreviousData,
   }));
   protected readonly foundCompanies = computed(() => this.companySearch.data() ?? []);
-  protected readonly companyShown = signal(SEARCH_PAGE);
   protected readonly shownCompanies = computed(() =>
-    this.foundCompanies().slice(0, this.companyShown()),
+    this.foundCompanies().slice(0, this.state.companyShown()),
   );
 
   /** All: a kind's first few rows; See all when it has more than that. */
@@ -187,32 +209,18 @@ export class SearchPage {
   protected readonly listedCompanies = computed(() =>
     this.kind() === 'all' ? this.previewCompanies() : this.shownCompanies(),
   );
-  /** All: still waiting for the first answer of any kind. */
-  protected readonly allPending = computed(
-    () =>
-      this.gamePages.isPending() || this.eventPages.isPending() || this.companySearch.isPending(),
+  /** What All says when it has no rows: searching, failed or nothing found (search-status.ts). */
+  protected readonly allState = computed(() =>
+    allStatus([
+      this.kindStatus(this.gamePages, this.foundGames().length),
+      this.kindStatus(this.eventPages, this.foundEvents().length),
+      this.kindStatus(this.companySearch, this.foundCompanies().length),
+    ]),
   );
-  protected readonly allFailed = computed(
-    () => this.gamePages.isError() && this.eventPages.isError() && this.companySearch.isError(),
-  );
-  protected readonly nothingFound = computed(
-    () => !this.foundGames().length && !this.foundEvents().length && !this.foundCompanies().length,
-  );
-
-  constructor() {
-    // Another screen sent you here to search (the Calendar's "Search all games for '…'").
-    const q = inject(ActivatedRoute).snapshot.queryParamMap.get('q');
-    if (q !== null) {
-      this.term.set(q);
-      this.state.setKind('games');
-    }
-    // New words or another kind start the companies from their first 30.
-    effect(() => {
-      this.searchTerm();
-      this.kind();
-      untracked(() => this.companyShown.set(SEARCH_PAGE));
-    });
+  private kindStatus(query: { isPending: () => boolean; isError: () => boolean }, found: number) {
+    return { pending: query.isPending(), error: query.isError(), found };
   }
+  protected readonly moreStatus = moreStatus;
 
   protected setKind(kind: SearchKind): void {
     this.state.setKind(kind);
@@ -227,7 +235,11 @@ export class SearchPage {
   protected readonly moreCount = SEARCH_PAGE;
 
   protected showMoreCompanies(): void {
-    this.companyShown.update((n) => n + SEARCH_PAGE);
+    this.state.showMoreCompanies();
+  }
+
+  protected setTerm(term: string): void {
+    this.state.setTerm(term);
   }
 
   protected readonly logoUrl = logoUrl;
@@ -313,7 +325,7 @@ export class SearchPage {
   protected readonly trackedLabel = trackedLabel;
 
   protected onInput(event: Event): void {
-    this.term.set((event.target as HTMLInputElement).value);
+    this.state.setTerm((event.target as HTMLInputElement).value);
   }
 
   protected async add(game: GameSearchResult): Promise<void> {

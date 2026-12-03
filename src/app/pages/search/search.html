@@ -27,7 +27,7 @@
         class="absolute top-0 right-0 grid h-9 w-9 place-items-center text-muted active:opacity-60"
         aria-label="Clear search"
         (pointerdown)="$event.preventDefault()"
-        (click)="term.set(''); searchInput.focus()"
+        (click)="setTerm(''); searchInput.focus()"
       >
         <svg lucideCircleX [size]="18" class="fill-current *:stroke-group"></svg>
       </button>
@@ -179,12 +179,18 @@
     <!-- Where the search stands: on All for every kind together, else for the kind shown. -->
     @switch (kind()) {
       @case ('all') {
-        @if (allFailed()) {
-          <p class="group-footer text-danger!" role="alert">
-            Search failed. Check your connection and try again.
-          </p>
-        } @else if (nothingFound()) {
-          <p class="group-footer">{{ allPending() ? 'Searching…' : 'Nothing found.' }}</p>
+        @switch (allState()) {
+          @case ('failed') {
+            <p class="group-footer text-danger!" role="alert">
+              Search failed. Check your connection and try again.
+            </p>
+          }
+          @case ('searching') {
+            <p class="group-footer">Searching…</p>
+          }
+          @case ('nothing') {
+            <p class="group-footer">Nothing found.</p>
+          }
         }
       }
       @case ('games') {
@@ -436,19 +442,29 @@
 
 <!-- One kind alone: the next 30 from IGDB. -->
 <ng-template #moreButton let-query="query">
+  @let more =
+    moreStatus({
+      isFetchingNextPage: query.isFetchingNextPage(),
+      isFetchNextPageError: query.isFetchNextPageError(),
+      fetchStatus: query.fetchStatus(),
+    });
   <button
     type="button"
     class="group-footer text-accent! active:opacity-60 disabled:opacity-60"
-    [disabled]="query.isFetchingNextPage()"
-    [attr.aria-busy]="query.isFetchingNextPage()"
+    [disabled]="more === 'loading'"
+    [attr.aria-busy]="more === 'loading'"
     (click)="query.fetchNextPage()"
   >
-    @if (query.isFetchingNextPage()) {
-      Loading…
-    } @else if (query.isFetchNextPageError()) {
-      Couldn’t load more. Try again
-    } @else {
-      Show {{ moreCount }} more
+    @switch (more) {
+      @case ('loading') {
+        Loading…
+      }
+      @case ('failed') {
+        Couldn’t load more. Try again
+      }
+      @default {
+        Show {{ moreCount }} more
+      }
     }
   </button>
 </ng-template>
