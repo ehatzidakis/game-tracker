@@ -19,6 +19,9 @@ const RequestBody = z.object({
     'multiquery',
     'characters',
     'game_engines',
+    'genres',
+    'themes',
+    'keywords',
   ]),
   query: z.string().min(1).max(4000),
 });

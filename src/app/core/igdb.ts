@@ -980,6 +980,8 @@ export function europeanRelease(versions: readonly PlatformVersion[]): number | 
 export interface CollectionGame extends GameSummary {
   game_type?: number;
   game_status?: number;
+  /** IGDB's rating (0–100), on best-rated pages. */
+  total_rating?: number;
 }
 
 const LIST_GAME_FIELDS = 'fields name, cover.image_id, first_release_date, game_type, game_status;';
@@ -1023,18 +1025,80 @@ export const ENGINE_PAGE = 100;
 export const ENGINE_ALL_UP_TO = 500;
 
 /** A page of an engine's games: 100 from `offset`, newest or oldest first. */
+/** How a paged list is sorted: by release (newest or oldest first), or best rated first. */
+export type ListOrder = 'newest' | 'oldest' | 'rated';
+/** Best rated lists only games with at least this many ratings. */
+export const RATED_MIN = 10;
+
+/**
+ * A page of games where `field` has this id: 100 from `offset`. Best rated keeps games with at
+ * least RATED_MIN ratings, best first; newest and oldest list every game by the rule.
+ */
+export function buildPagedGamesQuery(
+  field: 'game_engines' | 'genres' | 'themes' | 'keywords',
+  id: number,
+  order: ListOrder,
+  offset: number,
+): string {
+  const where = listGamesWhere(field, id);
+  return [
+    'fields name, cover.image_id, first_release_date, game_type, game_status, total_rating;',
+    order === 'rated' ? `${where.slice(0, -1)} & total_rating_count >= ${RATED_MIN};` : where,
+    order === 'rated'
+      ? 'sort total_rating desc;'
+      : `sort first_release_date ${order === 'newest' ? 'desc' : 'asc'};`,
+    `limit ${ENGINE_PAGE};`,
+    `offset ${Math.max(0, Math.trunc(offset))};`,
+  ].join(' ');
+}
+
+/** A page of an engine's games: 100 from `offset`, newest or oldest first. */
 export function buildEngineGamesQuery(
   id: number,
   order: 'newest' | 'oldest',
   offset: number,
 ): string {
-  return [
-    LIST_GAME_FIELDS,
-    listGamesWhere('game_engines', id),
-    `sort first_release_date ${order === 'newest' ? 'desc' : 'asc'};`,
-    `limit ${ENGINE_PAGE};`,
-    `offset ${Math.max(0, Math.trunc(offset))};`,
-  ].join(' ');
+  return buildPagedGamesQuery('game_engines', id, order, offset);
+}
+
+// ---- Genres, themes and keywords ----
+
+/** The kinds of tag a page of games can be browsed by. */
+export type BrowseKind = 'genre' | 'theme' | 'keyword';
+/** Each kind's IGDB endpoint, which is also the games field that holds it. */
+export const BROWSE_ENDPOINT: Record<BrowseKind, 'genres' | 'themes' | 'keywords'> = {
+  genre: 'genres',
+  theme: 'themes',
+  keyword: 'keywords',
+};
+
+export interface Tag {
+  id: number;
+  name: string;
+}
+
+/** Every genre or theme (IGDB has about two dozen of each). */
+export function buildTagListQuery(): string {
+  return 'fields name; sort name asc; limit 500;';
+}
+
+/** Genres or themes whose name has the term (all of them for none), ranked by name. */
+export function filterTags(term: string, tags: readonly Tag[]): Tag[] {
+  const phrase = normalize(term);
+  const tier = nameTier(term);
+  return tags
+    .filter((t) => !phrase || normalize(t.name).includes(phrase))
+    .sort((a, b) => (phrase ? tier(a.name) - tier(b.name) : 0) || a.name.localeCompare(b.name));
+}
+
+export function buildKeywordSearchQuery(term: string): string {
+  return ['fields name;', `where name ~ *"${escapeTerm(term)}"*;`, 'limit 500;'].join(' ');
+}
+
+/** Name tiers (starting with the term, then a word of it, then anywhere), then A–Z. */
+export function rankKeywords(term: string, hits: readonly Tag[]): Tag[] {
+  const tier = nameTier(term);
+  return [...hits].sort((a, b) => tier(a.name) - tier(b.name) || a.name.localeCompare(b.name));
 }
 
 interface IgdbCharacter {
@@ -1347,6 +1411,48 @@ export class IgdbService {
       total,
       complete,
     };
+  }
+
+  /** Every genre or theme, A–Z. */
+  async tags(kind: 'genre' | 'theme'): Promise<Tag[]> {
+    return this.query<Tag[]>(BROWSE_ENDPOINT[kind], buildTagListQuery());
+  }
+
+  /** Keywords whose name has the term, ranked (rankKeywords). */
+  async searchKeywords(term: string): Promise<Tag[]> {
+    return rankKeywords(term, await this.query<Tag[]>('keywords', buildKeywordSearchQuery(term)));
+  }
+
+  /**
+   * A genre, theme or keyword and how many games it has by the rule; its games come a page at a
+   * time (browseGames). Null when IGDB has no such one.
+   */
+  async browse(kind: BrowseKind, id: number): Promise<ListPage | null> {
+    const field = BROWSE_ENDPOINT[kind];
+    const answer = await this.query<{ name: string; result?: unknown[]; count?: number }[]>(
+      'multiquery',
+      [
+        `query ${field} "info" { fields name; where id = ${Math.trunc(id)}; };`,
+        `query games/count "count" { ${listGamesWhere(field, id)} };`,
+      ].join('\n'),
+    );
+    const info = answer.find((a) => a.name === 'info')?.result?.[0] as { name: string } | undefined;
+    if (!info) return null;
+    const total = answer.find((a) => a.name === 'count')?.count ?? 0;
+    return { name: info.name, image: null, makers: [], games: [], total, complete: false };
+  }
+
+  /** 100 of a genre's, theme's or keyword's games from `offset`, in the order picked. */
+  async browseGames(
+    kind: BrowseKind,
+    id: number,
+    order: ListOrder,
+    offset: number,
+  ): Promise<CollectionGame[]> {
+    return this.query<CollectionGame[]>(
+      'games',
+      buildPagedGamesQuery(BROWSE_ENDPOINT[kind], id, order, offset),
+    );
   }
 
   /** 100 of an engine's games from `offset`, sorted by IGDB (newest or oldest first). */

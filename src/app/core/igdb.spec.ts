@@ -35,6 +35,10 @@ import {
   toCharacterPage,
   engineLinks,
   buildDetailsQuery,
+  buildPagedGamesQuery,
+  filterTags,
+  rankKeywords,
+  buildKeywordSearchQuery,
 } from './igdb';
 
 describe('buildSearchQuery', () => {
@@ -678,5 +682,52 @@ describe('engineLinks', () => {
       { name: 'Dantelion', link: null },
     ]);
     expect(engineLinks({})).toEqual([]);
+  });
+});
+
+describe('genres, themes and keywords', () => {
+  it('pages a genre best rated: only games with at least 10 ratings, best first', () => {
+    const q = buildPagedGamesQuery('genres', 31, 'rated', 100);
+    expect(q).toContain(
+      'where genres = (31) & version_parent = null & game_type = (0,4,8,9,10,11) & total_rating_count >= 10;',
+    );
+    expect(q).toContain('sort total_rating desc;');
+    expect(q).toContain('limit 100;');
+    expect(q).toContain('offset 100;');
+    expect(q).toMatch(/fields [^;]*total_rating/);
+    const newest = buildPagedGamesQuery('genres', 31, 'newest', 0);
+    expect(newest).not.toContain('total_rating_count');
+    expect(newest).toContain('sort first_release_date desc;');
+  });
+
+  it('keeps the engine query as it was', () => {
+    const q = buildEngineGamesQuery(13, 'oldest', 0);
+    expect(q).toContain('where game_engines = (13) & version_parent = null');
+    expect(q).toContain('sort first_release_date asc;');
+  });
+
+  it('filters genres or themes by name, A to Z among equals', () => {
+    const tags = [
+      { id: 1, name: 'Horror' },
+      { id: 2, name: 'Error' },
+      { id: 3, name: 'Action' },
+    ];
+    expect(filterTags('ror', tags).map((t) => t.id)).toEqual([2, 1]);
+    expect(filterTags('', tags).map((t) => t.id)).toEqual([3, 2, 1]);
+  });
+
+  it('ranks keywords: exact, then starting with, then containing', () => {
+    const hits = [
+      { id: 1, name: 'space time' },
+      { id: 2, name: 'time travel' },
+      { id: 3, name: 'time' },
+    ];
+    expect(rankKeywords('time', hits).map((t) => t.id)).toEqual([3, 2, 1]);
+  });
+
+  it('escapes a keyword search', () => {
+    const q = buildKeywordSearchQuery('say "hi"');
+    expect(q).toContain('\\"hi\\"');
+    expect(q).toContain('limit 500;');
   });
 });
