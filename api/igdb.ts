@@ -14,6 +14,9 @@ const RequestBody = z.object({
     'events',
     'companies',
     'involved_companies',
+    'collections',
+    'franchises',
+    'multiquery',
   ]),
   query: z.string().min(1).max(4000),
 });

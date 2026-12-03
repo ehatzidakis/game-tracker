@@ -270,7 +270,7 @@ export interface GameDetails extends IgdbSyncGame {
   rating?: number;
   rating_count?: number;
   /** The series ("God of War") with its games. */
-  collections?: { name: string; games?: (GameSummary & { game_type?: number })[] }[];
+  collections?: { id: number; name: string; games?: (GameSummary & { game_type?: number })[] }[];
   involved_companies?: {
     company?: { id?: number; name: string };
     developer?: boolean;
@@ -612,17 +612,130 @@ export function dlcsOf(details: Pick<GameDetails, 'dlcs' | 'expansions'>): GameS
   ];
 }
 
-/** Other games in the same series: main games, remakes and remasters, not DLC. Newest first. */
-export function seriesOf(details: GameDetails): { name: string; games: GameSummary[] } | null {
+/**
+ * Other games in the same series: main games, remakes and remasters, not DLC. Oldest first, like
+ * the series' own page.
+ */
+export function seriesOf(
+  details: GameDetails,
+): { id: number; name: string; games: GameSummary[] } | null {
   const collection = details.collections?.find((c) => (c.games?.length ?? 0) > 1);
   if (!collection) return null;
   const seen = new Set<number>([details.id]);
-  const games = (collection.games ?? [])
-    .filter(
-      (g) => !DLC_GAME_TYPES.includes(g.game_type ?? 0) && !seen.has(g.id) && !!seen.add(g.id),
+  const games = (collection.games ?? []).filter(
+    (g) => !DLC_GAME_TYPES.includes(g.game_type ?? 0) && !seen.has(g.id) && !!seen.add(g.id),
+  );
+  return games.length
+    ? { id: collection.id, name: collection.name, games: oldestFirst(games) }
+    : null;
+}
+
+// ---- Series (IGDB "collections") and franchises ----
+
+/** A series is IGDB's collection; a franchise spans series and studios. */
+export type CollectionKind = 'series' | 'franchise';
+
+/** IGDB's endpoint, and the games' field, for each kind. */
+export const COLLECTION_ENDPOINT: Record<CollectionKind, 'collections' | 'franchises'> = {
+  series: 'collections',
+  franchise: 'franchises',
+};
+
+/** The games a series or franchise page lists: main games, standalone expansions, remakes,
+ * remasters, expanded games and ports (no DLC, expansions, episodes, mods or bundles). */
+const COLLECTION_GAME_TYPES = [0, 4, 8, 9, 10, 11];
+
+/** A series or franchise as Search lists it; `count` is the games its page lists. */
+export interface CollectionSummary {
+  id: number;
+  name: string;
+  kind: CollectionKind;
+  count: number;
+}
+
+interface CollectionHit {
+  id: number;
+  name: string;
+  games?: { game_type?: number; version_parent?: number }[];
+}
+
+/** Series or franchises whose name has what you typed (ranked here; IGDB doesn't order them). */
+export function buildCollectionSearchQuery(term: string): string {
+  return [
+    'fields name, games.game_type, games.version_parent;',
+    `where name ~ *"${escapeTerm(term)}"*;`,
+    'limit 500;',
+  ].join(' ');
+}
+
+/**
+ * Names starting with what you typed first, then a word starting with it, then the rest; within
+ * each, the most games first. Only games the page would list count, and ones with none are left
+ * out. A name IGDB has twice is listed once (the bigger).
+ */
+export function rankCollections(
+  term: string,
+  kind: CollectionKind,
+  hits: readonly CollectionHit[],
+): CollectionSummary[] {
+  const phrase = normalize(term);
+  const tier = (name: string) => {
+    const n = normalize(name);
+    if (n.startsWith(phrase)) return 0;
+    return ` ${n}`.includes(` ${phrase}`) ? 1 : 2;
+  };
+  const names = new Set<string>();
+  return hits
+    .map((h) => ({
+      id: h.id,
+      name: h.name,
+      kind,
+      count: (h.games ?? []).filter(
+        (g) => COLLECTION_GAME_TYPES.includes(g.game_type ?? 0) && !g.version_parent,
+      ).length,
+    }))
+    .filter((c) => c.count > 0)
+    .sort((a, b) => tier(a.name) - tier(b.name) || b.count - a.count)
+    .filter((c) => !names.has(normalize(c.name)) && !!names.add(normalize(c.name)));
+}
+
+/** A game on a series or franchise page. */
+export interface CollectionGame extends GameSummary {
+  game_type?: number;
+  game_status?: number;
+}
+
+/** A series' or franchise's games (up to 500), without DLC or editions. */
+export function buildCollectionGamesQuery(kind: CollectionKind, id: number): string {
+  return [
+    'fields name, cover.image_id, first_release_date, game_type, game_status;',
+    `where ${COLLECTION_ENDPOINT[kind]} = (${Math.trunc(id)}) & version_parent = null & game_type = (${COLLECTION_GAME_TYPES.join(',')});`,
+    'sort first_release_date asc;',
+    'limit 500;',
+  ].join(' ');
+}
+
+/** Release order: dated games oldest first, then undated ones, then cancelled ones. */
+export function oldestFirst<T extends GameSummary & { game_status?: number }>(
+  games: readonly T[],
+): T[] {
+  const group = (g: T) => (g.game_status === CANCELLED ? 2 : g.first_release_date ? 0 : 1);
+  return games
+    .map((game, index) => ({ game, index }))
+    .sort(
+      (a, b) =>
+        group(a.game) - group(b.game) ||
+        (group(a.game) === 0 ? a.game.first_release_date! - b.game.first_release_date! : 0) ||
+        a.index - b.index,
     )
-    .sort(newestFirst);
-  return games.length ? { name: collection.name, games } : null;
+    .map((x) => x.game);
+}
+
+/** Several queries in one IGDB request (not for its `search` text search, which answers nothing there). */
+export function buildMultiquery(
+  parts: readonly { endpoint: string; name: string; query: string }[],
+): string {
+  return parts.map((p) => `query ${p.endpoint} "${p.name}" { ${p.query} };`).join('\n');
 }
 
 /** Store and official links worth showing, in this order, with friendlier names. */
@@ -662,7 +775,7 @@ export function buildDetailsQuery(id: number): string {
     'dlcs.name, dlcs.cover.image_id, dlcs.first_release_date,',
     'expansions.name, expansions.cover.image_id, expansions.first_release_date,',
     'rating, rating_count,',
-    'collections.name, collections.games.name, collections.games.game_type,',
+    'collections.id, collections.name, collections.games.name, collections.games.game_type,',
     'collections.games.cover.image_id, collections.games.first_release_date,',
     'involved_companies.publisher, involved_companies.company.id, age_ratings.organization.name,',
     'age_ratings.rating_category.rating, game_modes.name, themes.name,',
@@ -753,6 +866,61 @@ export class IgdbService {
   async searchCompanies(term: string): Promise<CompanySummary[]> {
     const hits = await this.query<IgdbCompanyHit[]>('companies', buildCompanySearchQuery(term));
     return rankCompanies(term, hits);
+  }
+
+  /** Series or franchises whose name has the term, ranked (rankCollections). */
+  async searchCollections(kind: CollectionKind, term: string): Promise<CollectionSummary[]> {
+    const hits = await this.query<CollectionHit[]>(
+      COLLECTION_ENDPOINT[kind],
+      buildCollectionSearchQuery(term),
+    );
+    return rankCollections(term, kind, hits);
+  }
+
+  /** All's events, companies and franchises for a term, in one request. */
+  async searchNamed(term: string): Promise<{
+    events: EventSummary[];
+    companies: CompanySummary[];
+    franchises: CollectionSummary[];
+  }> {
+    const parts = await this.multiquery([
+      { endpoint: 'events', name: 'events', query: buildEventSearchQuery(term) },
+      { endpoint: 'companies', name: 'companies', query: buildCompanySearchQuery(term) },
+      { endpoint: 'franchises', name: 'franchises', query: buildCollectionSearchQuery(term) },
+    ]);
+    return {
+      events: (parts.get('events') as IgdbEvent[]).map(toEventSummary).filter((e) => e !== null),
+      companies: rankCompanies(term, parts.get('companies') as IgdbCompanyHit[]),
+      franchises: rankCollections(term, 'franchise', parts.get('franchises') as CollectionHit[]),
+    };
+  }
+
+  /** A series or franchise: its name and games, oldest first. Null when IGDB has no such one. */
+  async collection(
+    kind: CollectionKind,
+    id: number,
+  ): Promise<{ name: string; games: CollectionGame[] } | null> {
+    const parts = await this.multiquery([
+      {
+        endpoint: COLLECTION_ENDPOINT[kind],
+        name: 'info',
+        query: `fields name; where id = ${Math.trunc(id)};`,
+      },
+      { endpoint: 'games', name: 'games', query: buildCollectionGamesQuery(kind, id) },
+    ]);
+    const info = (parts.get('info') as { name: string }[])[0];
+    if (!info) return null;
+    return { name: info.name, games: oldestFirst(parts.get('games') as CollectionGame[]) };
+  }
+
+  private async multiquery(
+    parts: readonly { endpoint: string; name: string; query: string }[],
+  ): Promise<Map<string, unknown[]>> {
+    const answer = await this.query<{ name: string; result: unknown[] }[]>(
+      'multiquery',
+      buildMultiquery(parts),
+    );
+    return new Map(parts.map((p) => [p.name, answer.find((a) => a.name === p.name)?.result ?? []]));
   }
 
   async upcomingEvents(): Promise<EventSummary[]> {

@@ -17,6 +17,11 @@ import {
   needsFetch,
   nextGamePage,
   type IgdbGame,
+  buildCollectionSearchQuery,
+  rankCollections,
+  buildCollectionGamesQuery,
+  oldestFirst,
+  buildMultiquery,
 } from './igdb';
 
 describe('buildSearchQuery', () => {
@@ -189,6 +194,7 @@ describe('game page extras', () => {
       name: 'God of War',
       collections: [
         {
+          id: 5,
           name: 'God of War',
           games: [
             { id: 1, name: 'God of War', first_release_date: 100 },
@@ -199,7 +205,9 @@ describe('game page extras', () => {
         },
       ],
     });
-    expect(series?.games.map((g) => g.name)).toEqual(['Ragnarök', 'God of War II']);
+    expect(series?.id).toBe(5);
+    // Oldest first, like the series' own page.
+    expect(series?.games.map((g) => g.name)).toEqual(['God of War II', 'Ragnarök']);
   });
 
   it('links the official site and the PlayStation Store, or one other store without it', () => {
@@ -381,5 +389,57 @@ describe('search paging', () => {
       developed: [1],
     }));
     expect(rankCompanies('studio', hits)).toHaveLength(45);
+  });
+});
+
+describe('series and franchises', () => {
+  const g = (game_type = 0, version_parent?: number) => ({ game_type, version_parent });
+
+  it('searches by name for up to 500, with each game’s type', () => {
+    const q = buildCollectionSearchQuery(' final "fantasy" ');
+    expect(q).toContain('where name ~ *"final \\"fantasy\\""*;');
+    expect(q).toContain('games.game_type, games.version_parent');
+    expect(q).toContain('limit 500;');
+  });
+
+  it('counts only the games the page lists, leaves out empty ones, ranks like companies', () => {
+    const ranked = rankCollections('final fantasy', 'series', [
+      { id: 1, name: 'Dissidia Final Fantasy', games: [g(), g(), g()] },
+      { id: 2, name: 'Final Fantasy', games: [g(), g(8), g(1), g(0, 99), g(5)] },
+      { id: 3, name: 'Final Fantasy DLC pack', games: [g(1), g(2)] },
+      { id: 4, name: 'Final Fantasy', games: [g()] },
+    ]);
+    expect(ranked).toEqual([
+      { id: 2, name: 'Final Fantasy', kind: 'series', count: 2 },
+      { id: 1, name: 'Dissidia Final Fantasy', kind: 'series', count: 3 },
+    ]);
+  });
+
+  it('asks for a series’ or a franchise’s games, oldest first, without DLC or editions', () => {
+    expect(buildCollectionGamesQuery('series', 7.9)).toContain(
+      'where collections = (7) & version_parent = null & game_type = (0,4,8,9,10,11);',
+    );
+    expect(buildCollectionGamesQuery('franchise', 12)).toContain('where franchises = (12)');
+  });
+
+  it('puts undated games after dated ones and cancelled ones last', () => {
+    const games = [
+      { id: 1, name: 'C', game_status: 6, first_release_date: 100 },
+      { id: 2, name: 'U' },
+      { id: 3, name: 'B', first_release_date: 300 },
+      { id: 4, name: 'A', first_release_date: 200 },
+    ];
+    expect(oldestFirst(games).map((x) => x.id)).toEqual([4, 3, 2, 1]);
+  });
+
+  it('bundles several queries into one multiquery', () => {
+    expect(
+      buildMultiquery([
+        { endpoint: 'events', name: 'events', query: 'fields name;' },
+        { endpoint: 'franchises', name: 'franchises', query: 'fields name;' },
+      ]),
+    ).toBe(
+      'query events "events" { fields name; };\nquery franchises "franchises" { fields name; };',
+    );
   });
 });
