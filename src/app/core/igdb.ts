@@ -610,10 +610,7 @@ export function companyGames(
 
 /** The main game's DLC and expansions, expansions first, each group newest first. */
 export function dlcsOf(details: Pick<GameDetails, 'dlcs' | 'expansions'>): GameSummary[] {
-  return [
-    ...(details.expansions ?? []).sort(byNewest),
-    ...(details.dlcs ?? []).sort(byNewest),
-  ];
+  return [...(details.expansions ?? []).sort(byNewest), ...(details.dlcs ?? []).sort(byNewest)];
 }
 
 /**
@@ -698,13 +695,285 @@ export function rankCollections(
       id: h.id,
       name: h.name,
       kind,
-      count: (h.games ?? []).filter(
-        (g) => COLLECTION_GAME_TYPES.includes(g.game_type ?? 0) && !g.version_parent,
-      ).length,
+      count: countListed(h.games),
     }))
     .filter((c) => c.count > 0)
     .sort((a, b) => tier(a.name) - tier(b.name) || b.count - a.count)
     .filter((c) => !names.has(normalize(c.name)) && !!names.add(normalize(c.name)));
+}
+
+/** How many of these games a games page lists (the series page's rule). */
+function countListed(games?: { game_type?: number; version_parent?: number }[]): number {
+  return (games ?? []).filter(
+    (g) => COLLECTION_GAME_TYPES.includes(g.game_type ?? 0) && !g.version_parent,
+  ).length;
+}
+
+/** Name tiers: starts with the words, then a word starts with them, then the rest. */
+function nameTier(term: string): (name: string) => number {
+  const phrase = normalize(term);
+  return (name) => {
+    const n = normalize(name);
+    if (n.startsWith(phrase)) return 0;
+    return ` ${n}`.includes(` ${phrase}`) ? 1 : 2;
+  };
+}
+
+// ---- Platforms, characters and engines ----
+
+/** A platform as Search lists it; `line` is "Console · PlayStation" (whichever IGDB has). */
+export interface PlatformSummary {
+  id: number;
+  name: string;
+  abbreviation?: string;
+  logoId?: string;
+  line: string;
+}
+
+interface PlatformHit {
+  id: number;
+  name: string;
+  abbreviation?: string;
+  alternative_name?: string;
+  generation?: number;
+  platform_logo?: { image_id: string };
+  platform_family?: { name: string };
+  platform_type?: { name: string };
+}
+
+/** IGDB's platform type as words: "Portable_console" → "Portable console". */
+function typeName(name?: string): string | undefined {
+  return name?.replace(/_/g, ' ');
+}
+
+/** Platforms whose name, abbreviation or other name has what you typed ("ps5", "xsx"). */
+export function buildPlatformSearchQuery(term: string): string {
+  const t = escapeTerm(term);
+  return [
+    'fields name, abbreviation, alternative_name, generation, platform_logo.image_id, platform_family.name, platform_type.name;',
+    `where name ~ *"${t}"* | abbreviation ~ *"${t}"* | alternative_name ~ *"${t}"*;`,
+    'limit 500;',
+  ].join(' ');
+}
+
+/**
+ * An exact abbreviation or other name first ("ps5" → PlayStation 5), then the name tiers; within
+ * each, newer generations first, then by name.
+ */
+export function rankPlatforms(term: string, hits: readonly PlatformHit[]): PlatformSummary[] {
+  const phrase = normalize(term);
+  const tier = nameTier(term);
+  const exact = (p: PlatformHit) =>
+    [p.abbreviation, ...(p.alternative_name ?? '').split(',')].some(
+      (a) => !!a && normalize(a) === phrase,
+    );
+  const rank = (p: PlatformHit) => (exact(p) ? -1 : tier(p.name));
+  return [...hits]
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        (b.generation ?? 0) - (a.generation ?? 0) ||
+        a.name.localeCompare(b.name),
+    )
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      abbreviation: p.abbreviation,
+      logoId: p.platform_logo?.image_id,
+      line: [typeName(p.platform_type?.name), p.platform_family?.name].filter(Boolean).join(' · '),
+    }));
+}
+
+/** A character as Search lists it; `count` is the games its page lists. */
+export interface CharacterSummary {
+  id: number;
+  name: string;
+  imageId?: string;
+  count: number;
+}
+
+interface CharacterHit {
+  id: number;
+  name: string;
+  mug_shot?: { image_id: string };
+  games?: { game_type?: number; version_parent?: number }[];
+}
+
+export function buildCharacterSearchQuery(term: string): string {
+  return [
+    'fields name, mug_shot.image_id, games.game_type, games.version_parent;',
+    `where name ~ *"${escapeTerm(term)}"*;`,
+    'limit 500;',
+  ].join(' ');
+}
+
+/** Name tiers, then the most games first; characters with no listed games are left out. */
+export function rankCharacters(term: string, hits: readonly CharacterHit[]): CharacterSummary[] {
+  const tier = nameTier(term);
+  return hits
+    .map((h) => ({
+      id: h.id,
+      name: h.name,
+      imageId: h.mug_shot?.image_id,
+      count: countListed(h.games),
+    }))
+    .filter((c) => c.count > 0)
+    .sort((a, b) => tier(a.name) - tier(b.name) || b.count - a.count);
+}
+
+/** An engine as Search lists it, with the companies behind it. */
+export interface EngineSummary {
+  id: number;
+  name: string;
+  logoId?: string;
+  companies: string[];
+}
+
+interface EngineHit {
+  id: number;
+  name: string;
+  logo?: { image_id: string };
+  companies?: { name: string }[];
+}
+
+export function buildEngineSearchQuery(term: string): string {
+  return [
+    'fields name, logo.image_id, companies.name;',
+    `where name ~ *"${escapeTerm(term)}"*;`,
+    'limit 500;',
+  ].join(' ');
+}
+
+/** Name tiers, then by name. */
+export function rankEngines(term: string, hits: readonly EngineHit[]): EngineSummary[] {
+  const tier = nameTier(term);
+  return [...hits]
+    .sort((a, b) => tier(a.name) - tier(b.name) || a.name.localeCompare(b.name))
+    .map((e) => ({
+      id: e.id,
+      name: e.name,
+      logoId: e.logo?.image_id,
+      companies: (e.companies ?? []).map((c) => c.name),
+    }));
+}
+
+/** One of a platform's versions (models), as IGDB has it. */
+export interface PlatformVersion {
+  id: number;
+  name: string;
+  imageId?: string;
+  summary?: string;
+  hardware: { label: string; value: string }[];
+  /** Release dates by region (unix seconds), in IGDB's order. */
+  dates: { region: string; date: number }[];
+}
+
+export interface PlatformDetails {
+  id: number;
+  name: string;
+  logoId?: string;
+  /** "Console · 9th generation · PlayStation". */
+  line: string;
+  versions: PlatformVersion[];
+}
+
+interface IgdbPlatformVersion {
+  id: number;
+  name: string;
+  summary?: string;
+  platform_logo?: { image_id: string };
+  cpu?: string;
+  graphics?: string;
+  memory?: string;
+  storage?: string;
+  media?: string;
+  connectivity?: string;
+  os?: string;
+  platform_version_release_dates?: { date?: number; release_region?: { region: string } }[];
+}
+
+interface IgdbPlatform extends PlatformHit {
+  versions?: IgdbPlatformVersion[];
+}
+
+const HARDWARE: readonly [keyof IgdbPlatformVersion, string][] = [
+  ['cpu', 'CPU'],
+  ['graphics', 'Graphics'],
+  ['memory', 'Memory'],
+  ['storage', 'Storage'],
+  ['media', 'Media'],
+  ['connectivity', 'Connectivity'],
+  ['os', 'OS'],
+];
+
+const REGIONS: Record<string, string> = {
+  europe: 'Europe',
+  north_america: 'North America',
+  australia: 'Australia',
+  new_zealand: 'New Zealand',
+  japan: 'Japan',
+  china: 'China',
+  asia: 'Asia',
+  worldwide: 'Worldwide',
+  korea: 'Korea',
+  brazil: 'Brazil',
+};
+
+/** A platform and its versions with their hardware and release dates. */
+export function buildPlatformQuery(id: number): string {
+  return [
+    'fields name, abbreviation, alternative_name, generation, platform_logo.image_id, platform_family.name, platform_type.name,',
+    'versions.name, versions.summary, versions.platform_logo.image_id, versions.cpu, versions.graphics, versions.memory,',
+    'versions.storage, versions.media, versions.connectivity, versions.os,',
+    'versions.platform_version_release_dates.date, versions.platform_version_release_dates.release_region.region;',
+    `where id = ${Math.trunc(id)};`,
+  ].join(' ');
+}
+
+function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+}
+
+export function toPlatformDetails(raw: IgdbPlatform): PlatformDetails {
+  return {
+    id: raw.id,
+    name: raw.name,
+    logoId: raw.platform_logo?.image_id,
+    line: [
+      typeName(raw.platform_type?.name),
+      raw.generation ? `${ordinal(raw.generation)} generation` : undefined,
+      raw.platform_family?.name,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    versions: (raw.versions ?? []).map((v) => ({
+      id: v.id,
+      name: v.name,
+      imageId: v.platform_logo?.image_id,
+      summary: v.summary,
+      hardware: HARDWARE.filter(([key]) => !!v[key]).map(([key, label]) => ({
+        label,
+        value: String(v[key]),
+      })),
+      dates: (v.platform_version_release_dates ?? [])
+        .filter((d) => d.date && d.release_region)
+        .map((d) => ({
+          region: REGIONS[d.release_region!.region] ?? d.release_region!.region,
+          date: d.date!,
+        })),
+    })),
+  };
+}
+
+/** The earliest European release of any version, else the earliest worldwide one. */
+export function europeanRelease(versions: readonly PlatformVersion[]): number | null {
+  const earliest = (region: string) => {
+    const dates = versions.flatMap((v) => v.dates.filter((d) => d.region === region));
+    return dates.length ? Math.min(...dates.map((d) => d.date)) : null;
+  };
+  return earliest('Europe') ?? earliest('Worldwide');
 }
 
 /** A game on a series or franchise page. */
@@ -936,6 +1205,36 @@ export class IgdbService {
     const info = (parts.get('info') as { name: string }[])[0];
     if (!info) return null;
     return { name: info.name, games: oldestFirst(parts.get('games') as CollectionGame[]) };
+  }
+
+  /** Platforms whose name, abbreviation or other name has the term, ranked (rankPlatforms). */
+  async searchPlatforms(term: string): Promise<PlatformSummary[]> {
+    return rankPlatforms(
+      term,
+      await this.query<PlatformHit[]>('platforms', buildPlatformSearchQuery(term)),
+    );
+  }
+
+  /** Characters whose name has the term, ranked (rankCharacters). */
+  async searchCharacters(term: string): Promise<CharacterSummary[]> {
+    return rankCharacters(
+      term,
+      await this.query<CharacterHit[]>('characters', buildCharacterSearchQuery(term)),
+    );
+  }
+
+  /** Engines whose name has the term, ranked (rankEngines). */
+  async searchEngines(term: string): Promise<EngineSummary[]> {
+    return rankEngines(
+      term,
+      await this.query<EngineHit[]>('game_engines', buildEngineSearchQuery(term)),
+    );
+  }
+
+  /** A platform with its versions; null when IGDB has no such one. */
+  async platform(id: number): Promise<PlatformDetails | null> {
+    const [raw] = await this.query<IgdbPlatform[]>('platforms', buildPlatformQuery(id));
+    return raw ? toPlatformDetails(raw) : null;
   }
 
   private async multiquery(

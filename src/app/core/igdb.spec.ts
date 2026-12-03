@@ -21,6 +21,14 @@ import {
   rankCollections,
   buildCollectionGamesQuery,
   oldestFirst,
+  buildPlatformSearchQuery,
+  rankPlatforms,
+  buildCharacterSearchQuery,
+  rankCharacters,
+  buildEngineSearchQuery,
+  rankEngines,
+  toPlatformDetails,
+  europeanRelease,
   newestFirst,
   buildMultiquery,
 } from './igdb';
@@ -456,5 +464,153 @@ describe('series and franchises', () => {
     ).toBe(
       'query events "events" { fields name; };\nquery franchises "franchises" { fields name; };',
     );
+  });
+});
+
+describe('platforms, characters and engines', () => {
+  const platform = (id: number, name: string, extra: object = {}) => ({ id, name, ...extra });
+
+  it('finds a platform by its abbreviation first', () => {
+    const ranked = rankPlatforms('ps5', [
+      platform(1, 'PS5 Dev Kit Thing', { generation: 9 }),
+      platform(167, 'PlayStation 5', { abbreviation: 'PS5', generation: 9 }),
+    ]);
+    expect(ranked.map((p) => p.id)).toEqual([167, 1]);
+  });
+
+  it('tidies IGDB’s type names ("Portable_console")', () => {
+    const [vita] = rankPlatforms('vita', [
+      platform(46, 'PlayStation Vita', { platform_type: { name: 'Portable_console' } }),
+    ]);
+    expect(vita.line).toBe('Portable console');
+    expect(
+      toPlatformDetails({
+        id: 46,
+        name: 'PlayStation Vita',
+        platform_type: { name: 'Portable_console' },
+      }).line,
+    ).toBe('Portable console');
+  });
+
+  it('finds a platform by its alternative name', () => {
+    const ranked = rankPlatforms('xsx', [
+      platform(169, 'Xbox Series X|S', { abbreviation: 'Series X|S', alternative_name: 'XSX' }),
+    ]);
+    expect(ranked.map((p) => p.name)).toEqual(['Xbox Series X|S']);
+  });
+
+  it('puts newer generations first within a tier, and says what a platform is', () => {
+    const ranked = rankPlatforms('playstation', [
+      platform(48, 'PlayStation 4', {
+        generation: 8,
+        platform_type: { name: 'Console' },
+        platform_family: { name: 'PlayStation' },
+      }),
+      platform(167, 'PlayStation 5', { generation: 9, platform_logo: { image_id: 'p5' } }),
+    ]);
+    expect(ranked.map((p) => p.id)).toEqual([167, 48]);
+    expect(ranked[0].logoId).toBe('p5');
+    expect(ranked[1].line).toBe('Console · PlayStation');
+    expect(ranked[0].line).toBe('');
+  });
+
+  it('counts a character’s listed games and drops one with only DLC', () => {
+    const ranked = rankCharacters('cloud', [
+      {
+        id: 1,
+        name: 'Cloud Strife',
+        games: [{ game_type: 0 }, { game_type: 8 }, { game_type: 1 }],
+      },
+      { id: 2, name: 'Cloudy DLC Guy', games: [{ game_type: 1 }] },
+      { id: 3, name: 'Edition Cloud', mug_shot: { image_id: 'm' }, games: [{ version_parent: 9 }] },
+    ]);
+    expect(ranked.map((c) => [c.name, c.count])).toEqual([['Cloud Strife', 2]]);
+  });
+
+  it('ranks engines whose name starts with the words first', () => {
+    const ranked = rankEngines('unreal', [
+      { id: 1, name: 'The Unreal Thing' },
+      {
+        id: 439,
+        name: 'Unreal Engine 4',
+        logo: { image_id: 'u4' },
+        companies: [{ name: 'Epic Games' }],
+      },
+    ]);
+    expect(ranked.map((e) => e.name)).toEqual(['Unreal Engine 4', 'The Unreal Thing']);
+    expect(ranked[0].companies).toEqual(['Epic Games']);
+    expect(ranked[0].logoId).toBe('u4');
+  });
+
+  it('escapes quotes in the three name searches', () => {
+    for (const build of [
+      buildPlatformSearchQuery,
+      buildCharacterSearchQuery,
+      buildEngineSearchQuery,
+    ]) {
+      expect(build('a"b')).toContain('a\\"b');
+    }
+    expect(buildPlatformSearchQuery('ps5')).toContain('abbreviation ~ *"ps5"*');
+    expect(buildPlatformSearchQuery('ps5')).toContain('alternative_name ~ *"ps5"*');
+  });
+
+  it('describes a platform: line, regions and only the hardware IGDB has', () => {
+    const d = toPlatformDetails({
+      id: 167,
+      name: 'PlayStation 5',
+      generation: 9,
+      platform_type: { name: 'Console' },
+      platform_family: { name: 'PlayStation' },
+      versions: [
+        {
+          id: 273,
+          name: 'Initial version',
+          cpu: 'AMD Zen 2',
+          memory: '16 GB',
+          platform_version_release_dates: [
+            { date: 1605139200, release_region: { region: 'north_america' } },
+            { date: 1605744000, release_region: { region: 'europe' } },
+          ],
+        },
+      ],
+    });
+    expect(d.line).toBe('Console · 9th generation · PlayStation');
+    expect(d.versions[0].hardware).toEqual([
+      { label: 'CPU', value: 'AMD Zen 2' },
+      { label: 'Memory', value: '16 GB' },
+    ]);
+    expect(d.versions[0].dates.map((x) => x.region)).toEqual(['North America', 'Europe']);
+    for (const [g, text] of [
+      [1, '1st'],
+      [2, '2nd'],
+      [3, '3rd'],
+      [7, '7th'],
+    ] as const) {
+      expect(toPlatformDetails({ id: 1, name: 'X', generation: g }).line).toBe(
+        `${text} generation`,
+      );
+    }
+  });
+
+  it('dates the European release: Europe first, else worldwide, else none', () => {
+    const v = (dates: { region: string; date: number }[]) => ({
+      id: 1,
+      name: 'v',
+      hardware: [],
+      dates,
+    });
+    expect(
+      europeanRelease([
+        v([
+          { region: 'North America', date: 1 },
+          { region: 'Europe', date: 5 },
+        ]),
+      ]),
+    ).toBe(5);
+    expect(
+      europeanRelease([v([{ region: 'Europe', date: 9 }]), v([{ region: 'Europe', date: 7 }])]),
+    ).toBe(7);
+    expect(europeanRelease([v([{ region: 'Worldwide', date: 3 }])])).toBe(3);
+    expect(europeanRelease([v([{ region: 'Japan', date: 3 }])])).toBeNull();
   });
 });
