@@ -60,23 +60,24 @@ export function vagueDateWithYear(
 }
 
 /**
- * The next game to come out: the earliest exact day, today or later, among games the Calendar
- * lists (not completed or shelved). Its countdown is the one blue countdown, in the Calendar and
- * the Library alike.
+ * The next games to come out: every game on the earliest exact day, today or later, among games
+ * the Calendar lists (not completed or shelved). Their countdowns are the blue ones, in the
+ * Calendar and the Library alike; two games out the same day are both blue.
  */
-export function nextReleaseId(games: readonly TrackedGame[], today: string): number | null {
-  let next: TrackedGame | null = null;
+export function nextReleaseIds(games: readonly TrackedGame[], today: string): ReadonlySet<number> {
+  let day: string | null = null;
+  let ids = new Set<number>();
   for (const g of games) {
     if (g.status === 'completed' || g.status === 'shelved') continue;
     if (g.releasePrecision !== 'day' || !g.releaseDate || g.releaseDate < today) continue;
-    if (
-      !next ||
-      g.releaseDate < next.releaseDate! ||
-      (g.releaseDate === next.releaseDate && g.name.localeCompare(next.name) < 0)
-    )
-      next = g;
+    if (day === null || g.releaseDate < day) {
+      day = g.releaseDate;
+      ids = new Set([g.igdbId]);
+    } else if (g.releaseDate === day) {
+      ids.add(g.igdbId);
+    }
   }
-  return next?.igdbId ?? null;
+  return ids;
 }
 
 const gameItem = (game: TrackedGame): CalendarItem => ({

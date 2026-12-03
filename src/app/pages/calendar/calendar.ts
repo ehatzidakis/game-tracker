@@ -25,7 +25,7 @@ import { SearchField } from '../../shared/search-field';
 import {
   calendarBrowseOrder,
   calendarGroups,
-  nextReleaseId,
+  nextReleaseIds,
   vagueDate,
   vagueDateWithYear,
   type CalendarItem,
@@ -152,8 +152,8 @@ export class CalendarPage {
     return MONTH_ONLY.format(new Date(`${group.key}-01T00:00:00Z`));
   }
 
-  /** The next game to come out (exact date, today or later). Its countdown is in blue. */
-  protected readonly nextId = computed(() => nextReleaseId(this.library.games(), this.today));
+  /** The next games to come out (all on the earliest exact day, today or later). Their countdowns are blue. */
+  protected readonly nextIds = computed(() => nextReleaseIds(this.library.games(), this.today));
 
   protected readonly countdown = (game: Parameters<typeof countdown>[0]) =>
     countdown(game, this.today);

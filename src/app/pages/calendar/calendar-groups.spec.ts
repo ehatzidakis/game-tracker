@@ -2,7 +2,7 @@ import type { GamingEvent, TrackedGame } from '../../../../api/_lib/models.js';
 import {
   calendarBrowseOrder,
   calendarGroups,
-  nextReleaseId,
+  nextReleaseIds,
   vagueDate,
   vagueDateWithYear,
   type CalendarGroup,
@@ -108,7 +108,7 @@ describe('vagueDate', () => {
   });
 });
 
-describe('nextReleaseId', () => {
+describe('nextReleaseIds', () => {
   it('is the earliest exact day from today, leaving out released, vague and finished games', () => {
     const games = [
       game(1, '2026-11-10', 'day'), // already out
@@ -117,8 +117,17 @@ describe('nextReleaseId', () => {
       game(4, '2026-11-25', 'day', 'backlog'),
       game(5, '2026-12-01', 'day'),
     ];
-    expect(nextReleaseId(games, '2026-11-14')).toBe(4);
-    expect(nextReleaseId([game(1, '2026-11-10', 'day')], '2026-11-14')).toBeNull();
+    expect([...nextReleaseIds(games, '2026-11-14')]).toEqual([4]);
+    expect(nextReleaseIds([game(1, '2026-11-10', 'day')], '2026-11-14').size).toBe(0);
+  });
+
+  it('is every game out that day, so two out today are both blue', () => {
+    const games = [
+      game(1, '2026-12-03', 'day'),
+      game(2, '2026-12-08', 'day'),
+      game(3, '2026-12-03', 'day', 'backlog'),
+    ];
+    expect([...nextReleaseIds(games, '2026-12-03')].sort()).toEqual([1, 3]);
   });
 });
 

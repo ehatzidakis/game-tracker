@@ -212,7 +212,7 @@
                     @if (countdown(game); as c) {
                       <span
                         class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
-                        [class.text-accent]="game.igdbId === nextId()"
+                        [class.text-accent]="nextIds().has(game.igdbId)"
                         aria-hidden="true"
                         >{{ badge(c) }}</span
                       >
@@ -333,7 +333,7 @@
                           }}</time>
                           @if (countdown(game); as c) {
                             ·
-                            <span [class.text-accent]="game.igdbId === nextId()">{{ c }}</span>
+                            <span [class.text-accent]="nextIds().has(game.igdbId)">{{ c }}</span>
                           }
                         } @else {
                           {{ vagueDate(game) }}

@@ -30,7 +30,7 @@ import {
   type TrackedGame,
 } from '../../../../api/_lib/models.js';
 import { countdown, today } from '../../core/dates';
-import { localDate, nextReleaseId } from '../calendar/calendar-groups';
+import { localDate, nextReleaseIds } from '../calendar/calendar-groups';
 import { formatPlaytime, formatPlaytimeClock, formatPlaytimeHours } from '../../core/playtime';
 import { eventCompany } from '../../../../api/_lib/igdb-events.js';
 import { BrowseService } from '../../core/browse';
@@ -477,11 +477,11 @@ export class LibraryPage {
   }
 
   protected readonly countdown = countdown;
-  /** The next game to come out: its countdown is blue, as in the Calendar. */
-  protected readonly nextId = computed(() => nextReleaseId(this.library.games(), today()));
+  /** The next games to come out (all on the earliest day): their countdowns are blue, as in the Calendar. */
+  protected readonly nextIds = computed(() => nextReleaseIds(this.library.games(), today()));
   /** What a card says besides the name: under it, or on the cover with names hidden. */
   protected cardMeta(game: TrackedGame): CardMeta | null {
-    return cardMeta(game, { searching: this.searching(), nextId: this.nextId() });
+    return cardMeta(game, { searching: this.searching(), nextIds: this.nextIds() });
   }
 
   /** Your rating, only while the tab is sorted by it. */

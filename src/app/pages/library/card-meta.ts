@@ -13,15 +13,15 @@ export interface CardMeta {
 export interface CardMetaOptions {
   /** Searching lists every tab's games together, so each says which list it's in. */
   searching: boolean;
-  /** The next game to come out. */
-  nextId: number | null;
+  /** The next games to come out (all those on the earliest day). */
+  nextIds: ReadonlySet<number>;
   today?: string;
 }
 
 /** Null when there's nothing to say, so no empty foot is drawn. */
 export function cardMeta(game: TrackedGame, o: CardMetaOptions): CardMeta | null {
   const meta: CardMeta = { sold: !!game.sold, text: null, accent: false };
-  const next = game.igdbId === o.nextId;
+  const next = o.nextIds.has(game.igdbId);
   if (o.searching) {
     meta.text = statusLabel(game.status);
   } else if (game.status === 'wishlist') {
