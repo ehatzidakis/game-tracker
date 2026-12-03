@@ -1,6 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { injectQuery, keepPreviousData } from '@tanstack/angular-query-experimental';
+import {
+  injectInfiniteQuery,
+  injectQuery,
+  keepPreviousData,
+} from '@tanstack/angular-query-experimental';
 import {
   LucideBuilding2,
   LucideChevronRight,
@@ -10,7 +15,6 @@ import {
   LucideSearch,
 } from '@lucide/angular';
 import { countryName } from '../../core/countries';
-import { moreCount } from '../../core/show-more';
 import { Cover } from '../../shared/cover';
 import { EventArt } from '../../shared/event-art';
 import { igdbEventDocId } from '../../../../api/_lib/igdb-events.js';
@@ -23,11 +27,15 @@ import { DISCOVER, trackedLabel, whenText } from './discover-lists';
 import {
   coverUrl,
   DISCOVER_STRIP,
+  FIRST_GAME_PAGE,
   IgdbService,
+  SEARCH_PAGE,
   logoUrl,
   type CompanySummary,
   type DiscoverKind,
   type EventSummary,
+  type GamePage,
+  type GamePageParam,
   type GameSearchResult,
 } from '../../core/igdb';
 import { platformIgdbId, platformLabel } from '../../../../api/_lib/platforms.js';
@@ -37,6 +45,7 @@ import { ToastService } from '../../core/toast.service';
 import { ChoiceSheet } from '../../shared/choice-sheet';
 import { PinnedTop } from '../../shared/pinned-top';
 import { TabTitle } from '../../shared/tab-title';
+import { PREVIEW, SEARCH_KINDS, SearchState, type SearchKind } from './search-state';
 
 const MIN_LENGTH = 2;
 
@@ -50,13 +59,11 @@ const EVENT_DAY = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
 });
-/** How many events, and companies, a search lists at first; "Show N more" adds as many again. */
-const SHOWN_EVENTS = 4;
-const SHOWN_COMPANIES = 4;
 
 @Component({
   selector: 'app-search',
   imports: [
+    NgTemplateOutlet,
     TabTitle,
     PinnedTop,
     RouterLink,
@@ -80,8 +87,23 @@ export class SearchPage {
   protected readonly names = inject(NamesService);
   protected readonly events = inject(EventsService);
 
-  /** Starts with ?q= when another screen sends you here to search (the Calendar's no-match link). */
-  protected readonly term = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('q') ?? '');
+  private readonly state = inject(SearchState);
+  private readonly host = inject(ElementRef<HTMLElement>);
+
+  /** What you typed, kept while the app is open (SearchState). */
+  protected readonly term = this.state.term;
+  /** All, Games, Events or Companies: the segmented control, remembered on this device. */
+  protected readonly kind = this.state.kind;
+  protected readonly kinds = SEARCH_KINDS;
+  protected readonly preview = PREVIEW;
+  protected readonly placeholder = computed(
+    () => SEARCH_KINDS.find((k) => k.kind === this.kind())!.placeholder,
+  );
+  /** Whether a kind's results (or its part of the screen before you type) are showing. */
+  protected shows(kind: Exclude<SearchKind, 'all'>): boolean {
+    return this.kind() === 'all' || this.kind() === kind;
+  }
+
   // IGDB allows about 4 requests a second, so wait for a pause in typing.
   private readonly searchTerm = debounced(
     computed(() => this.term().trim()),
@@ -89,42 +111,125 @@ export class SearchPage {
   );
   protected readonly tooShort = computed(() => this.searchTerm().length < MIN_LENGTH);
 
-  protected readonly results = injectQuery(() => ({
-    queryKey: ['igdb-search', this.searchTerm()],
-    queryFn: () => this.igdb.search(this.searchTerm()),
-    enabled: !this.tooShort(),
+  // Results come in this order: games, then gaming events, then companies. All shows a few of
+  // each (PREVIEW); one kind alone shows 30 at a time. All and a kind alone share their cache, so
+  // See all asks IGDB for nothing new.
+
+  /** Games, 30 at a time: IGDB's text search and a name search, ranked (nextGamePage). */
+  protected readonly gamePages = injectInfiniteQuery(() => ({
+    queryKey: ['igdb-search-games', this.searchTerm()],
+    queryFn: ({ pageParam }: { pageParam: GamePageParam }) =>
+      this.igdb.searchGames(this.searchTerm(), pageParam),
+    initialPageParam: FIRST_GAME_PAGE,
+    getNextPageParam: (last: GamePage) => last.next ?? undefined,
+    enabled: !this.tooShort() && this.shows('games'),
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
   }));
+  protected readonly foundGames = computed(
+    () => this.gamePages.data()?.pages.flatMap((p) => p.games) ?? [],
+  );
 
-  // Results come in this order: games, then gaming events, then companies.
-
-  /** Gaming events on IGDB whose name has what you typed, newest first, after the games. */
-  private readonly eventResults = injectQuery(() => ({
+  /** Gaming events on IGDB whose name has what you typed, newest first, 30 at a time. */
+  protected readonly eventPages = injectInfiniteQuery(() => ({
     queryKey: ['igdb-event-search', this.searchTerm()],
-    queryFn: () => this.igdb.searchEvents(this.searchTerm()),
-    enabled: !this.tooShort(),
+    queryFn: ({ pageParam }: { pageParam: number }) =>
+      this.igdb.searchEvents(this.searchTerm(), pageParam),
+    initialPageParam: 0,
+    // A short page is the last one.
+    getNextPageParam: (last: EventSummary[], pages: EventSummary[][]) =>
+      last.length < SEARCH_PAGE ? undefined : pages.length * SEARCH_PAGE,
+    enabled: !this.tooShort() && this.shows('events'),
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
   }));
-  protected readonly foundEvents = computed(() => this.eventResults.data() ?? []);
-  protected readonly eventCount = signal(SHOWN_EVENTS);
-  protected readonly shownEvents = computed(() => this.foundEvents().slice(0, this.eventCount()));
+  protected readonly foundEvents = computed(() => this.eventPages.data()?.pages.flat() ?? []);
 
-  /** Developers and publishers whose name has what you typed, the best-known first, last. */
-  private readonly companyResults = injectQuery(() => ({
+  /**
+   * Developers and publishers whose name has what you typed, the best-known first: up to 500 in
+   * one request (IGDB doesn't order them, so they're ranked together), shown 30 at a time.
+   */
+  protected readonly companySearch = injectQuery(() => ({
     queryKey: ['igdb-company-search', this.searchTerm()],
     queryFn: () => this.igdb.searchCompanies(this.searchTerm()),
-    enabled: !this.tooShort(),
+    enabled: !this.tooShort() && this.shows('companies'),
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
   }));
-  protected readonly foundCompanies = computed(() => this.companyResults.data() ?? []);
-  protected readonly companyCount = signal(SHOWN_COMPANIES);
+  protected readonly foundCompanies = computed(() => this.companySearch.data() ?? []);
+  protected readonly companyShown = signal(SEARCH_PAGE);
   protected readonly shownCompanies = computed(() =>
-    this.foundCompanies().slice(0, this.companyCount()),
+    this.foundCompanies().slice(0, this.companyShown()),
   );
-  protected readonly more = moreCount;
+
+  /** All: a kind's first few rows; See all when it has more than that. */
+  protected readonly previewGames = computed(() => this.foundGames().slice(0, PREVIEW.games));
+  protected readonly previewEvents = computed(() => this.foundEvents().slice(0, PREVIEW.events));
+  protected readonly previewCompanies = computed(() =>
+    this.foundCompanies().slice(0, PREVIEW.companies),
+  );
+  protected readonly moreGames = computed(
+    () => this.foundGames().length > PREVIEW.games || this.gamePages.hasNextPage(),
+  );
+  protected readonly moreEvents = computed(
+    () => this.foundEvents().length > PREVIEW.events || this.eventPages.hasNextPage(),
+  );
+  protected readonly moreCompanies = computed(
+    () => this.foundCompanies().length > PREVIEW.companies,
+  );
+  /** The rows each kind lists: a few on All, every loaded one on its own. */
+  protected readonly listedGames = computed(() =>
+    this.kind() === 'all' ? this.previewGames() : this.foundGames(),
+  );
+  protected readonly listedEvents = computed(() =>
+    this.kind() === 'all' ? this.previewEvents() : this.foundEvents(),
+  );
+  protected readonly listedCompanies = computed(() =>
+    this.kind() === 'all' ? this.previewCompanies() : this.shownCompanies(),
+  );
+  /** All: still waiting for the first answer of any kind. */
+  protected readonly allPending = computed(
+    () =>
+      this.gamePages.isPending() || this.eventPages.isPending() || this.companySearch.isPending(),
+  );
+  protected readonly allFailed = computed(
+    () => this.gamePages.isError() && this.eventPages.isError() && this.companySearch.isError(),
+  );
+  protected readonly nothingFound = computed(
+    () => !this.foundGames().length && !this.foundEvents().length && !this.foundCompanies().length,
+  );
+
+  constructor() {
+    // Another screen sent you here to search (the Calendar's "Search all games for '…'").
+    const q = inject(ActivatedRoute).snapshot.queryParamMap.get('q');
+    if (q !== null) {
+      this.term.set(q);
+      this.state.setKind('games');
+    }
+    // New words or another kind start the companies from their first 30.
+    effect(() => {
+      this.searchTerm();
+      this.kind();
+      untracked(() => this.companyShown.set(SEARCH_PAGE));
+    });
+  }
+
+  protected setKind(kind: SearchKind): void {
+    this.state.setKind(kind);
+  }
+
+  /** All → one kind, from the top. */
+  protected seeAll(kind: Exclude<SearchKind, 'all'>): void {
+    this.state.setKind(kind);
+    (this.host.nativeElement as HTMLElement).closest('main')?.scrollTo({ top: 0 });
+  }
+
+  protected readonly moreCount = SEARCH_PAGE;
+
+  protected showMoreCompanies(): void {
+    this.companyShown.update((n) => n + SEARCH_PAGE);
+  }
+
   protected readonly logoUrl = logoUrl;
   /** "Japan · Developer and publisher" */
   protected companyLine(company: CompanySummary): string {
@@ -135,6 +240,7 @@ export class SearchPage {
   private readonly upcomingQuery = injectQuery(() => ({
     queryKey: ['igdb-events-upcoming'],
     queryFn: () => this.igdb.upcomingEvents(),
+    enabled: this.tooShort() && this.shows('events'),
     staleTime: 60 * 60_000,
   }));
   protected readonly upcomingEvents = computed(() => this.upcomingQuery.data() ?? []);
@@ -181,6 +287,7 @@ export class SearchPage {
     injectQuery(() => ({
       queryKey: ['igdb-discover', kind, this.platform(), DISCOVER_STRIP],
       queryFn: () => this.igdb.discover(kind, platformIgdbId(this.platform())),
+      enabled: this.tooShort() && this.shows('games'),
       staleTime: 60 * 60_000,
     })),
   );
@@ -207,8 +314,6 @@ export class SearchPage {
 
   protected onInput(event: Event): void {
     this.term.set((event.target as HTMLInputElement).value);
-    this.eventCount.set(SHOWN_EVENTS);
-    this.companyCount.set(SHOWN_COMPANIES);
   }
 
   protected async add(game: GameSearchResult): Promise<void> {
