@@ -41,6 +41,7 @@ import {
   rankKeywords,
   buildKeywordSearchQuery,
   libraryLists,
+  buildLibraryQuery,
   libraryIdBatches,
   alsoFound,
   buildAlsoFoundQuery,
@@ -770,6 +771,42 @@ describe('your library’s lists', () => {
       series: [],
       engines: [],
       keywords: [],
+      characters: [],
+    });
+  });
+
+  describe('characters', () => {
+    const kratos = (games: number[]) => ({
+      id: 1,
+      name: 'Kratos',
+      mug_shot: { image_id: 'kr' },
+      games,
+    });
+
+    it('counts only your games, most first, then A–Z', () => {
+      const lists = libraryLists(
+        [game(1, {}), game(2, {}), game(3, {})],
+        [
+          { id: 2, name: 'Zeus', mug_shot: { image_id: 'ze' }, games: [1, 900] },
+          { id: 3, name: 'Athena', mug_shot: { image_id: 'at' }, games: [2] },
+          kratos([1, 2, 901]),
+        ],
+      );
+      expect(lists.characters).toEqual([
+        { id: 1, name: 'Kratos', logoId: 'kr', count: 2 },
+        { id: 3, name: 'Athena', logoId: 'at', count: 1 },
+        { id: 2, name: 'Zeus', logoId: 'ze', count: 1 },
+      ]);
+    });
+
+    it('counts a character found in two batches once', () => {
+      const lists = libraryLists([game(1, {}), game(2, {})], [kratos([1, 2]), kratos([1, 2])]);
+      expect(lists.characters.map((c) => c.count)).toEqual([2]);
+    });
+
+    it('leaves out characters without a picture', () => {
+      const lists = libraryLists([game(1, {})], [{ id: 4, name: 'Soldier', games: [1] }]);
+      expect(lists.characters).toEqual([]);
     });
   });
 
@@ -827,6 +864,14 @@ describe('your library’s lists', () => {
       game(2, { franchises: [zelda] }),
     ]);
     expect(lists.franchises.map((f) => f.count)).toEqual([2]);
+  });
+
+  it('asks for the batch’s games and their pictured characters in one request', () => {
+    const q = buildLibraryQuery([12, 34]);
+    expect(q).toContain('query games "games" {');
+    expect(q).toContain('query characters "characters" {');
+    expect(q).toContain('where games = (12,34) & mug_shot != null;');
+    expect(q).toContain('where id = (12,34);');
   });
 
   it('never puts more ids in a batch than IGDB answers in one request (500)', () => {

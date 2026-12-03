@@ -1135,11 +1135,12 @@ export function rankKeywords(term: string, hits: readonly Tag[]): Tag[] {
   return [...hits].sort((a, b) => tier(a.name) - tier(b.name) || a.name.localeCompare(b.name));
 }
 
-// ---- Your library's companies, franchises, series, engines and keywords ----
+// ---- Your library's companies, franchises, series, engines, keywords and characters ----
 
 export interface LibraryItem {
   id: number;
   name: string;
+  /** A logo, or a character's mug shot. */
   logoId?: string;
   /** How many of your library's games have it. */
   count: number;
@@ -1151,6 +1152,7 @@ export interface LibraryLists {
   series: LibraryItem[];
   engines: LibraryItem[];
   keywords: LibraryItem[];
+  characters: LibraryItem[];
 }
 
 interface NamedRef {
@@ -1167,6 +1169,14 @@ export interface IgdbLibraryGame {
   collections?: NamedRef[];
   game_engines?: NamedRef[];
   keywords?: NamedRef[];
+}
+
+/** A character in your library's games, with all of its games' ids. */
+export interface IgdbLibraryCharacter {
+  id: number;
+  name: string;
+  mug_shot?: { image_id: string };
+  games?: number[];
 }
 
 /** IGDB's bookkeeping keywords: they say how a game is sold or saved, not what it's about. */
@@ -1220,7 +1230,7 @@ export function libraryIdBatches(ids: readonly number[], maxChars = 3000): numbe
   return batches;
 }
 
-export function buildLibraryTagsQuery(ids: readonly number[]): string {
+function buildLibraryTagsQuery(ids: readonly number[]): string {
   return [
     'fields involved_companies.developer, involved_companies.publisher,',
     'involved_companies.company.name, involved_companies.company.logo.image_id,',
@@ -1229,6 +1239,20 @@ export function buildLibraryTagsQuery(ids: readonly number[]): string {
     `where id = (${ids.map((id) => Math.trunc(id)).join(',')});`,
     'limit 500;',
   ].join(' ');
+}
+
+/**
+ * One batch's request: its games' companies, franchises, series, engines and keywords, and the
+ * characters in those games that have a picture (the main ones; most of IGDB's are bit parts with
+ * none).
+ */
+export function buildLibraryQuery(ids: readonly number[]): string {
+  const list = ids.map((id) => Math.trunc(id)).join(',');
+  return [
+    `query games "games" { ${buildLibraryTagsQuery(ids)} };`,
+    'query characters "characters" { fields name, mug_shot.image_id, games;',
+    `where games = (${list}) & mug_shot != null; limit 500; };`,
+  ].join('\n');
 }
 
 /** Ranks refs by how many games have them (once per game), then by name; top 20. */
@@ -1249,8 +1273,22 @@ function rankLibrary(perGame: NamedRef[][]): LibraryItem[] {
     .slice(0, LIBRARY_LIST_SIZE);
 }
 
-/** Your library's companies (as developer or publisher), franchises, series, engines and keywords. */
-export function libraryLists(games: readonly IgdbLibraryGame[]): LibraryLists {
+/**
+ * Your library's companies (as developer or publisher), franchises, series, engines and keywords,
+ * and its pictured characters, each counted by the library games it's in.
+ */
+export function libraryLists(
+  games: readonly IgdbLibraryGame[],
+  characters: readonly IgdbLibraryCharacter[] = [],
+): LibraryLists {
+  const owned = new Set(games.map((g) => g.id));
+  const pictured = new Map<number, IgdbLibraryCharacter>();
+  for (const c of characters) if (c.mug_shot) pictured.set(c.id, c);
+  const perGame = new Map<number, NamedRef[]>();
+  for (const c of pictured.values())
+    for (const id of c.games ?? [])
+      if (owned.has(id))
+        perGame.set(id, [...(perGame.get(id) ?? []), { id: c.id, name: c.name, logo: c.mug_shot }]);
   return {
     companies: rankLibrary(
       games.map((g) =>
@@ -1265,6 +1303,7 @@ export function libraryLists(games: readonly IgdbLibraryGame[]): LibraryLists {
     keywords: rankLibrary(
       games.map((g) => (g.keywords ?? []).filter((k) => !isBookkeeping(k.name))),
     ),
+    characters: rankLibrary([...perGame.values()]),
   };
 }
 
@@ -1648,14 +1687,17 @@ export class IgdbService {
     return rankKeywords(term, await this.query<Tag[]>('keywords', buildKeywordSearchQuery(term)));
   }
 
-  /** Your library's lists (libraryLists), one games query per batch of ids. */
+  /** Your library's lists (libraryLists), one multiquery per batch of ids. */
   async libraryLists(ids: readonly number[]): Promise<LibraryLists> {
-    const pages = await Promise.all(
+    type Part = { name: string; result: unknown[] };
+    const answers = await Promise.all(
       libraryIdBatches(ids).map((batch) =>
-        this.query<IgdbLibraryGame[]>('games', buildLibraryTagsQuery(batch)),
+        this.query<Part[]>('multiquery', buildLibraryQuery(batch)),
       ),
     );
-    return libraryLists(pages.flat());
+    const part = <T>(name: string) =>
+      answers.flatMap((a) => (a.find((p) => p.name === name)?.result ?? []) as T[]);
+    return libraryLists(part<IgdbLibraryGame>('games'), part<IgdbLibraryCharacter>('characters'));
   }
 
   /**

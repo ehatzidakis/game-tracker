@@ -13,7 +13,8 @@ import { MORE_KINDS, SEARCH_KINDS } from './search-state';
 /** The More kinds listed as plain rows (series have their own, with a game count). */
 export type OtherKind = 'platforms' | 'characters' | 'engines' | 'genres' | 'themes' | 'keywords';
 /** The kinds with a start list from your library. */
-export type LibraryKind = 'companies' | 'franchises' | 'series' | 'engines' | 'keywords';
+export type LibraryKind =
+  'companies' | 'franchises' | 'series' | 'engines' | 'keywords' | 'characters';
 /** Every kind a plain row can be (it picks the icon shown when there's no picture). */
 export type RowKind = OtherKind | LibraryKind;
 
@@ -70,15 +71,20 @@ const LIBRARY_PAGE: Record<LibraryKind, string> = {
   series: '/series',
   engines: '/engine',
   keywords: '/keyword',
+  characters: '/character',
 };
 
-/** A company, franchise, series, engine or keyword from your library: "8 of your games". */
+/** A company, franchise, series, engine, keyword or character from your library: "8 of your games". */
 export function libraryRow(kind: LibraryKind, item: LibraryItem): OtherRow {
   return {
     id: item.id,
     name: item.name,
     line: `${item.count} of your games`,
-    image: item.logoId ? { url: logoUrl(item.logoId), fit: 'logo' } : null,
+    image: !item.logoId
+      ? null
+      : kind === 'characters'
+        ? { url: coverUrl(item.logoId, 'cover_small'), fit: 'mug' }
+        : { url: logoUrl(item.logoId), fit: 'logo' },
     link: [LIBRARY_PAGE[kind], item.id],
   };
 }

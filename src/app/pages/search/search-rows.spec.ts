@@ -1,3 +1,4 @@
+import { coverUrl } from '../../core/igdb';
 import { alsoFoundText, libraryRow, tagRow } from './search-rows';
 
 describe('a genre, theme or keyword as a Search row', () => {
@@ -48,5 +49,14 @@ describe('a row from your library', () => {
       '/keyword',
       2,
     ]);
+  });
+  it('shows a character’s mug shot cropped and opens the character’s page', () => {
+    expect(libraryRow('characters', { id: 1, name: 'Kratos', logoId: 'kr', count: 3 })).toEqual({
+      id: 1,
+      name: 'Kratos',
+      line: '3 of your games',
+      image: { url: coverUrl('kr', 'cover_small'), fit: 'mug' },
+      link: ['/character', 1],
+    });
   });
 });

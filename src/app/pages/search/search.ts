@@ -99,6 +99,7 @@ const LIBRARY_TITLES: Record<LibraryKind, string> = {
   series: 'Your series',
   engines: 'Your engines',
   keywords: 'In your library',
+  characters: 'Your characters',
 };
 
 interface OtherList {
@@ -420,9 +421,9 @@ export class SearchPage {
   });
 
   /**
-   * Before you type: Companies, Franchises, Series, Engines and Keywords list your library's (one
-   * request for all five, kept for a day), Platforms the consoles with prices, Genres and Themes
-   * all of IGDB's. Characters (and an empty library) keep their muted line.
+   * Before you type: Companies, Franchises, Series, Engines, Keywords and Characters list your
+   * library's (one request for all six, kept for a day), Platforms the consoles with prices, Genres
+   * and Themes all of IGDB's. An empty library keeps the muted line.
    */
   private readonly libraryIds = computed(() =>
     [...this.library.byId().keys()].sort((a, b) => a - b),
