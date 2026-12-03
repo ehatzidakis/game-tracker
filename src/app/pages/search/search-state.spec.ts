@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { SEARCH_CACHE, SEARCH_KIND_KEY, SearchState } from './search-state';
+import { SEARCH_CACHE, SEARCH_KIND_KEY, SEARCH_KINDS, SearchState } from './search-state';
 
 describe('what Search searches for', () => {
   const state = () => {
@@ -66,5 +66,11 @@ describe('what Search keeps while the app is open', () => {
   it('keeps search results for as long as the app is open', () => {
     expect(SEARCH_CACHE.gcTime).toBe(Infinity);
     expect(SEARCH_CACHE.staleTime).toBe(5 * 60_000);
+  });
+});
+
+describe('the kinds’ placeholders', () => {
+  it('All asks for anything', () => {
+    expect(SEARCH_KINDS.find((k) => k.kind === 'all')!.placeholder).toBe('Search for anything');
   });
 });

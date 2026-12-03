@@ -8,7 +8,7 @@ type KindOption = { kind: SearchKind; label: string; placeholder: string };
 
 /** The segmented control under the search field, in this order. */
 export const SEARCH_KINDS: readonly KindOption[] = [
-  { kind: 'all', label: 'All', placeholder: 'Games, events, companies and franchises' },
+  { kind: 'all', label: 'All', placeholder: 'Search for anything' },
   { kind: 'games', label: 'Games', placeholder: 'Games' },
   { kind: 'events', label: 'Events', placeholder: 'Events' },
   { kind: 'companies', label: 'Companies', placeholder: 'Companies' },
