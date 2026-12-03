@@ -1,9 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 import { remember, remembered } from '../../core/remembered';
 
-/** What Search looks for: every main kind at once, or one alone. */
+/** What Search looks for: one kind at a time, Games first. */
 export type SearchKind =
-  | 'all'
   | 'games'
   | 'events'
   | 'companies'
@@ -11,13 +10,15 @@ export type SearchKind =
   | 'series'
   | 'platforms'
   | 'characters'
-  | 'engines';
+  | 'engines'
+  | 'genres'
+  | 'themes'
+  | 'keywords';
 
 type KindOption = { kind: SearchKind; label: string; placeholder: string };
 
-/** The segmented control under the search field, in this order. */
+/** The segmented control above the search field, in this order. */
 export const SEARCH_KINDS: readonly KindOption[] = [
-  { kind: 'all', label: 'All', placeholder: 'Search for anything' },
   { kind: 'games', label: 'Games', placeholder: 'Games' },
   { kind: 'events', label: 'Events', placeholder: 'Events' },
   { kind: 'companies', label: 'Companies', placeholder: 'Companies' },
@@ -30,19 +31,13 @@ export const MORE_KINDS: readonly KindOption[] = [
   { kind: 'platforms', label: 'Platforms', placeholder: 'Platforms' },
   { kind: 'characters', label: 'Characters', placeholder: 'Characters' },
   { kind: 'engines', label: 'Engines', placeholder: 'Engines' },
+  { kind: 'genres', label: 'Genres', placeholder: 'Genres' },
+  { kind: 'themes', label: 'Themes', placeholder: 'Themes' },
+  { kind: 'keywords', label: 'Keywords', placeholder: 'Keywords' },
 ];
 
-/** How many of each main kind All shows before "See all". */
-export const PREVIEW: Record<'games' | 'events' | 'companies' | 'franchises', number> = {
-  games: 5,
-  events: 4,
-  companies: 4,
-  franchises: 4,
-};
-
-/** Lists that come all at once from IGDB and show 30 at a time. */
-export type ListKind =
-  'companies' | 'franchises' | 'series' | 'platforms' | 'characters' | 'engines';
+/** Lists that come all at once (from IGDB, or filtered here) and show 30 at a time. */
+export type ListKind = Exclude<SearchKind, 'games' | 'events'>;
 
 /** How many of each kind one page adds ("Show 30 more"). */
 const PAGE = 30;
@@ -53,6 +48,9 @@ const FIRST: Record<ListKind, number> = {
   platforms: PAGE,
   characters: PAGE,
   engines: PAGE,
+  genres: PAGE,
+  themes: PAGE,
+  keywords: PAGE,
 };
 
 /**
@@ -78,7 +76,8 @@ export class SearchState {
   private readonly kindValue = signal<SearchKind>(
     remembered(
       SEARCH_KIND_KEY,
-      'all',
+      // A device that remembered All (gone since step 4) opens on Games.
+      'games',
       [...SEARCH_KINDS, ...MORE_KINDS].map((k) => k.kind),
     ),
   );

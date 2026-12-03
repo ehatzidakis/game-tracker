@@ -1525,24 +1525,6 @@ export class IgdbService {
     return rankCollections(term, kind, hits);
   }
 
-  /** All's events, companies and franchises for a term, in one request. */
-  async searchNamed(term: string): Promise<{
-    events: EventSummary[];
-    companies: CompanySummary[];
-    franchises: CollectionSummary[];
-  }> {
-    const parts = await this.multiquery([
-      { endpoint: 'events', name: 'events', query: buildEventSearchQuery(term) },
-      { endpoint: 'companies', name: 'companies', query: buildCompanySearchQuery(term) },
-      { endpoint: 'franchises', name: 'franchises', query: buildCollectionSearchQuery(term) },
-    ]);
-    return {
-      events: (parts.get('events') as IgdbEvent[]).map(toEventSummary).filter((e) => e !== null),
-      companies: rankCompanies(term, parts.get('companies') as IgdbCompanyHit[]),
-      franchises: rankCollections(term, 'franchise', parts.get('franchises') as CollectionHit[]),
-    };
-  }
-
   /** A series or franchise: its name and games, oldest first. Null when IGDB has no such one. */
   async collection(kind: CollectionKind, id: number): Promise<ListPage | null> {
     const parts = await this.multiquery([

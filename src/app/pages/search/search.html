@@ -72,6 +72,15 @@
         @case ('engines') {
           <svg lucideCog [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
         }
+        @case ('genres') {
+          <svg lucideShapes [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
+        }
+        @case ('themes') {
+          <svg lucidePalette [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
+        }
+        @case ('keywords') {
+          <svg lucideHash [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
+        }
         @default {
           <svg lucideEllipsis [size]="20" [strokeWidth]="2.25" aria-hidden="true"></svg>
         }
@@ -99,8 +108,8 @@
 
 <div class="mt-2" aria-live="polite">
   @if (tooShort()) {
-    <!-- Before you type: strips of games to browse on your default platform (All and Games). -->
-    @for (section of shows('games') ? discover() : []; track section.kind) {
+    <!-- Before you type: strips of games to browse on your default platform (Games). -->
+    @for (section of kind() === 'games' ? discover() : []; track section.kind) {
       <section [attr.aria-label]="section.title">
         <div class="mt-6 mb-2 flex items-baseline gap-2">
           <h2 class="flex min-w-0 items-baseline gap-2 text-[20px] leading-6 font-semibold">
@@ -172,7 +181,7 @@
         </ul>
       </section>
     }
-    @if (shows('events') && upcomingEvents().length) {
+    @if (kind() === 'events' && upcomingEvents().length) {
       <section aria-label="Upcoming events">
         <h2 class="mt-6 mb-2 text-[20px] leading-6 font-semibold">Upcoming events</h2>
         <ul class="shots -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
@@ -230,37 +239,21 @@
       <p class="group-footer mt-4">Search characters by name.</p>
     } @else if (kind() === 'engines') {
       <p class="group-footer mt-4">Search game engines by name.</p>
-    } @else if (shows('games')) {
+    } @else if (kind() === 'genres') {
+      <p class="group-footer mt-4">Search genres by name.</p>
+    } @else if (kind() === 'themes') {
+      <p class="group-footer mt-4">Search themes by name.</p>
+    } @else if (kind() === 'keywords') {
+      <p class="group-footer mt-4">Search keywords by name.</p>
+    } @else if (kind() === 'games') {
       <p class="group-footer mt-4">Search: newest games come first.</p>
     }
   } @else {
-    <!-- Where the search stands: on All for every kind together, else for the kind shown. -->
-    @switch (kind()) {
-      @case ('all') {
-        @switch (allState()) {
-          @case ('failed') {
-            <p class="group-footer text-danger!" role="alert">
-              Search failed. Check your connection and try again.
-            </p>
-          }
-          @case ('searching') {
-            <p class="group-footer">Searching…</p>
-          }
-          @case ('nothing') {
-            <p class="group-footer">Nothing found.</p>
-          }
-        }
-      }
-      @default {
-        @if (single(); as one) {
-          <ng-container
-            *ngTemplateOutlet="
-              status;
-              context: { query: one.query, none: one.none, found: one.found }
-            "
-          />
-        }
-      }
+    <!-- Where the search stands for the kind shown. -->
+    @if (single(); as one) {
+      <ng-container
+        *ngTemplateOutlet="status; context: { query: one.query, none: one.none, found: one.found }"
+      />
     }
     <ng-template #status let-query="query" let-none="none" let-found="found">
       @if (query.isError() && !query.data()) {
@@ -274,23 +267,14 @@
       }
     </ng-template>
 
-    @if (shows('games') && listedGames().length) {
+    @if (kind() === 'games' && foundGames().length) {
       <section aria-label="Games">
-        @if (kind() === 'all') {
-          <ng-container
-            *ngTemplateOutlet="
-              header;
-              context: { title: 'Games', kind: 'games', more: moreGames() }
-            "
-          />
-        }
         <ul
-          class="grouped transition-opacity"
-          [class.mt-3]="kind() !== 'all'"
+          class="grouped mt-3 transition-opacity"
           style="--sep-inset: 68px"
           [class.opacity-60]="gamePages.isPlaceholderData()"
         >
-          @for (game of listedGames(); track game.id) {
+          @for (game of foundGames(); track game.id) {
             @let tracked = library.byId().get(game.id);
             <li class="row py-0! pr-2! pl-0!">
               <a [routerLink]="['/game', game.id]" class="row min-w-0 flex-1 py-2! pr-0!">
@@ -336,29 +320,20 @@
             </li>
           }
         </ul>
-        @if (kind() === 'games' && gamePages.hasNextPage()) {
+        @if (gamePages.hasNextPage()) {
           <ng-container *ngTemplateOutlet="moreButton; context: { query: gamePages }" />
         }
       </section>
     }
     <!-- Then gaming events that match, newest first. -->
-    @if (shows('events') && listedEvents().length) {
+    @if (kind() === 'events' && foundEvents().length) {
       <section aria-label="Events">
-        @if (kind() === 'all') {
-          <ng-container
-            *ngTemplateOutlet="
-              header;
-              context: { title: 'Events', kind: 'events', more: moreEvents() }
-            "
-          />
-        }
         <ul
-          class="grouped transition-opacity"
-          [class.mt-3]="kind() !== 'all'"
+          class="grouped mt-3 transition-opacity"
           style="--sep-inset: 99px"
           [class.opacity-60]="eventPages.isPlaceholderData()"
         >
-          @for (event of listedEvents(); track event.id) {
+          @for (event of foundEvents(); track event.id) {
             @let docId = eventDocId(event.id);
             <li class="row py-0! pr-2! pl-0!">
               <a [routerLink]="['/event', docId]" class="row min-w-0 flex-1 py-2! pr-0!">
@@ -396,29 +371,20 @@
             </li>
           }
         </ul>
-        @if (kind() === 'events' && eventPages.hasNextPage()) {
+        @if (eventPages.hasNextPage()) {
           <ng-container *ngTemplateOutlet="moreButton; context: { query: eventPages }" />
         }
       </section>
     }
     <!-- Then developers and publishers whose name matches, the best-known first. -->
-    @if (shows('companies') && listedCompanies().length) {
+    @if (kind() === 'companies' && shownCompanies().length) {
       <section aria-label="Companies">
-        @if (kind() === 'all') {
-          <ng-container
-            *ngTemplateOutlet="
-              header;
-              context: { title: 'Companies', kind: 'companies', more: moreCompanies() }
-            "
-          />
-        }
         <ul
-          class="grouped transition-opacity"
-          [class.mt-3]="kind() !== 'all'"
+          class="grouped mt-3 transition-opacity"
           style="--sep-inset: 68px"
           [class.opacity-60]="companySearch.isPlaceholderData()"
         >
-          @for (company of listedCompanies(); track company.id) {
+          @for (company of shownCompanies(); track company.id) {
             <li class="row p-0!">
               <a [routerLink]="['/company', company.id]" class="row py-2!">
                 <!-- Logos are dark on see-through backgrounds, like on the company page. -->
@@ -454,7 +420,7 @@
             </li>
           }
         </ul>
-        @if (kind() === 'companies' && foundCompanies().length > shownCompanies().length) {
+        @if (foundCompanies().length > shownCompanies().length) {
           <button
             type="button"
             class="group-footer text-accent! active:opacity-60"
@@ -465,25 +431,16 @@
         }
       </section>
     }
-    <!-- Then franchises (on All too) or series (under More), the best match first. -->
+    <!-- Franchises, or series (under More), the best match first. -->
     @if (listedCollections().length) {
       <section [attr.aria-label]="kind() === 'series' ? 'Series' : 'Franchises'">
-        @if (kind() === 'all') {
-          <ng-container
-            *ngTemplateOutlet="
-              header;
-              context: { title: 'Franchises', kind: 'franchises', more: moreFranchises() }
-            "
-          />
-        }
         <ul
-          class="grouped transition-opacity"
-          [class.mt-3]="kind() !== 'all'"
+          class="grouped mt-3 transition-opacity"
           style="--sep-inset: 68px"
           [class.opacity-60]="
             kind() === 'series'
               ? seriesSearch.isPlaceholderData()
-              : kind() === 'franchises' && franchiseSearch.isPlaceholderData()
+              : franchiseSearch.isPlaceholderData()
           "
         >
           @for (c of listedCollections(); track c.kind + c.id) {
@@ -518,7 +475,7 @@
             </li>
           }
         </ul>
-        @if (kind() !== 'all' && foundCollections().length > listedCollections().length) {
+        @if (foundCollections().length > listedCollections().length) {
           <button
             type="button"
             class="group-footer text-accent! active:opacity-60"
@@ -529,7 +486,7 @@
         }
       </section>
     }
-    <!-- Platforms, characters or engines (under More), the best match first. -->
+    <!-- Platforms, characters, engines, genres, themes or keywords (under More), the best match first. -->
     @if (other(); as o) {
       @if (otherRows().length) {
         <section [attr.aria-label]="o.label">
@@ -569,6 +526,15 @@
                         @case ('characters') {
                           <svg lucideUserRound [size]="20" [strokeWidth]="1.75"></svg>
                         }
+                        @case ('genres') {
+                          <svg lucideShapes [size]="20" [strokeWidth]="1.75"></svg>
+                        }
+                        @case ('themes') {
+                          <svg lucidePalette [size]="20" [strokeWidth]="1.75"></svg>
+                        }
+                        @case ('keywords') {
+                          <svg lucideHash [size]="20" [strokeWidth]="1.75"></svg>
+                        }
                         @default {
                           <svg lucideCog [size]="20" [strokeWidth]="1.75"></svg>
                         }
@@ -606,25 +572,7 @@
   }
 </div>
 
-<!-- All: a kind's header, with See all when it found more than it shows here. -->
-<ng-template #header let-title="title" let-kind="kind" let-more="more">
-  <div class="flex items-baseline">
-    <h2 class="group-header">{{ title }}</h2>
-    @if (more) {
-      <button
-        type="button"
-        class="-my-2 mr-1 ml-auto flex shrink-0 items-center gap-0.5 py-2 pl-3 text-[15px] text-accent active:opacity-60"
-        [attr.aria-label]="'See all ' + title.toLowerCase()"
-        (click)="seeAll(kind)"
-      >
-        See all
-        <svg lucideChevronRight [size]="16" [strokeWidth]="2.5" class="self-center"></svg>
-      </button>
-    }
-  </div>
-</ng-template>
-
-<!-- One kind alone: the next 30 from IGDB. -->
+<!-- The next 30 from IGDB. -->
 <ng-template #moreButton let-query="query">
   @let more =
     moreStatus({
