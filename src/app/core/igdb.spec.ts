@@ -829,6 +829,13 @@ describe('your library’s lists', () => {
     expect(lists.franchises.map((f) => f.count)).toEqual([2]);
   });
 
+  it('never puts more ids in a batch than IGDB answers in one request (500)', () => {
+    const ids = Array.from({ length: 600 }, (_, i) => 1000 + i);
+    const batches = libraryIdBatches(ids, 3000);
+    expect(batches.flat()).toEqual(ids);
+    for (const b of batches) expect(b.length).toBeLessThanOrEqual(500);
+  });
+
   it('splits a big library into id lists that fit a query', () => {
     const ids = Array.from({ length: 1000 }, (_, i) => 100_000 + i);
     const batches = libraryIdBatches(ids, 3000);
@@ -869,10 +876,18 @@ describe('also found in', () => {
     },
     { name: 'engines', count: 0 },
     { name: 'keywords', count: 0 },
+    {
+      name: 'genres',
+      result: [
+        { id: 1, name: 'Fighting' },
+        { id: 2, name: 'Racing' },
+      ],
+    },
+    { name: 'themes', result: [{ id: 3, name: 'Horror' }] },
   ];
 
   it('lists the other kinds with matches, in tab order, counted as their tabs list them', () => {
-    expect(alsoFound(answer, 'nintendo', [], [])).toEqual([
+    expect(alsoFound(answer, 'nintendo')).toEqual([
       { kind: 'events', count: 3 },
       { kind: 'companies', count: 2 },
       { kind: 'series', count: 2 },
@@ -880,15 +895,15 @@ describe('also found in', () => {
     ]);
   });
 
-  it('counts genres and themes from their lists, after engines', () => {
+  it('counts genres and themes from their lists in the same answer, after engines', () => {
     const found = alsoFound(
-      [...answer.slice(0, 6), { name: 'engines', count: 600 }, { name: 'keywords', count: 4 }],
-      'fight',
       [
-        { id: 1, name: 'Fighting' },
-        { id: 2, name: 'Racing' },
+        ...answer.slice(0, 6),
+        { name: 'engines', count: 600 },
+        { name: 'keywords', count: 4 },
+        ...answer.slice(8),
       ],
-      [{ id: 3, name: 'Horror' }],
+      'fight',
     );
     expect(found.slice(-3)).toEqual([
       { kind: 'engines', count: 600 },
@@ -899,7 +914,10 @@ describe('also found in', () => {
 
   it('asks for every other kind in one multiquery, listing the ones whose tabs leave some out', () => {
     const query = buildAlsoFoundQuery('mario');
-    expect(query.match(/query /g)).toHaveLength(8);
+    // Genres and themes ride along, so a pause in typing on Games stays at 3 requests.
+    expect(query.match(/query /g)).toHaveLength(10);
+    expect(query).toContain('query genres "genres" { fields name; sort name asc; limit 500; };');
+    expect(query).toContain('query themes "themes"');
     expect(query).toContain('query events/count "events"');
     expect(query).toContain('query characters "characters"');
     expect(query).toContain('query collections "series"');

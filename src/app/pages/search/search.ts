@@ -320,8 +320,7 @@ export class SearchPage {
   protected readonly genreList = injectQuery(() => ({
     queryKey: ['igdb-tags', 'genre'],
     queryFn: () => this.igdb.tags('genre'),
-    // Also on Games after typing, where "Also found in" counts the genres that match.
-    enabled: this.kind() === 'genres' || (this.kind() === 'games' && !this.tooShort()),
+    enabled: this.kind() === 'genres',
     staleTime: DAY,
     gcTime: DAY,
     retry: 1,
@@ -329,7 +328,7 @@ export class SearchPage {
   protected readonly themeList = injectQuery(() => ({
     queryKey: ['igdb-tags', 'theme'],
     queryFn: () => this.igdb.tags('theme'),
-    enabled: this.kind() === 'themes' || (this.kind() === 'games' && !this.tooShort()),
+    enabled: this.kind() === 'themes',
     staleTime: DAY,
     gcTime: DAY,
     retry: 1,
@@ -401,8 +400,8 @@ export class SearchPage {
 
   /**
    * Games: the other kinds that match what you typed ("Also found in"), each counted as its tab
-   * lists them. One more request per pause in typing (3 with the games' two); genres and themes are
-   * counted from their lists, kept for a day. Hidden while it loads or if it fails.
+   * lists them. One more request per pause in typing (3 with the games' two), which also brings
+   * the genre and theme lists to count. Hidden while it loads or if it fails.
    */
   private readonly alsoFoundQuery = injectQuery(() => ({
     queryKey: ['igdb-also-found', this.searchTerm()],
@@ -414,12 +413,10 @@ export class SearchPage {
   protected readonly alsoFoundLinks = computed(() => {
     const answer = this.alsoFoundQuery.data();
     if (!answer || this.alsoFoundQuery.isError()) return [];
-    return alsoFound(
-      answer,
-      this.searchTerm(),
-      this.genreList.data() ?? [],
-      this.themeList.data() ?? [],
-    ).map((found) => ({ kind: found.kind, text: alsoFoundText(found) }));
+    return alsoFound(answer, this.searchTerm()).map((found) => ({
+      kind: found.kind,
+      text: alsoFoundText(found),
+    }));
   });
 
   /**

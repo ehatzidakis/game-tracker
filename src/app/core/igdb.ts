@@ -1195,15 +1195,20 @@ function isBookkeeping(name: string | undefined): boolean {
 }
 
 const LIBRARY_LIST_SIZE = 20;
+/** IGDB answers at most 500 games to one request, so no batch asks for more. */
+const LIBRARY_BATCH_IDS = 500;
 
-/** Splits ids into lists whose `a,b,c` text stays within maxChars (IGDB caps a query's length). */
+/**
+ * Splits ids into lists whose `a,b,c` text stays within maxChars (IGDB caps a query's length) and
+ * that hold at most 500 ids (IGDB's most games per answer).
+ */
 export function libraryIdBatches(ids: readonly number[], maxChars = 3000): number[][] {
   const batches: number[][] = [];
   let batch: number[] = [];
   let length = -1; // no comma before a batch's first id
   for (const id of ids) {
     const add = String(id).length + 1;
-    if (batch.length && length + add > maxChars) {
+    if (batch.length && (length + add > maxChars || batch.length === LIBRARY_BATCH_IDS)) {
       batches.push(batch);
       batch = [];
       length = -1;
@@ -1303,16 +1308,15 @@ export function buildAlsoFoundQuery(term: string): string {
     `query characters "characters" { ${buildCharacterSearchQuery(term)} };`,
     `query game_engines/count "engines" { ${nameHasWhere(term)} };`,
     `query keywords/count "keywords" { ${nameHasWhere(term)} };`,
+    // Genres and themes are short lists, counted here; asking in the same request keeps a pause
+    // in typing on Games at 3 requests (10 parts is IGDB's most for one multiquery).
+    `query genres "genres" { ${buildTagListQuery()} };`,
+    `query themes "themes" { ${buildTagListQuery()} };`,
   ].join('\n');
 }
 
 /** The other kinds with matches, in tab order, each counted as its tab lists them. */
-export function alsoFound(
-  answer: AlsoFoundAnswer,
-  term: string,
-  genres: readonly Tag[],
-  themes: readonly Tag[],
-): AlsoFound[] {
+export function alsoFound(answer: AlsoFoundAnswer, term: string): AlsoFound[] {
   const part = (name: string) => answer.find((a) => a.name === name);
   const count = (name: string) => part(name)?.count ?? 0;
   const hits = <T>(name: string) => (part(name)?.result ?? []) as T[];
@@ -1324,8 +1328,8 @@ export function alsoFound(
     ['platforms', count('platforms')],
     ['characters', rankCharacters(term, hits<CharacterHit>('characters')).length],
     ['engines', count('engines')],
-    ['genres', filterTags(term, genres).length],
-    ['themes', filterTags(term, themes).length],
+    ['genres', filterTags(term, hits<Tag>('genres')).length],
+    ['themes', filterTags(term, hits<Tag>('themes')).length],
     ['keywords', count('keywords')],
   ];
   return counts.filter(([, n]) => n > 0).map(([kind, n]) => ({ kind, count: n }));
@@ -1655,8 +1659,8 @@ export class IgdbService {
   }
 
   /**
-   * IGDB's matches of every other kind for what was typed on the Games tab; alsoFound counts them
-   * (with the genres and themes, which are counted from their lists here).
+   * IGDB's matches of every other kind for what was typed on the Games tab, and the genre and
+   * theme lists; alsoFound counts them.
    */
   async alsoFoundAnswer(term: string): Promise<AlsoFoundAnswer> {
     return this.query<AlsoFoundAnswer>('multiquery', buildAlsoFoundQuery(term));
