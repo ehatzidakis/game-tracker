@@ -74,7 +74,14 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/company/company').then((m) => m.CompanyPage),
       },
       {
-        // A series (IGDB collection): its games oldest first, from Search or a game's page.
+        // A platform: its price in Europe, release dates and versions, from Search.
+        path: 'platform/:id',
+        title: 'Platform · Questloggd',
+        data: { back: true },
+        loadComponent: () => import('./pages/platform/platform').then((m) => m.PlatformPage),
+      },
+      {
+        // A series (IGDB collection): its games newest first, from Search or a game's page.
         path: 'series/:id',
         title: 'Series · Questloggd',
         data: { back: true, kind: 'series' },

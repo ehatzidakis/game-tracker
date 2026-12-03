@@ -12,8 +12,10 @@
 export interface PriceModel {
   key: string;
   name: string;
-  /** When it stopped being sold, if the table knows. */
+  /** When it stopped being made or shipped to Europe, if a source says so: its line ends there. */
   discontinued?: string;
+  /** Where that date comes from (required with it). */
+  discontinuedSource?: string;
 }
 
 export type PriceChangeKind = 'launch' | 'rise' | 'cut' | 'new-model';
@@ -51,8 +53,19 @@ export const CONSOLE_PRICES: readonly ConsolePrices[] = [
   {
     igdbId: 9, // PlayStation 3
     models: [
-      { key: 'ps3', name: 'PS3' },
-      { key: 'flash', name: 'Super Slim 12 GB' },
+      // Its last shipments (Japan, May 2017); the US had ended in October 2016.
+      {
+        key: 'ps3',
+        name: 'PS3',
+        discontinued: '2017-05-29',
+        discontinuedSource: 'https://www.gematsu.com/2017/05/playstation-3-production-ended-japan',
+      },
+      {
+        key: 'flash',
+        name: 'Super Slim 12 GB',
+        discontinued: '2017-05-29',
+        discontinuedSource: 'https://www.gematsu.com/2017/05/playstation-3-production-ended-japan',
+      },
     ],
     changes: [
       {
@@ -201,9 +214,27 @@ export const CONSOLE_PRICES: readonly ConsolePrices[] = [
   {
     igdbId: 12, // Xbox 360
     models: [
-      { key: 'core', name: 'Core / Arcade' },
-      { key: 'premium', name: 'Premium / Pro', discontinued: '2009-08-28' },
-      { key: 'elite', name: 'Elite' },
+      {
+        key: 'core',
+        name: 'Core / Arcade',
+        discontinued: '2016-04-20',
+        discontinuedSource:
+          'https://www.engadget.com/2016/04/20/microsoft-stops-making-the-xbox-360/',
+      },
+      {
+        key: 'premium',
+        name: 'Premium / Pro',
+        discontinued: '2009-08-28',
+        discontinuedSource:
+          'https://www.ibtimes.com/microsoft-cuts-price-high-end-xbox-model-317809',
+      },
+      {
+        key: 'elite',
+        name: 'Elite',
+        discontinued: '2016-04-20',
+        discontinuedSource:
+          'https://www.engadget.com/2016/04/20/microsoft-stops-making-the-xbox-360/',
+      },
     ],
     changes: [
       {
@@ -271,9 +302,28 @@ export const CONSOLE_PRICES: readonly ConsolePrices[] = [
   {
     igdbId: 49, // Xbox One
     models: [
-      { key: 'one', name: 'Xbox One' },
-      { key: 'x', name: 'One X' },
-      { key: 'digital', name: 'One S All-Digital' },
+      // Microsoft: all Xbox One consoles stopped "by the end of 2020" (said in January 2022).
+      {
+        key: 'one',
+        name: 'Xbox One',
+        discontinued: '2020-12-31',
+        discontinuedSource:
+          'https://www.gameinformer.com/2022/01/13/microsoft-is-officially-done-making-xbox-one-consoles',
+      },
+      {
+        key: 'x',
+        name: 'One X',
+        discontinued: '2020-07-16',
+        discontinuedSource:
+          'https://www.gameinformer.com/2020/07/16/microsoft-halting-production-of-xbox-one-x-and-all-digital-xbox-one-s',
+      },
+      {
+        key: 'digital',
+        name: 'One S All-Digital',
+        discontinued: '2020-07-16',
+        discontinuedSource:
+          'https://www.gameinformer.com/2020/07/16/microsoft-halting-production-of-xbox-one-x-and-all-digital-xbox-one-s',
+      },
     ],
     changes: [
       {
@@ -364,7 +414,16 @@ export const CONSOLE_PRICES: readonly ConsolePrices[] = [
   },
   {
     igdbId: 5, // Wii
-    models: [{ key: 'wii', name: 'Wii' }],
+    // Nintendo UK: "Wii imports to Europe have been discontinued" (October 2013).
+    models: [
+      {
+        key: 'wii',
+        name: 'Wii',
+        discontinued: '2013-10-24',
+        discontinuedSource:
+          'https://www.gameinformer.com/b/news/archive/2013/10/24/wii-also-discontinued-in-europe.aspx',
+      },
+    ],
     changes: [
       {
         date: '2006-12-08',
@@ -387,8 +446,20 @@ export const CONSOLE_PRICES: readonly ConsolePrices[] = [
   {
     igdbId: 41, // Wii U
     models: [
-      { key: 'basic', name: 'Basic (8 GB)' },
-      { key: 'premium', name: 'Premium (32 GB)' },
+      {
+        key: 'basic',
+        name: 'Basic (8 GB)',
+        discontinued: '2017-01-31',
+        discontinuedSource:
+          'https://mynintendonews.com/2017/01/31/wii-u-production-has-now-ended-globally/',
+      },
+      {
+        key: 'premium',
+        name: 'Premium (32 GB)',
+        discontinued: '2017-01-31',
+        discontinuedSource:
+          'https://mynintendonews.com/2017/01/31/wii-u-production-has-now-ended-globally/',
+      },
     ],
     changes: [
       {
@@ -522,6 +593,8 @@ export function priceRows(prices: ConsolePrices): {
   date: string;
   label: string;
   prices: { name: string; text: string }[];
+  /** What the change was about ("The Slim replaces the original"), or ''. */
+  note: string;
   source: string;
 }[] {
   return [...prices.changes].reverse().map((change) => ({
@@ -533,6 +606,7 @@ export function priceRows(prices: ConsolePrices): {
         const price = change.prices[m.key];
         return { name: m.name, text: price === null ? 'price not found' : formatEuro(price) };
       }),
+    note: change.note,
     source: change.source,
   }));
 }

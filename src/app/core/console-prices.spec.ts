@@ -37,7 +37,13 @@ const ps5: ConsolePrices = {
       note: '',
       source: 'https://c',
     },
-    { date: '2025-04-14', kind: 'rise', prices: { digital: null }, note: '', source: 'https://d' },
+    {
+      date: '2025-04-14',
+      kind: 'rise',
+      prices: { digital: null },
+      note: 'Not in the UK',
+      source: 'https://d',
+    },
   ],
 };
 
@@ -95,6 +101,7 @@ describe('console prices', () => {
       date: '2025-04-14',
       label: 'Price rise',
       prices: [{ name: 'Digital Edition', text: 'price not found' }],
+      note: 'Not in the UK',
       source: 'https://d',
     });
     expect(rows[1].label).toBe('New model');
@@ -114,6 +121,20 @@ describe('console prices', () => {
     expect(pricesFor(-1)).toBeNull();
   });
 
+  it('ends the lines of consoles no longer made, not at today', () => {
+    const ended = {
+      9: '2017-05-29',
+      12: '2016-04-20',
+      49: '2020-12-31',
+      5: '2013-10-24',
+      41: '2017-01-31',
+    };
+    for (const [id, last] of Object.entries(ended)) {
+      const lines = priceLines(pricesFor(Number(id))!, '2026-12-03');
+      for (const l of lines) expect(l.end <= last, `${id} ${l.model.key} ends ${l.end}`).toBe(true);
+    }
+  });
+
   it('every console in the table is sourced and well-formed', () => {
     for (const c of CONSOLE_PRICES) {
       const keys = new Set(c.models.map((m) => m.key));
@@ -122,6 +143,10 @@ describe('console prices', () => {
       for (const m of c.models) {
         const first = c.changes.find((x) => m.key in x.prices);
         expect(typeof first?.prices[m.key], `${c.igdbId} ${m.key} launch price`).toBe('number');
+      }
+      for (const m of c.models.filter((m) => m.discontinued)) {
+        expect(m.discontinued, `${c.igdbId} ${m.key} end`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(m.discontinuedSource, `${c.igdbId} ${m.key} end source`).toMatch(/^https:\/\//);
       }
       for (const x of c.changes) {
         expect(x.source).toMatch(/^https:\/\//);
