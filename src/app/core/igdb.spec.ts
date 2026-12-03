@@ -39,6 +39,8 @@ import {
   filterTags,
   rankKeywords,
   buildKeywordSearchQuery,
+  libraryLists,
+  libraryIdBatches,
 } from './igdb';
 
 describe('buildSearchQuery', () => {
@@ -729,5 +731,71 @@ describe('genres, themes and keywords', () => {
     const q = buildKeywordSearchQuery('say "hi"');
     expect(q).toContain('\\"hi\\"');
     expect(q).toContain('limit 500;');
+  });
+});
+
+describe('your library’s lists', () => {
+  const nintendo = { id: 70, name: 'Nintendo', logo: { image_id: 'nin' } };
+  const game = (id: number, extra: object) => ({ id, ...extra });
+
+  it('is empty for an empty library', () => {
+    expect(libraryLists([])).toEqual({
+      companies: [],
+      franchises: [],
+      series: [],
+      engines: [],
+      keywords: [],
+    });
+  });
+
+  it('counts developers and publishers by your games, most first', () => {
+    const lists = libraryLists([
+      game(1, {
+        involved_companies: [
+          { developer: true, company: nintendo },
+          { developer: false, publisher: false, company: { id: 9, name: 'Porting House' } },
+        ],
+      }),
+      game(2, {
+        involved_companies: [
+          { developer: true, publisher: true, company: nintendo },
+          { publisher: true, company: { id: 10, name: 'Sony' } },
+        ],
+      }),
+    ]);
+    expect(lists.companies).toEqual([
+      { id: 70, name: 'Nintendo', logoId: 'nin', count: 2 },
+      { id: 10, name: 'Sony', logoId: undefined, count: 1 },
+    ]);
+  });
+
+  it('leaves out bookkeeping keywords', () => {
+    const lists = libraryLists([
+      game(1, {
+        keywords: [
+          { id: 1, name: 'achievements' },
+          { id: 2, name: 'time travel' },
+        ],
+      }),
+      game(2, { keywords: [{ id: 1, name: 'achievements' }] }),
+    ]);
+    expect(lists.keywords).toEqual([{ id: 2, name: 'time travel', logoId: undefined, count: 1 }]);
+  });
+
+  it('counts a franchise once per game', () => {
+    const zelda = { id: 5, name: 'The Legend of Zelda' };
+    const lists = libraryLists([
+      game(1, { franchises: [zelda, zelda] }),
+      game(2, { franchises: [zelda] }),
+    ]);
+    expect(lists.franchises.map((f) => f.count)).toEqual([2]);
+  });
+
+  it('splits a big library into id lists that fit a query', () => {
+    const ids = Array.from({ length: 1000 }, (_, i) => 100_000 + i);
+    const batches = libraryIdBatches(ids, 3000);
+    expect(batches.length).toBeGreaterThan(1);
+    expect(batches.flat()).toEqual(ids);
+    for (const b of batches) expect(b.join(',').length).toBeLessThanOrEqual(3000);
   });
 });

@@ -1101,6 +1101,128 @@ export function rankKeywords(term: string, hits: readonly Tag[]): Tag[] {
   return [...hits].sort((a, b) => tier(a.name) - tier(b.name) || a.name.localeCompare(b.name));
 }
 
+// ---- Your library's companies, franchises, series, engines and keywords ----
+
+export interface LibraryItem {
+  id: number;
+  name: string;
+  logoId?: string;
+  /** How many of your library's games have it. */
+  count: number;
+}
+
+export interface LibraryLists {
+  companies: LibraryItem[];
+  franchises: LibraryItem[];
+  series: LibraryItem[];
+  engines: LibraryItem[];
+  keywords: LibraryItem[];
+}
+
+interface NamedRef {
+  id: number;
+  name?: string;
+  logo?: { image_id: string };
+}
+
+/** A library game with the fields buildLibraryTagsQuery asks for. */
+export interface IgdbLibraryGame {
+  id: number;
+  involved_companies?: { developer?: boolean; publisher?: boolean; company?: NamedRef }[];
+  franchises?: NamedRef[];
+  collections?: NamedRef[];
+  game_engines?: NamedRef[];
+  keywords?: NamedRef[];
+}
+
+/** IGDB's bookkeeping keywords: they say how a game is sold or saved, not what it's about. */
+export const BOOKKEEPING_KEYWORDS: ReadonlySet<string> = new Set([
+  'achievements',
+  'steam achievements',
+  'playstation trophies',
+  'xbox achievements',
+  'digital distribution',
+  'steam trading cards',
+  'cloud saves',
+  'steam cloud',
+  'controller support',
+  'full controller support',
+  'partial controller support',
+  'steam workshop',
+  'leaderboards',
+]);
+
+const LIBRARY_LIST_SIZE = 20;
+
+/** Splits ids into lists whose `a,b,c` text stays within maxChars (IGDB caps a query's length). */
+export function libraryIdBatches(ids: readonly number[], maxChars = 3000): number[][] {
+  const batches: number[][] = [];
+  let batch: number[] = [];
+  let length = -1; // no comma before a batch's first id
+  for (const id of ids) {
+    const add = String(id).length + 1;
+    if (batch.length && length + add > maxChars) {
+      batches.push(batch);
+      batch = [];
+      length = -1;
+    }
+    length += add;
+    batch.push(id);
+  }
+  if (batch.length) batches.push(batch);
+  return batches;
+}
+
+export function buildLibraryTagsQuery(ids: readonly number[]): string {
+  return [
+    'fields involved_companies.developer, involved_companies.publisher,',
+    'involved_companies.company.name, involved_companies.company.logo.image_id,',
+    'franchises.name, collections.name, game_engines.name, game_engines.logo.image_id,',
+    'keywords.name;',
+    `where id = (${ids.map((id) => Math.trunc(id)).join(',')});`,
+    'limit 500;',
+  ].join(' ');
+}
+
+/** Ranks refs by how many games have them (once per game), then by name; top 20. */
+function rankLibrary(perGame: NamedRef[][]): LibraryItem[] {
+  const items = new Map<number, LibraryItem>();
+  for (const refs of perGame) {
+    const seen = new Set<number>();
+    for (const ref of refs) {
+      if (!ref.name || seen.has(ref.id)) continue;
+      seen.add(ref.id);
+      const item = items.get(ref.id);
+      if (item) item.count++;
+      else items.set(ref.id, { id: ref.id, name: ref.name, logoId: ref.logo?.image_id, count: 1 });
+    }
+  }
+  return [...items.values()]
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, LIBRARY_LIST_SIZE);
+}
+
+/** Your library's companies (as developer or publisher), franchises, series, engines and keywords. */
+export function libraryLists(games: readonly IgdbLibraryGame[]): LibraryLists {
+  return {
+    companies: rankLibrary(
+      games.map((g) =>
+        (g.involved_companies ?? [])
+          .filter((ic) => ic.developer || ic.publisher)
+          .flatMap((ic) => (ic.company ? [ic.company] : [])),
+      ),
+    ),
+    franchises: rankLibrary(games.map((g) => g.franchises ?? [])),
+    series: rankLibrary(games.map((g) => g.collections ?? [])),
+    engines: rankLibrary(games.map((g) => g.game_engines ?? [])),
+    keywords: rankLibrary(
+      games.map((g) =>
+        (g.keywords ?? []).filter((k) => !BOOKKEEPING_KEYWORDS.has((k.name ?? '').toLowerCase())),
+      ),
+    ),
+  };
+}
+
 interface IgdbCharacter {
   id: number;
   name: string;
@@ -1421,6 +1543,16 @@ export class IgdbService {
   /** Keywords whose name has the term, ranked (rankKeywords). */
   async searchKeywords(term: string): Promise<Tag[]> {
     return rankKeywords(term, await this.query<Tag[]>('keywords', buildKeywordSearchQuery(term)));
+  }
+
+  /** Your library's lists (libraryLists), one games query per batch of ids. */
+  async libraryLists(ids: readonly number[]): Promise<LibraryLists> {
+    const pages = await Promise.all(
+      libraryIdBatches(ids).map((batch) =>
+        this.query<IgdbLibraryGame[]>('games', buildLibraryTagsQuery(batch)),
+      ),
+    );
+    return libraryLists(pages.flat());
   }
 
   /**
