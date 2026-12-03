@@ -18,6 +18,12 @@ describe("What's new", () => {
     expect(announcementFor(log, 'b', at('2026-11-26'))).toBeNull();
   });
 
+  it('never announces a silent entry, which only shows on the What’s new screen', () => {
+    const log = [{ ...entry('b', '2026-11-25'), silent: true }, entry('a', '2026-11-20')];
+    expect(announcementFor(log, null, at('2026-11-25'))).toBeNull();
+    expect(announcementFor(log, 'a', at('2026-11-26'))).toBeNull();
+  });
+
   it('never announces an old entry, or one dated in the future', () => {
     const log = [entry('b', '2026-11-25')];
     expect(announcementFor(log, null, at('2026-12-05'))).toBeNull();

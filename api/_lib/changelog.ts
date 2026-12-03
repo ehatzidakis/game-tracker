@@ -2,7 +2,7 @@
 // entry is sent as a notification by the hourly job once it's live (runAnnounce in jobs.ts).
 //
 // Add an entry, newest first, with any change people will notice; behind-the-scenes fixes don't
-// need one (no entry, no notification). Give it a new id. Write for a player, not a developer:
+// need one (no entry, no notification); `silent: true` lists it without a notification. Give it a new id. Write for a player, not a developer:
 // what they can now do and where to find it.
 
 export interface ChangelogEntry {
@@ -14,12 +14,16 @@ export interface ChangelogEntry {
   /** One line for the notification. */
   summary: string;
   items: readonly string[];
+  /** Shown on the What's new screen but never sent as a notification. */
+  silent?: boolean;
 }
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
     id: '2026-12-03-search-games-first',
     date: '2026-12-03',
+    // Shipped without a notification, at the user's request (step 1–3's went out the same day).
+    silent: true,
     title: 'Search starts on Games',
     summary:
       'Every tab shows something before you type, and Games tells you where else a name turns up.',
@@ -159,7 +163,7 @@ export function announcementFor(
   now = Date.now(),
 ): ChangelogEntry | null {
   const latest = changelog[0];
-  if (!latest || latest.id === announcedId) return null;
+  if (!latest || latest.silent || latest.id === announcedId) return null;
   const age = now - Date.parse(`${latest.date}T00:00:00Z`);
   return age >= 0 && age <= ANNOUNCE_WITHIN_DAYS * 86_400_000 ? latest : null;
 }
