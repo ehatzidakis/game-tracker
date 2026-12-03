@@ -2,7 +2,9 @@ import type { TrackedGame } from '../../../../api/_lib/models.js';
 import {
   newestFirst,
   oldestFirst,
+  type BrowseKind,
   type CollectionGame,
+  type ListOrder,
   type ListPage,
   type ListPageKind,
 } from '../../core/igdb';
@@ -35,6 +37,18 @@ export const COLLECTION_ORDERS: readonly { key: CollectionOrder; title: string; 
   ];
 export const COLLECTION_ORDER_KEY = 'collection-order';
 
+/** Genres, themes and keywords: pages of games to find something to play next. */
+export function isBrowse(kind: ListPageKind): kind is BrowseKind {
+  return kind === 'genre' || kind === 'theme' || kind === 'keyword';
+}
+
+/** Their order opens best rated, kept on this device apart from the series pages' order. */
+export const BROWSE_ORDERS: readonly { key: ListOrder; title: string; short: string }[] = [
+  { key: 'rated', title: 'Best rated', short: 'Best rated' },
+  ...COLLECTION_ORDERS,
+];
+export const BROWSE_ORDER_KEY = 'browse-order';
+
 /** The games in the order picked (cancelled ones always last). */
 export function collectionInOrder(
   games: readonly CollectionGame[],
@@ -43,10 +57,14 @@ export function collectionInOrder(
   return order === 'newest' ? newestFirst(games) : oldestFirst(games);
 }
 
-/** The games as cards, in the order given: year (or Cancelled, greyed), your status, filter tags. */
+/**
+ * The games as cards, in the order given: year (or Cancelled, greyed), your status, filter tags.
+ * With `rating`, the year is followed by IGDB's rating ("2017 · 94").
+ */
 export function collectionCards(
   games: readonly CollectionGame[],
   library: ReadonlyMap<number, TrackedGame>,
+  options: { rating?: boolean } = {},
 ): GridCard[] {
   return games.map((game) => {
     const mine = library.get(game.id);
@@ -59,7 +77,7 @@ export function collectionCards(
       link: ['/game', game.id],
       name: game.name,
       coverId: game.cover?.image_id,
-      line: cancelled ? 'Cancelled' : yearOf(game.first_release_date),
+      line: cancelled ? 'Cancelled' : cardLine(game, !!options.rating),
       dim: cancelled,
       tags,
       ...gameMarks(mine),
@@ -67,11 +85,19 @@ export function collectionCards(
   });
 }
 
+function cardLine(game: CollectionGame, rating: boolean): string {
+  const year = yearOf(game.first_release_date);
+  return rating && game.total_rating != null ? `${year} · ${Math.round(game.total_rating)}` : year;
+}
+
 const NOUN: Record<ListPageKind, string> = {
   series: 'Series',
   franchise: 'Franchise',
   character: 'Character',
   engine: 'Engine',
+  genre: 'Genre',
+  theme: 'Theme',
+  keyword: 'Keyword',
 };
 
 /**
@@ -96,8 +122,8 @@ export function engineMode(page: ListPage): 'all' | 'paged' {
 }
 
 /** The paged games' query key: a new order is a new list, fetched from its first page. */
-export function engineGamesKey(id: number, order: CollectionOrder) {
-  return ['igdb-engine-games', id, order] as const;
+export function pagedGamesKey(kind: 'engine' | BrowseKind, id: number, order: ListOrder) {
+  return ['igdb-paged-games', kind, id, order] as const;
 }
 
 /** What the page says when the thing isn't there, has no games, or didn't load. */

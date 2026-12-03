@@ -3,8 +3,11 @@ import { injectInfiniteQuery, injectQuery } from '@tanstack/angular-query-experi
 import {
   LucideChevronDown,
   LucideCog,
+  LucideHash,
   LucideLayers,
   LucideLibrary,
+  LucidePalette,
+  LucideShapes,
   LucideUserRound,
 } from '@lucide/angular';
 import { remember, remembered } from '../../core/remembered';
@@ -14,7 +17,9 @@ import {
   ENGINE_PAGE,
   IgdbService,
   logoUrl,
+  RATED_MIN,
   type CollectionGame,
+  type ListOrder,
   type ListPage,
   type ListPageKind,
 } from '../../core/igdb';
@@ -23,24 +28,29 @@ import { PageTitle } from '../../core/page-title';
 import { CardGrid } from '../../shared/card-grid';
 import { ClampedText } from '../../shared/clamped-text';
 import {
+  BROWSE_ORDER_KEY,
+  BROWSE_ORDERS,
   COLLECTION_FILTERS,
   COLLECTION_ORDER_KEY,
   COLLECTION_ORDERS,
   collectionCards,
   collectionInOrder,
-  engineGamesKey,
   engineMode,
+  isBrowse,
   listPageCopy,
   listSummary,
+  pagedGamesKey,
   type CollectionOrder,
 } from './collection-cards';
 
 /**
- * A page of games (series/:id, franchise/:id, character/:id, engine/:id): its picture (a
- * character's mug shot, an engine's logo, else the kind's icon), name, how many games and how many
- * you've played (Completed or Shelved), its description, and its games as a grid of covers, newest
- * first (or oldest first, kept on this device), with a Not played filter. An engine with more than
- * 500 games gets them from IGDB 100 at a time, in the order picked.
+ * A page of games (series/:id, franchise/:id, character/:id, engine/:id, genre/:id, theme/:id,
+ * keyword/:id): its picture (a character's mug shot, an engine's logo, else the kind's icon), name,
+ * how many games and how many you've played (Completed or Shelved), its description, and its games
+ * as a grid of covers, newest first (or oldest first, kept on this device), with a Not played
+ * filter. An engine with more than 500 games, and every genre, theme and keyword, gets them from
+ * IGDB 100 at a time in the order picked; those three open best rated first (games with at least
+ * 10 ratings), an order kept apart from the series pages'.
  */
 @Component({
   selector: 'app-collection',
@@ -49,8 +59,11 @@ import {
     ClampedText,
     LucideChevronDown,
     LucideCog,
+    LucideHash,
     LucideLayers,
     LucideLibrary,
+    LucidePalette,
+    LucideShapes,
     LucideUserRound,
     SheetPicker,
   ],
@@ -82,6 +95,15 @@ import {
               @case ('engine') {
                 <svg lucideCog [size]="36" [strokeWidth]="1.75"></svg>
               }
+              @case ('genre') {
+                <svg lucideShapes [size]="36" [strokeWidth]="1.75"></svg>
+              }
+              @case ('theme') {
+                <svg lucidePalette [size]="36" [strokeWidth]="1.75"></svg>
+              }
+              @case ('keyword') {
+                <svg lucideHash [size]="36" [strokeWidth]="1.75"></svg>
+              }
               @default {
                 <svg lucideLibrary [size]="36" [strokeWidth]="1.75"></svg>
               }
@@ -97,6 +119,11 @@ import {
         }
         @if (c.description) {
           <app-clamped-text class="mt-3" [text]="c.description" />
+        }
+        @if (order() === 'rated' && (cards().length || pages.isPending())) {
+          <p class="mt-6 -mb-3 text-[15px] leading-5 text-muted">
+            Games with at least {{ ratedMin }} ratings
+          </p>
         }
         @if (cards().length) {
           <section aria-label="Games">
@@ -122,7 +149,7 @@ import {
                   class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full text-base opacity-0"
                   (change)="setOrder($event)"
                 >
-                  @for (o of orders; track o.key) {
+                  @for (o of orders(); track o.key) {
                     <option [value]="o.key" [selected]="o.key === order()">{{ o.title }}</option>
                   }
                 </select>
@@ -139,6 +166,18 @@ import {
               <div class="aspect-[3/4] animate-pulse rounded-md bg-group"></div>
             }
           </div>
+        } @else if (order() === 'rated' && c.total > 0) {
+          <!-- The order pill is in the grid: without games, offer the order that lists every one. -->
+          <p class="mt-8 text-[15px] leading-5 text-muted">
+            None of its games has {{ ratedMin }} ratings yet.
+          </p>
+          <button
+            type="button"
+            class="mt-1 text-[15px] leading-5 text-accent active:opacity-60"
+            (click)="pickOrder('newest')"
+          >
+            Show newest first
+          </button>
         } @else {
           <p class="mt-8 text-[15px] leading-5 text-muted">{{ copy().empty }}</p>
         }
@@ -171,16 +210,29 @@ export class CollectionPage {
   protected readonly key = computed(() => `${this.kind()}-${this.id()}`);
   protected readonly copy = computed(() => listPageCopy(this.kind()));
   protected readonly filters = COLLECTION_FILTERS;
-  protected readonly orders = COLLECTION_ORDERS;
-  protected readonly order = signal<CollectionOrder>(
+  protected readonly ratedMin = RATED_MIN;
+  private readonly browse = computed(() => isBrowse(this.kind()));
+  /** Series, franchises, characters and engines share one order; genres, themes and keywords another. */
+  private readonly listOrder = signal<CollectionOrder>(
     remembered(
       COLLECTION_ORDER_KEY,
       'newest',
       COLLECTION_ORDERS.map((o) => o.key),
     ),
   );
+  private readonly browseOrder = signal<ListOrder>(
+    remembered(
+      BROWSE_ORDER_KEY,
+      'rated',
+      BROWSE_ORDERS.map((o) => o.key),
+    ),
+  );
+  protected readonly orders = computed(() => (this.browse() ? BROWSE_ORDERS : COLLECTION_ORDERS));
+  protected readonly order = computed((): ListOrder =>
+    this.browse() ? this.browseOrder() : this.listOrder(),
+  );
   protected readonly orderShort = computed(
-    () => COLLECTION_ORDERS.find((o) => o.key === this.order())!.short,
+    () => this.orders().find((o) => o.key === this.order())!.short,
   );
 
   protected readonly details = injectQuery(() => ({
@@ -190,21 +242,32 @@ export class CollectionPage {
       const id = this.numericId();
       if (kind === 'character') return this.igdb.character(id);
       if (kind === 'engine') return this.igdb.engine(id);
+      if (isBrowse(kind)) return this.igdb.browse(kind, id);
       return this.igdb.collection(kind, id);
     },
     enabled: this.validId(),
     staleTime: 24 * 60 * 60_000,
   }));
 
-  /** An engine with more than 500 games: they come from IGDB 100 at a time. */
+  /** An engine with more than 500 games, or a genre, theme or keyword: 100 at a time from IGDB. */
   protected readonly paged = computed(() => {
     const page = this.details.data();
-    return this.kind() === 'engine' && !!page && engineMode(page) === 'paged';
+    if (!page) return false;
+    return this.browse() || (this.kind() === 'engine' && engineMode(page) === 'paged');
   });
   protected readonly pages = injectInfiniteQuery(() => ({
-    queryKey: engineGamesKey(this.numericId(), this.order()),
-    queryFn: ({ pageParam }: { pageParam: number }) =>
-      this.igdb.engineGames(this.numericId(), this.order(), pageParam),
+    queryKey: pagedGamesKey(this.pagedKind(), this.numericId(), this.order()),
+    queryFn: ({ pageParam }: { pageParam: number }) => {
+      const kind = this.kind();
+      const order = this.order();
+      return isBrowse(kind)
+        ? this.igdb.browseGames(kind, this.numericId(), order, pageParam)
+        : this.igdb.engineGames(
+            this.numericId(),
+            order === 'oldest' ? 'oldest' : 'newest',
+            pageParam,
+          );
+    },
     initialPageParam: 0,
     // The next 100 while the last page came back full.
     getNextPageParam: (last: CollectionGame[], all: CollectionGame[][]) =>
@@ -215,11 +278,13 @@ export class CollectionPage {
 
   /** The games in the order picked: sorted here, or as IGDB sent the pages (one copy of each). */
   private readonly games = computed((): CollectionGame[] => {
-    if (!this.paged()) return collectionInOrder(this.details.data()?.games ?? [], this.order());
+    if (!this.paged()) return collectionInOrder(this.details.data()?.games ?? [], this.listOrder());
     const seen = new Set<number>();
     return (this.pages.data()?.pages ?? []).flat().filter((g) => !seen.has(g.id) && seen.add(g.id));
   });
-  protected readonly cards = computed(() => collectionCards(this.games(), this.library.byId()));
+  protected readonly cards = computed(() =>
+    collectionCards(this.games(), this.library.byId(), { rating: this.order() === 'rated' }),
+  );
   protected readonly summary = computed(() => {
     const page = this.details.data();
     return page ? listSummary(this.kind(), page, this.library.byId()) : '';
@@ -228,10 +293,24 @@ export class CollectionPage {
   protected readonly coverUrl = coverUrl;
   protected readonly logoUrl = logoUrl;
 
+  /** The paged kinds' key part (only engines and the browse kinds are ever paged). */
+  private pagedKind(): 'engine' | 'genre' | 'theme' | 'keyword' {
+    const kind = this.kind();
+    return isBrowse(kind) ? kind : 'engine';
+  }
+
   protected setOrder(event: Event): void {
-    const order = (event.target as HTMLSelectElement).value as CollectionOrder;
-    this.order.set(order);
-    remember(COLLECTION_ORDER_KEY, order);
+    this.pickOrder((event.target as HTMLSelectElement).value as ListOrder);
+  }
+
+  protected pickOrder(order: ListOrder): void {
+    if (this.browse()) {
+      this.browseOrder.set(order);
+      remember(BROWSE_ORDER_KEY, order);
+    } else if (order !== 'rated') {
+      this.listOrder.set(order);
+      remember(COLLECTION_ORDER_KEY, order);
+    }
   }
 
   constructor() {

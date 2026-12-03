@@ -106,6 +106,25 @@ export const routes: Routes = [
         data: { back: true, kind: 'engine' },
         loadComponent: () => import('./pages/collection/collection').then((m) => m.CollectionPage),
       },
+      // A genre, theme or keyword: its games, best rated first, from Search or a game's page.
+      {
+        path: 'genre/:id',
+        title: 'Genre · Questloggd',
+        data: { back: true, kind: 'genre' },
+        loadComponent: () => import('./pages/collection/collection').then((m) => m.CollectionPage),
+      },
+      {
+        path: 'theme/:id',
+        title: 'Theme · Questloggd',
+        data: { back: true, kind: 'theme' },
+        loadComponent: () => import('./pages/collection/collection').then((m) => m.CollectionPage),
+      },
+      {
+        path: 'keyword/:id',
+        title: 'Keyword · Questloggd',
+        data: { back: true, kind: 'keyword' },
+        loadComponent: () => import('./pages/collection/collection').then((m) => m.CollectionPage),
+      },
       {
         path: 'event/:id',
         title: 'Event · Questloggd',

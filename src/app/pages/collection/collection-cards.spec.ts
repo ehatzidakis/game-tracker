@@ -4,8 +4,10 @@ import {
   COLLECTION_ORDERS,
   collectionCards,
   collectionInOrder,
-  engineGamesKey,
+  BROWSE_ORDERS,
   engineMode,
+  isBrowse,
+  pagedGamesKey,
   listPageCopy,
   listSummary,
 } from './collection-cards';
@@ -70,9 +72,15 @@ describe('a series or franchise page', () => {
     expect(engineMode({ ...page([]), total: 501, complete: false })).toBe('paged');
   });
 
-  it('pages an engine’s games by order, so switching order starts again from the other end', () => {
-    expect(engineGamesKey(7, 'oldest')).toEqual(['igdb-engine-games', 7, 'oldest']);
-    expect(engineGamesKey(7, 'newest')).not.toEqual(engineGamesKey(7, 'oldest'));
+  it('pages games by kind and order, so switching order starts again from the other end', () => {
+    expect(pagedGamesKey('engine', 7, 'oldest')).toEqual([
+      'igdb-paged-games',
+      'engine',
+      7,
+      'oldest',
+    ]);
+    expect(pagedGamesKey('genre', 31, 'rated')).toEqual(['igdb-paged-games', 'genre', 31, 'rated']);
+    expect(pagedGamesKey('engine', 7, 'newest')).not.toEqual(pagedGamesKey('engine', 7, 'oldest'));
   });
 
   it('says what each kind is missing', () => {
@@ -98,5 +106,34 @@ describe('a series or franchise page', () => {
     ]);
     expect(cards[2]).toMatchObject({ line: 'Cancelled', dim: true });
     expect(cards[0].link).toEqual(['/game', 1]);
+  });
+});
+
+describe('a genre, theme or keyword page', () => {
+  it('gives IGDB’s count of its games', () => {
+    const paged = { ...page([]), total: 41203, complete: false };
+    expect(listSummary('genre', paged, new Map())).toBe('Genre · 41,203 games');
+    expect(listSummary('theme', { ...paged, total: 1 }, new Map())).toBe('Theme · 1 game');
+    expect(listSummary('keyword', paged, new Map())).toBe('Keyword · 41,203 games');
+  });
+
+  it('shows each card’s rating after its year when ordered by rating', () => {
+    const rated = game(1, { first_release_date: Date.UTC(2017, 2, 3) / 1000, total_rating: 93.6 });
+    const unrated = game(2, { first_release_date: Date.UTC(2019, 0, 1) / 1000 });
+    expect(collectionCards([rated], new Map(), { rating: true })[0].line).toBe('2017 · 94');
+    expect(collectionCards([unrated], new Map(), { rating: true })[0].line).toBe('2019');
+    expect(collectionCards([rated], new Map())[0].line).toBe('2017');
+  });
+
+  it('opens best rated first, with newest and oldest to pick', () => {
+    expect(BROWSE_ORDERS.map((o) => o.key)).toEqual(['rated', 'newest', 'oldest']);
+    expect(BROWSE_ORDERS[0].title).toBe('Best rated');
+    expect(isBrowse('genre') && isBrowse('theme') && isBrowse('keyword')).toBe(true);
+    expect(isBrowse('engine')).toBe(false);
+  });
+
+  it('says when there’s no such one', () => {
+    expect(listPageCopy('keyword').missing).toBe('There’s no such keyword.');
+    expect(listPageCopy('genre').empty).toBe('IGDB lists no games for this genre.');
   });
 });

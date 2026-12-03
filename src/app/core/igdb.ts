@@ -1034,7 +1034,7 @@ export function buildCollectionGamesQuery(kind: CollectionKind, id: number): str
 }
 
 /** What a page listing games shows: series, franchise, character or engine. */
-export type ListPageKind = CollectionKind | 'character' | 'engine';
+export type ListPageKind = CollectionKind | 'character' | 'engine' | BrowseKind;
 
 export interface ListPage {
   name: string;
