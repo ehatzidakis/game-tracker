@@ -29,7 +29,7 @@ website aren't exposed). Options considered:
 
 ### Search
 
-- **More** (the ••• button) lists, in this order: Series, **Platforms**, **Characters**,
+- **More** (the ••• button, first in the row before the search field) lists, in this order: Series, **Platforms**, **Characters**,
   **Engines**. Picked, the button's pill shows the kind's icon and name as it does for Series
   (Lucide `Gamepad2` for Platforms, `UserRound` for Characters, `Cog` for Engines). Placeholders:
   "Platforms", "Characters", "Engines". Before typing, one muted line each ("Search consoles and
@@ -132,9 +132,9 @@ VERSIONS
   first with the order pill and the filters.
 - **Up to 500 games** (one request): exactly like the series page, "Engine · 17 games · 3 played".
 - **More than 500** (my call, from the builder check; Unity, Unreal Engine 4): the games come from
-  IGDB 500 at a time, sorted by IGDB in the order picked (switching order fetches again from the
+  IGDB **100 at a time** (the user: smaller batches, so the app isn't weighed down), sorted by IGDB in the order picked (switching order fetches again from the
   other end; undated and cancelled games go wherever IGDB's sort puts them). The grid's Show more
-  fetches the next 500 when the loaded ones run out. The summary says "Engine · 4,213 games" from
+  fetches the next 100 when the loaded ones run out. The summary says "Engine · 4,213 games" from
   IGDB's count, with no "played" (it can't be known without every page), and the filters apply to
   the games loaded so far.
 - On a game's page, the Details section's **Engine** line links each engine to its page.
