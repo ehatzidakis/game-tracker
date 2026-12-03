@@ -1,10 +1,13 @@
 import type { TrackedGame } from '../../../../api/_lib/models.js';
-import type { CollectionGame } from '../../core/igdb';
+import type { CollectionGame, ListPage } from '../../core/igdb';
 import {
   COLLECTION_ORDERS,
   collectionCards,
   collectionInOrder,
-  collectionSummary,
+  engineGamesKey,
+  engineMode,
+  listPageCopy,
+  listSummary,
 } from './collection-cards';
 
 const game = (id: number, extra: Partial<CollectionGame> = {}) =>
@@ -15,6 +18,14 @@ const game = (id: number, extra: Partial<CollectionGame> = {}) =>
     game_type: 0,
     ...extra,
   }) as CollectionGame;
+const page = (games: CollectionGame[]): ListPage => ({
+  name: 'X',
+  image: null,
+  makers: [],
+  games,
+  total: games.length,
+  complete: true,
+});
 const mine = (id: number, status: TrackedGame['status']) =>
   [id, { igdbId: id, status } as TrackedGame] as const;
 
@@ -36,12 +47,42 @@ describe('a series or franchise page', () => {
       mine(3, 'backlog'),
       mine(99, 'completed'),
     ]);
-    expect(collectionSummary('series', [game(1), game(2), game(3), game(4)], lib)).toBe(
-      'Series · 4 games · 2 played',
-    );
-    expect(collectionSummary('franchise', [game(5)], new Map())).toBe(
+    const games = [game(1), game(2), game(3), game(4)];
+    expect(listSummary('series', page(games), lib)).toBe('Series · 4 games · 2 played');
+    expect(listSummary('franchise', page([game(5)]), new Map())).toBe(
       'Franchise · 1 game · 0 played',
     );
+    expect(listSummary('character', page([game(1), game(7), game(8)]), lib)).toBe(
+      'Character · 3 games · 1 played',
+    );
+    expect(listSummary('engine', page(games), lib)).toBe('Engine · 4 games · 2 played');
+  });
+
+  it('gives a paged engine IGDB’s count and no played (it would need every page)', () => {
+    const paged = { ...page([game(1)]), total: 4213, complete: false };
+    expect(listSummary('engine', paged, new Map([mine(1, 'completed')]))).toBe(
+      'Engine · 4,213 games',
+    );
+  });
+
+  it('loads an engine’s games at once up to 500, else in pages', () => {
+    expect(engineMode(page([game(1)]))).toBe('all');
+    expect(engineMode({ ...page([]), total: 501, complete: false })).toBe('paged');
+  });
+
+  it('pages an engine’s games by order, so switching order starts again from the other end', () => {
+    expect(engineGamesKey(7, 'oldest')).toEqual(['igdb-engine-games', 7, 'oldest']);
+    expect(engineGamesKey(7, 'newest')).not.toEqual(engineGamesKey(7, 'oldest'));
+  });
+
+  it('says what each kind is missing', () => {
+    expect(listPageCopy('character')).toEqual({
+      missing: 'There’s no such character.',
+      empty: 'IGDB lists no games for this character.',
+      error: 'Couldn’t load this character. Check your connection and try again.',
+    });
+    expect(listPageCopy('engine').missing).toBe('There’s no such engine.');
+    expect(listPageCopy('series').empty).toBe('IGDB lists no games for this series.');
   });
 
   it('tags cards for Not played, remakes, your library, and greys cancelled games', () => {

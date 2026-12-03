@@ -982,14 +982,93 @@ export interface CollectionGame extends GameSummary {
   game_status?: number;
 }
 
+const LIST_GAME_FIELDS = 'fields name, cover.image_id, first_release_date, game_type, game_status;';
+
+/** The games where `field` has this id, by the rule: main games, remakes, ports… no DLC or editions. */
+function listGamesWhere(field: string, id: number): string {
+  return `where ${field} = (${Math.trunc(id)}) & version_parent = null & game_type = (${COLLECTION_GAME_TYPES.join(',')});`;
+}
+
 /** A series' or franchise's games (up to 500), without DLC or editions. */
 export function buildCollectionGamesQuery(kind: CollectionKind, id: number): string {
   return [
-    'fields name, cover.image_id, first_release_date, game_type, game_status;',
-    `where ${COLLECTION_ENDPOINT[kind]} = (${Math.trunc(id)}) & version_parent = null & game_type = (${COLLECTION_GAME_TYPES.join(',')});`,
+    LIST_GAME_FIELDS,
+    listGamesWhere(COLLECTION_ENDPOINT[kind], id),
     'sort first_release_date asc;',
     'limit 500;',
   ].join(' ');
+}
+
+/** What a page listing games shows: series, franchise, character or engine. */
+export type ListPageKind = CollectionKind | 'character' | 'engine';
+
+export interface ListPage {
+  name: string;
+  /** A character's mug shot or an engine's logo. */
+  imageId?: string;
+  image: 'logo' | 'mug' | null;
+  description?: string;
+  /** An engine's companies ("Epic Games"). */
+  makers: string[];
+  /** Its games, by the rule; for an engine with more than 500, none (they come in pages). */
+  games: CollectionGame[];
+  /** How many games IGDB has for it. */
+  total: number;
+  /** Whether `games` has all of them. */
+  complete: boolean;
+}
+
+/** An engine's games over 500 come 100 at a time, sorted by IGDB in the order picked. */
+export const ENGINE_PAGE = 100;
+export const ENGINE_ALL_UP_TO = 500;
+
+/** A page of an engine's games: 100 from `offset`, newest or oldest first. */
+export function buildEngineGamesQuery(
+  id: number,
+  order: 'newest' | 'oldest',
+  offset: number,
+): string {
+  return [
+    LIST_GAME_FIELDS,
+    listGamesWhere('game_engines', id),
+    `sort first_release_date ${order === 'newest' ? 'desc' : 'asc'};`,
+    `limit ${ENGINE_PAGE};`,
+    `offset ${Math.max(0, Math.trunc(offset))};`,
+  ].join(' ');
+}
+
+interface IgdbCharacter {
+  id: number;
+  name: string;
+  description?: string;
+  mug_shot?: { image_id: string };
+  games?: (CollectionGame & { version_parent?: number })[];
+}
+
+/** A character with its games expanded in place (IGDB's games have no character field to filter on). */
+export function buildCharacterQuery(id: number): string {
+  return [
+    'fields name, description, mug_shot.image_id, games.name, games.cover.image_id,',
+    'games.first_release_date, games.game_type, games.game_status, games.version_parent;',
+    `where id = ${Math.trunc(id)};`,
+  ].join(' ');
+}
+
+/** A character's page: its games kept by the series rule. */
+export function toCharacterPage(raw: IgdbCharacter): ListPage {
+  const games = (raw.games ?? [])
+    .filter((g) => COLLECTION_GAME_TYPES.includes(g.game_type ?? 0) && !g.version_parent)
+    .map(({ version_parent: _, ...g }) => g);
+  return {
+    name: raw.name,
+    imageId: raw.mug_shot?.image_id,
+    image: raw.mug_shot ? 'mug' : null,
+    description: raw.description,
+    makers: [],
+    games: oldestFirst(games),
+    total: games.length,
+    complete: true,
+  };
 }
 
 /** Release order: dated games oldest first, then undated ones, then cancelled ones. */
@@ -1190,10 +1269,7 @@ export class IgdbService {
   }
 
   /** A series or franchise: its name and games, oldest first. Null when IGDB has no such one. */
-  async collection(
-    kind: CollectionKind,
-    id: number,
-  ): Promise<{ name: string; games: CollectionGame[] } | null> {
+  async collection(kind: CollectionKind, id: number): Promise<ListPage | null> {
     const parts = await this.multiquery([
       {
         endpoint: COLLECTION_ENDPOINT[kind],
@@ -1204,7 +1280,72 @@ export class IgdbService {
     ]);
     const info = (parts.get('info') as { name: string }[])[0];
     if (!info) return null;
-    return { name: info.name, games: oldestFirst(parts.get('games') as CollectionGame[]) };
+    const games = oldestFirst(parts.get('games') as CollectionGame[]);
+    return { name: info.name, image: null, makers: [], games, total: games.length, complete: true };
+  }
+
+  /** A character and its games; null when IGDB has no such one. */
+  async character(id: number): Promise<ListPage | null> {
+    const [raw] = await this.query<IgdbCharacter[]>('characters', buildCharacterQuery(id));
+    return raw ? toCharacterPage(raw) : null;
+  }
+
+  /**
+   * An engine, how many games it has and, up to 500, the games themselves (oldest first); over
+   * 500 they come from engineGames, a page at a time. Null when IGDB has no such engine.
+   */
+  async engine(id: number): Promise<ListPage | null> {
+    const answer = await this.query<{ name: string; result?: unknown[]; count?: number }[]>(
+      'multiquery',
+      [
+        `query game_engines "info" { fields name, description, logo.image_id, companies.name; where id = ${Math.trunc(id)}; };`,
+        `query games/count "count" { ${listGamesWhere('game_engines', id)} };`,
+      ].join('\n'),
+    );
+    const info = answer.find((a) => a.name === 'info')?.result?.[0] as
+      | {
+          name: string;
+          description?: string;
+          logo?: { image_id: string };
+          companies?: { name: string }[];
+        }
+      | undefined;
+    if (!info) return null;
+    const total = answer.find((a) => a.name === 'count')?.count ?? 0;
+    const complete = total <= ENGINE_ALL_UP_TO;
+    const games =
+      complete && total
+        ? oldestFirst(
+            await this.query<CollectionGame[]>(
+              'games',
+              [
+                LIST_GAME_FIELDS,
+                listGamesWhere('game_engines', id),
+                'sort first_release_date asc;',
+                `limit ${ENGINE_ALL_UP_TO};`,
+              ].join(' '),
+            ),
+          )
+        : [];
+    return {
+      name: info.name,
+      imageId: info.logo?.image_id,
+      image: info.logo ? 'logo' : null,
+      description: info.description,
+      makers: (info.companies ?? []).map((c) => c.name),
+      games,
+      total,
+      complete,
+    };
+  }
+
+  /** 100 of an engine's games from `offset`, sorted by IGDB (newest or oldest first). */
+  async engineGames(
+    id: number,
+    order: 'newest' | 'oldest',
+    offset: number,
+  ): Promise<CollectionGame[]> {
+    return this.query<CollectionGame[]>('games', buildEngineGamesQuery(id, order, offset));
   }
 
   /** Platforms whose name, abbreviation or other name has the term, ranked (rankPlatforms). */

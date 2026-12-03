@@ -3,7 +3,8 @@ import {
   newestFirst,
   oldestFirst,
   type CollectionGame,
-  type CollectionKind,
+  type ListPage,
+  type ListPageKind,
 } from '../../core/igdb';
 import { gameMarks, yearOf, type GridCard, type GridFilter } from '../../shared/card-grid';
 
@@ -66,14 +67,48 @@ export function collectionCards(
   });
 }
 
-/** "Series · 16 games · 7 played" ("Franchise · 1 game · 0 played"). */
-export function collectionSummary(
-  kind: CollectionKind,
-  games: readonly CollectionGame[],
+const NOUN: Record<ListPageKind, string> = {
+  series: 'Series',
+  franchise: 'Franchise',
+  character: 'Character',
+  engine: 'Engine',
+};
+
+/**
+ * "Series · 16 games · 7 played" ("Franchise · 1 game · 0 played"); an engine whose games come in
+ * pages: "Engine · 4,213 games" from IGDB's count, without played (that needs every page).
+ */
+export function listSummary(
+  kind: ListPageKind,
+  page: ListPage,
   library: ReadonlyMap<number, TrackedGame>,
 ): string {
-  const count = games.length;
-  const playedCount = games.filter((g) => played(library.get(g.id))).length;
-  const noun = kind === 'series' ? 'Series' : 'Franchise';
-  return `${noun} · ${count} ${count === 1 ? 'game' : 'games'} · ${playedCount} played`;
+  const count = page.complete ? page.games.length : page.total;
+  const games = `${NOUN[kind]} · ${count.toLocaleString('en-GB')} ${count === 1 ? 'game' : 'games'}`;
+  if (!page.complete) return games;
+  const playedCount = page.games.filter((g) => played(library.get(g.id))).length;
+  return `${games} · ${playedCount} played`;
+}
+
+/** An engine's games all at once (up to 500), or 100 at a time from IGDB. */
+export function engineMode(page: ListPage): 'all' | 'paged' {
+  return page.complete ? 'all' : 'paged';
+}
+
+/** The paged games' query key: a new order is a new list, fetched from its first page. */
+export function engineGamesKey(id: number, order: CollectionOrder) {
+  return ['igdb-engine-games', id, order] as const;
+}
+
+/** What the page says when the thing isn't there, has no games, or didn't load. */
+export function listPageCopy(kind: ListPageKind): {
+  missing: string;
+  empty: string;
+  error: string;
+} {
+  return {
+    missing: `There’s no such ${kind}.`,
+    empty: `IGDB lists no games for this ${kind}.`,
+    error: `Couldn’t load this ${kind}. Check your connection and try again.`,
+  };
 }

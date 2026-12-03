@@ -1,4 +1,13 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideChevronDown, LucideChevronRight, LucideTrophy } from '@lucide/angular';
 import { isDlc, statusLabel, type EventKind, type TrackedGame } from '../../../api/_lib/models.js';
@@ -231,6 +240,16 @@ export function gameMarks(game: TrackedGame | undefined): Pick<GridCard, 'status
       >
         Show {{ more() }} more
       </button>
+    } @else if (hasMore()) {
+      <!-- Every loaded card shows and the list has more: fetch the next page, then show it. -->
+      <button
+        type="button"
+        class="mt-3 text-[15px] leading-5 text-accent active:opacity-60 disabled:text-muted"
+        [disabled]="loadingMore()"
+        (click)="fetchMore()"
+      >
+        {{ loadingMore() ? 'Loading…' : 'Show more' }}
+      </button>
     }
   `,
   styles: `
@@ -257,6 +276,12 @@ export class CardGrid {
   readonly initial = input(10);
   /** Starts the grid afresh (no filter, the first rows) when it changes: a new game, company… */
   readonly resetKey = input<unknown>(null);
+  /** The list has cards not loaded yet (an engine's games, 100 at a time). */
+  readonly hasMore = input(false);
+  /** The next cards are on their way. */
+  readonly loadingMore = input(false);
+  /** Asks for the next cards, when every loaded one shows. */
+  readonly needMore = output<void>();
 
   protected readonly filter = signal<string | null>(null);
   protected readonly count = signal(10);
@@ -309,6 +334,12 @@ export class CardGrid {
     const n = this.filtered().length;
     return `${n} ${this.noun()}${n === 1 ? '' : 's'}`;
   });
+
+  /** Loads the next cards and makes room for another few rows of them. */
+  protected fetchMore(): void {
+    this.count.set(this.shown().length + this.initial());
+    this.needMore.emit();
+  }
 
   protected setFilter(event: Event): void {
     this.filter.set((event.target as HTMLSelectElement).value || null);

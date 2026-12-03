@@ -31,6 +31,8 @@ import {
   europeanRelease,
   newestFirst,
   buildMultiquery,
+  buildEngineGamesQuery,
+  toCharacterPage,
 } from './igdb';
 
 describe('buildSearchQuery', () => {
@@ -612,5 +614,51 @@ describe('platforms, characters and engines', () => {
     ).toBe(7);
     expect(europeanRelease([v([{ region: 'Worldwide', date: 3 }])])).toBe(3);
     expect(europeanRelease([v([{ region: 'Japan', date: 3 }])])).toBeNull();
+  });
+});
+
+describe('character and engine pages', () => {
+  it('pages an engine’s games 100 at a time, sorted by IGDB in the order picked', () => {
+    const q = buildEngineGamesQuery(13, 'oldest', 200);
+    expect(q).toContain(
+      'where game_engines = (13) & version_parent = null & game_type = (0,4,8,9,10,11);',
+    );
+    expect(q).toContain('sort first_release_date asc;');
+    expect(q).toContain('limit 100;');
+    expect(q).toContain('offset 200;');
+    expect(buildEngineGamesQuery(13, 'newest', 0)).toContain('sort first_release_date desc;');
+  });
+
+  it('keeps a character’s games by the series rule, leaving out editions and DLC', () => {
+    const page = toCharacterPage({
+      id: 1,
+      name: 'Cloud Strife',
+      description: 'A mercenary.',
+      mug_shot: { image_id: 'abc' },
+      games: [
+        { id: 1, name: 'Final Fantasy VII', game_type: 0 },
+        { id: 2, name: 'Final Fantasy VII Remake', game_type: 8 },
+        { id: 3, name: 'Deluxe Edition', game_type: 0, version_parent: 2 },
+        { id: 4, name: 'A DLC', game_type: 1 },
+      ],
+    });
+    expect(page).toMatchObject({
+      name: 'Cloud Strife',
+      imageId: 'abc',
+      image: 'mug',
+      description: 'A mercenary.',
+      makers: [],
+      total: 2,
+      complete: true,
+    });
+    expect(page.games.map((g) => g.id)).toEqual([1, 2]);
+  });
+
+  it('gives a character without games or a picture an empty page', () => {
+    expect(toCharacterPage({ id: 2, name: 'Nobody' })).toMatchObject({
+      image: null,
+      games: [],
+      total: 0,
+    });
   });
 });

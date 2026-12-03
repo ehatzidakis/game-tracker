@@ -34,6 +34,24 @@ async function render(title: string | null = null) {
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
 describe('CardGrid', () => {
+  it('asks for more when every loaded card shows and the list has more', async () => {
+    const { el, fixture } = await render();
+    fixture.componentRef.setInput('cards', cards.slice(0, 10));
+    fixture.componentRef.setInput('hasMore', true);
+    let asked = 0;
+    fixture.componentInstance.needMore.subscribe(() => asked++);
+    await fixture.whenStable();
+    const more = () =>
+      [...el.querySelectorAll('button')].find((b) => /^(Show|Loading)/.test(text(b)));
+    expect(text(more()!)).toBe('Show more');
+    more()!.click();
+    expect(asked).toBe(1);
+    fixture.componentRef.setInput('loadingMore', true);
+    await fixture.whenStable();
+    expect(text(more()!)).toBe('Loading…');
+    expect(more()!.disabled).toBe(true);
+  });
+
   it('shows the first rows as cards, then "Show N more" adds as many again', async () => {
     const { el, fixture } = await render();
     expect(text(el.querySelector('h2'))).toBe('23 games');

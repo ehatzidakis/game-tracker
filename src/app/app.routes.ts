@@ -94,6 +94,19 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/collection/collection').then((m) => m.CollectionPage),
       },
       {
+        // A character or a game engine: its games, as a series page, from Search or a game's page.
+        path: 'character/:id',
+        title: 'Character · Questloggd',
+        data: { back: true, kind: 'character' },
+        loadComponent: () => import('./pages/collection/collection').then((m) => m.CollectionPage),
+      },
+      {
+        path: 'engine/:id',
+        title: 'Engine · Questloggd',
+        data: { back: true, kind: 'engine' },
+        loadComponent: () => import('./pages/collection/collection').then((m) => m.CollectionPage),
+      },
+      {
         path: 'event/:id',
         title: 'Event · Questloggd',
         data: { back: true },
