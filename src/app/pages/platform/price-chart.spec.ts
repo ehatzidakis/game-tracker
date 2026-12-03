@@ -1,5 +1,6 @@
 import { priceLines, type ConsolePrices } from '../../core/console-prices';
-import { chartGeometry, pricesAt } from './price-chart';
+import { TestBed } from '@angular/core/testing';
+import { chartGeometry, PriceChart, pricesAt } from './price-chart';
 
 const fixture: ConsolePrices = {
   igdbId: 167,
@@ -85,5 +86,37 @@ describe('pricesAt', () => {
       { key: 'digital', name: 'Digital Edition', price: 449.99 },
     ]);
     expect(pricesAt(lines, '2026-01-01').map((p) => p.key)).toEqual(['disc', 'pro']);
+  });
+});
+
+describe('PriceChart', () => {
+  async function render() {
+    const fixture = TestBed.createComponent(PriceChart);
+    fixture.componentRef.setInput('lines', lines);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const svg = el.querySelector('svg')!;
+    const pointer = async (type: string, pointerType: string, clientX = 200) => {
+      svg.dispatchEvent(new PointerEvent(type, { clientX, pointerType, bubbles: true }));
+      await fixture.whenStable();
+    };
+    const tooltip = () => el.querySelector('div.absolute');
+    return { el, pointer, tooltip };
+  }
+
+  it('is a block, so it can be as wide as its card', async () => {
+    const { el } = await render();
+    expect(el.classList).toContain('block');
+  });
+
+  it('keeps the readout after a tap lifts, and drops it when a mouse leaves', async () => {
+    const { pointer, tooltip } = await render();
+    await pointer('pointerdown', 'touch');
+    await pointer('pointerup', 'touch');
+    await pointer('pointerleave', 'touch');
+    expect(tooltip()).not.toBeNull();
+    await pointer('pointermove', 'mouse');
+    await pointer('pointerleave', 'mouse');
+    expect(tooltip()).toBeNull();
   });
 });

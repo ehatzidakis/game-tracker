@@ -21,6 +21,7 @@ import {
 import { LibraryService } from '../../core/library.service';
 import { PageTitle } from '../../core/page-title';
 import { CardGrid } from '../../shared/card-grid';
+import { ClampedText } from '../../shared/clamped-text';
 import {
   COLLECTION_FILTERS,
   COLLECTION_ORDER_KEY,
@@ -45,6 +46,7 @@ import {
   selector: 'app-collection',
   imports: [
     CardGrid,
+    ClampedText,
     LucideChevronDown,
     LucideCog,
     LucideLayers,
@@ -94,21 +96,7 @@ import {
           <p class="mt-0.5 text-[15px] leading-5 text-muted">{{ c.makers.join(', ') }}</p>
         }
         @if (c.description) {
-          <p
-            class="mt-3 text-[15px] leading-5 whitespace-pre-line text-muted"
-            [class.line-clamp-3]="!wholeText()"
-          >
-            {{ c.description }}
-          </p>
-          @if (!wholeText() && c.description.length > 160) {
-            <button
-              type="button"
-              class="mt-1 text-[15px] leading-5 text-accent active:opacity-60"
-              (click)="wholeText.set(true)"
-            >
-              More
-            </button>
-          }
+          <app-clamped-text class="mt-3" [text]="c.description" />
         }
         @if (cards().length) {
           <section aria-label="Games">
@@ -194,8 +182,6 @@ export class CollectionPage {
   protected readonly orderShort = computed(
     () => COLLECTION_ORDERS.find((o) => o.key === this.order())!.short,
   );
-  /** A character's or engine's description, whole after More. */
-  protected readonly wholeText = signal(false);
 
   protected readonly details = injectQuery(() => ({
     queryKey: ['igdb-list-page', this.kind(), this.numericId()],

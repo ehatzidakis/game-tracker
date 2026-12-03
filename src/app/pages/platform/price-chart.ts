@@ -133,6 +133,8 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
  */
 @Component({
   selector: 'app-price-chart',
+  // A block, so it's as wide as its card (an inline host measures 0 wide).
+  host: { class: 'block' },
   template: `
     <div class="relative">
       <svg
@@ -145,7 +147,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         [attr.aria-label]="label()"
         (pointerdown)="track($event)"
         (pointermove)="track($event)"
-        (pointerleave)="at.set(null)"
+        (pointerleave)="leave($event)"
         (blur)="at.set(null)"
         (keydown)="step($event)"
       >
@@ -283,6 +285,7 @@ export class PriceChart {
 
   constructor() {
     const host = inject(ElementRef).nativeElement as HTMLElement;
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(([entry]) =>
       this.width.set(Math.max(240, Math.floor(entry.contentRect.width))),
     );
@@ -301,6 +304,14 @@ export class PriceChart {
 
   protected dayText(date: string): string {
     return DAY.format(new Date(`${date}T00:00:00Z`));
+  }
+
+  /**
+   * A mouse leaving takes the crosshair away. A finger lifting leaves it where it was tapped (the
+   * browser sends pointerleave right after pointerup on touch), until the next tap or a blur.
+   */
+  protected leave(event: PointerEvent): void {
+    if (event.pointerType === 'mouse') this.at.set(null);
   }
 
   /** The crosshair goes to the price change nearest the pointer. */

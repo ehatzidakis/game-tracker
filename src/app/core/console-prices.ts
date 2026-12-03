@@ -485,8 +485,7 @@ export const CONSOLE_PRICES: readonly ConsolePrices[] = [
         kind: 'launch',
         prices: { switch: 329.99 },
         note: '',
-        source:
-          'https://www.videogameschronicle.com/news/the-nintendo-switch-price-cut-is-now-rolling-out-in-europe/',
+        source: 'https://www.thumbsticks.com/nintendo-switch-price-reduced-09142021/',
       },
       {
         date: '2019-09-20',
@@ -498,17 +497,18 @@ export const CONSOLE_PRICES: readonly ConsolePrices[] = [
       {
         date: '2021-09-14',
         kind: 'cut',
-        prices: { switch: 269.99 },
-        note: 'Nintendo cut its trade price ahead of the OLED model.',
+        // Reports differ on the new price, and Nintendo sets none: the line stops here.
+        prices: { switch: null },
+        note: 'Nintendo cut its trade price ahead of the OLED model; reports give €299.99 or €269.99.',
         source:
-          'https://www.videogameschronicle.com/news/the-nintendo-switch-price-cut-is-now-rolling-out-in-europe/',
+          'https://www.nintendolife.com/news/2021/09/nintendo_switch_base_model_price_officially_reduced_to_p259e269_across_europe',
       },
       {
         date: '2021-10-08',
         kind: 'new-model',
-        prices: { oled: 349.99 },
+        prices: { oled: 364.99 },
         note: '',
-        source: 'https://destructoid.com/?p=283857',
+        source: 'https://www.thumbsticks.com/nintendo-switch-price-reduced-09142021/',
       },
     ],
     footnote: NINTENDO_NO_RRP,

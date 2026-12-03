@@ -135,6 +135,15 @@ describe('console prices', () => {
     }
   });
 
+  it('Switch: the 2021 cut has no price (reports differ), the OLED launched at €364.99', () => {
+    const switch1 = pricesFor(130)!;
+    const cut = switch1.changes.find((c) => c.date === '2021-09-14')!;
+    expect(cut.prices).toEqual({ switch: null });
+    expect(cut.note).toContain('€299.99');
+    expect(cut.note).toContain('€269.99');
+    expect(switch1.changes.find((c) => 'oled' in c.prices)!.prices['oled']).toBe(364.99);
+  });
+
   it('every console in the table is sourced and well-formed', () => {
     for (const c of CONSOLE_PRICES) {
       const keys = new Set(c.models.map((m) => m.key));
