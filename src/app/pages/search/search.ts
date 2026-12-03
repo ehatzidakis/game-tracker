@@ -13,11 +13,14 @@ import {
   LucideChevronRight,
   LucideCirclePlus,
   LucideCircleX,
+  LucideCog,
   LucideEllipsis,
+  LucideGamepad2,
   LucideLayers,
   LucideLibrary,
   LucideLoaderCircle,
   LucideSearch,
+  LucideUserRound,
 } from '@lucide/angular';
 import { countryName } from '../../core/countries';
 import { Cover } from '../../shared/cover';
@@ -36,13 +39,16 @@ import {
   IgdbService,
   SEARCH_PAGE,
   logoUrl,
+  type CharacterSummary,
   type CollectionSummary,
   type CompanySummary,
+  type EngineSummary,
   type DiscoverKind,
   type EventSummary,
   type GamePage,
   type GamePageParam,
   type GameSearchResult,
+  type PlatformSummary,
 } from '../../core/igdb';
 import { platformIgdbId, platformLabel } from '../../../../api/_lib/platforms.js';
 import { LibraryService } from '../../core/library.service';
@@ -64,6 +70,54 @@ import {
 import { allStatus, moreStatus } from './search-status';
 
 const MIN_LENGTH = 2;
+
+/** A platform, character or engine as a Search row. */
+interface OtherRow {
+  id: number;
+  name: string;
+  line: string;
+  /** The picture: a logo is shown whole on white, a mug shot cropped. */
+  image: { url: string; fit: 'logo' | 'mug' } | null;
+  link: (string | number)[];
+}
+
+interface OtherList {
+  kind: 'platforms' | 'characters' | 'engines';
+  label: string;
+  query: { isPending: () => boolean; isError: () => boolean; isPlaceholderData: () => boolean };
+  rows: OtherRow[];
+  none: string;
+}
+
+function platformRow(p: PlatformSummary): OtherRow {
+  return {
+    id: p.id,
+    name: p.name,
+    line: p.line,
+    image: p.logoId ? { url: logoUrl(p.logoId), fit: 'logo' } : null,
+    link: ['/platform', p.id],
+  };
+}
+
+function characterRow(c: CharacterSummary): OtherRow {
+  return {
+    id: c.id,
+    name: c.name,
+    line: `${c.count} ${c.count === 1 ? 'game' : 'games'}`,
+    image: c.imageId ? { url: coverUrl(c.imageId, 'cover_small'), fit: 'mug' } : null,
+    link: ['/character', c.id],
+  };
+}
+
+function engineRow(e: EngineSummary): OtherRow {
+  return {
+    id: e.id,
+    name: e.name,
+    line: e.companies.join(', '),
+    image: e.logoId ? { url: logoUrl(e.logoId), fit: 'logo' } : null,
+    link: ['/engine', e.id],
+  };
+}
 
 const EVENT_DATE = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -91,10 +145,13 @@ const EVENT_DAY = new Intl.DateTimeFormat('en-GB', {
     LucideSearch,
     LucideCirclePlus,
     LucideCircleX,
+    LucideCog,
     LucideEllipsis,
+    LucideGamepad2,
     LucideLayers,
     LucideLibrary,
     LucideLoaderCircle,
+    LucideUserRound,
     SheetPicker,
   ],
   templateUrl: './search.html',
@@ -283,6 +340,68 @@ export class SearchPage {
     () => this.foundFranchises().length > PREVIEW.franchises,
   );
 
+  /** Platforms, characters and engines (under More), each searched only when picked. */
+  protected readonly platformSearch = injectQuery(() => ({
+    queryKey: ['igdb-platform-search', this.searchTerm()],
+    queryFn: () => this.igdb.searchPlatforms(this.searchTerm()),
+    enabled: !this.tooShort() && this.kind() === 'platforms',
+    ...SEARCH_CACHE,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  }));
+  protected readonly characterSearch = injectQuery(() => ({
+    queryKey: ['igdb-character-search', this.searchTerm()],
+    queryFn: () => this.igdb.searchCharacters(this.searchTerm()),
+    enabled: !this.tooShort() && this.kind() === 'characters',
+    ...SEARCH_CACHE,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  }));
+  protected readonly engineSearch = injectQuery(() => ({
+    queryKey: ['igdb-engine-search', this.searchTerm()],
+    queryFn: () => this.igdb.searchEngines(this.searchTerm()),
+    enabled: !this.tooShort() && this.kind() === 'engines',
+    ...SEARCH_CACHE,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  }));
+  /** The picked one of those three, as rows of one shape: the query, every loaded row, and the kind. */
+  protected readonly other = computed((): OtherList | null => {
+    switch (this.kind()) {
+      case 'platforms':
+        return {
+          kind: 'platforms',
+          label: 'Platforms',
+          query: this.platformSearch,
+          rows: (this.platformSearch.data() ?? []).map(platformRow),
+          none: 'No platforms found.',
+        };
+      case 'characters':
+        return {
+          kind: 'characters',
+          label: 'Characters',
+          query: this.characterSearch,
+          rows: (this.characterSearch.data() ?? []).map(characterRow),
+          none: 'No characters found.',
+        };
+      case 'engines':
+        return {
+          kind: 'engines',
+          label: 'Engines',
+          query: this.engineSearch,
+          rows: (this.engineSearch.data() ?? []).map(engineRow),
+          none: 'No engines found.',
+        };
+      default:
+        return null;
+    }
+  });
+  /** Its rows shown so far, 30 at a time. */
+  protected readonly otherRows = computed(() => {
+    const other = this.other();
+    return other ? other.rows.slice(0, this.state.shown(other.kind)) : [];
+  });
+
   /** All: a kind's first few rows; See all when it has more than that. */
   protected readonly previewGames = computed(() => this.foundGames().slice(0, PREVIEW.games));
   protected readonly previewEvents = computed(() => this.foundEvents().slice(0, PREVIEW.events));
@@ -347,6 +466,12 @@ export class SearchPage {
           found: this.foundSeries().length,
           none: 'No series found.',
         };
+      case 'platforms':
+      case 'characters':
+      case 'engines': {
+        const other = this.other()!;
+        return { query: other.query, found: other.rows.length, none: other.none };
+      }
       default:
         return null;
     }

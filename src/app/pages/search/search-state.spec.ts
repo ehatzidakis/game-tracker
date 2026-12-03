@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { SEARCH_CACHE, SEARCH_KIND_KEY, SEARCH_KINDS, SearchState } from './search-state';
+import { MORE_KINDS, SEARCH_CACHE, SEARCH_KIND_KEY, SEARCH_KINDS, SearchState } from './search-state';
 
 describe('what Search searches for', () => {
   const state = () => {
@@ -72,5 +72,18 @@ describe('what Search keeps while the app is open', () => {
 describe('the kinds’ placeholders', () => {
   it('All asks for anything', () => {
     expect(SEARCH_KINDS.find((k) => k.kind === 'all')!.placeholder).toBe('Search for anything');
+  });
+});
+
+describe('the More kinds', () => {
+  it('lists Series, Platforms, Characters and Engines, each paged on its own', () => {
+    expect(MORE_KINDS.map((k) => k.kind)).toEqual(['series', 'platforms', 'characters', 'engines']);
+    const state = TestBed.inject(SearchState);
+    state.setTerm('ps');
+    state.showMore('platforms');
+    expect(state.shown('platforms')).toBe(60);
+    expect(state.shown('engines')).toBe(30);
+    state.setTerm('xbox');
+    expect(state.shown('platforms')).toBe(30);
   });
 });

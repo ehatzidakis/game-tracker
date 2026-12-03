@@ -63,6 +63,15 @@
         @case ('series') {
           <svg lucideLayers [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
         }
+        @case ('platforms') {
+          <svg lucideGamepad2 [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
+        }
+        @case ('characters') {
+          <svg lucideUserRound [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
+        }
+        @case ('engines') {
+          <svg lucideCog [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
+        }
         @default {
           <svg lucideEllipsis [size]="20" [strokeWidth]="2.25" aria-hidden="true"></svg>
         }
@@ -215,6 +224,12 @@
       <p class="group-footer mt-4">Search franchises by name.</p>
     } @else if (kind() === 'series') {
       <p class="group-footer mt-4">Search series by name.</p>
+    } @else if (kind() === 'platforms') {
+      <p class="group-footer mt-4">Search consoles and other platforms by name.</p>
+    } @else if (kind() === 'characters') {
+      <p class="group-footer mt-4">Search characters by name.</p>
+    } @else if (kind() === 'engines') {
+      <p class="group-footer mt-4">Search game engines by name.</p>
     } @else if (shows('games')) {
       <p class="group-footer mt-4">Search: newest games come first.</p>
     }
@@ -513,6 +528,80 @@
           </button>
         }
       </section>
+    }
+    <!-- Platforms, characters or engines (under More), the best match first. -->
+    @if (other(); as o) {
+      @if (otherRows().length) {
+        <section [attr.aria-label]="o.label">
+          <ul
+            class="grouped mt-3 transition-opacity"
+            style="--sep-inset: 68px"
+            [class.opacity-60]="o.query.isPlaceholderData()"
+          >
+            @for (r of otherRows(); track r.id) {
+              <li class="row p-0!">
+                <a [routerLink]="r.link" class="row py-2!">
+                  @if (r.image?.fit === 'logo') {
+                    <!-- Logos are drawn on see-through backgrounds: whole, on white, as company logos. -->
+                    <span class="size-10 shrink-0 overflow-hidden rounded-[5px] bg-white p-1">
+                      <img
+                        [src]="r.image!.url"
+                        alt=""
+                        loading="lazy"
+                        class="block size-full object-contain"
+                      />
+                    </span>
+                  } @else if (r.image) {
+                    <img
+                      [src]="r.image.url"
+                      alt=""
+                      loading="lazy"
+                      class="size-10 shrink-0 rounded-[5px] bg-raised object-cover"
+                    />
+                  } @else {
+                    <span
+                      class="grid size-10 shrink-0 place-items-center rounded-[5px] bg-raised text-muted"
+                    >
+                      @switch (o.kind) {
+                        @case ('platforms') {
+                          <svg lucideGamepad2 [size]="20" [strokeWidth]="1.75"></svg>
+                        }
+                        @case ('characters') {
+                          <svg lucideUserRound [size]="20" [strokeWidth]="1.75"></svg>
+                        }
+                        @default {
+                          <svg lucideCog [size]="20" [strokeWidth]="1.75"></svg>
+                        }
+                      }
+                    </span>
+                  }
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate">{{ r.name }}</p>
+                    @if (r.line) {
+                      <p class="num truncate text-[15px] leading-5 text-muted">{{ r.line }}</p>
+                    }
+                  </div>
+                  <svg
+                    lucideChevronRight
+                    [size]="18"
+                    [strokeWidth]="2.25"
+                    class="-mr-1 shrink-0 text-faint"
+                  ></svg>
+                </a>
+              </li>
+            }
+          </ul>
+          @if (o.rows.length > otherRows().length) {
+            <button
+              type="button"
+              class="group-footer text-accent! active:opacity-60"
+              (click)="showMore(o.kind)"
+            >
+              Show {{ moreCount }} more
+            </button>
+          }
+        </section>
+      }
     }
   }
 </div>

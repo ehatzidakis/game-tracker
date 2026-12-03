@@ -2,7 +2,16 @@ import { Injectable, signal } from '@angular/core';
 import { remember, remembered } from '../../core/remembered';
 
 /** What Search looks for: every main kind at once, or one alone. */
-export type SearchKind = 'all' | 'games' | 'events' | 'companies' | 'franchises' | 'series';
+export type SearchKind =
+  | 'all'
+  | 'games'
+  | 'events'
+  | 'companies'
+  | 'franchises'
+  | 'series'
+  | 'platforms'
+  | 'characters'
+  | 'engines';
 
 type KindOption = { kind: SearchKind; label: string; placeholder: string };
 
@@ -18,6 +27,9 @@ export const SEARCH_KINDS: readonly KindOption[] = [
 /** The kinds behind the More button beside the search field (searched only when picked). */
 export const MORE_KINDS: readonly KindOption[] = [
   { kind: 'series', label: 'Series', placeholder: 'Series' },
+  { kind: 'platforms', label: 'Platforms', placeholder: 'Platforms' },
+  { kind: 'characters', label: 'Characters', placeholder: 'Characters' },
+  { kind: 'engines', label: 'Engines', placeholder: 'Engines' },
 ];
 
 /** How many of each main kind All shows before "See all". */
@@ -29,11 +41,19 @@ export const PREVIEW: Record<'games' | 'events' | 'companies' | 'franchises', nu
 };
 
 /** Lists that come all at once from IGDB and show 30 at a time. */
-export type ListKind = 'companies' | 'franchises' | 'series';
+export type ListKind =
+  'companies' | 'franchises' | 'series' | 'platforms' | 'characters' | 'engines';
 
 /** How many of each kind one page adds ("Show 30 more"). */
 const PAGE = 30;
-const FIRST: Record<ListKind, number> = { companies: PAGE, franchises: PAGE, series: PAGE };
+const FIRST: Record<ListKind, number> = {
+  companies: PAGE,
+  franchises: PAGE,
+  series: PAGE,
+  platforms: PAGE,
+  characters: PAGE,
+  engines: PAGE,
+};
 
 /**
  * Cache times for Search's queries: fresh for 5 minutes, kept for as long as the app is open, so
