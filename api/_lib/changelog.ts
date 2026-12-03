@@ -18,6 +18,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-03-search-games-first',
+    date: '2026-12-03',
+    title: 'Search starts on Games',
+    summary:
+      'Every tab shows something before you type, and Games tells you where else a name turns up.',
+    items: [
+      'Search opens on Games; All is gone. Under the results, “Also found in” takes you to the companies, franchises and more with that name.',
+      'Each tab shows something before you type: your library’s companies, franchises and engines, the consoles with prices, every genre and theme.',
+      'Genres, themes and keywords: open one to see its best-rated games, or the newest.',
+      'On a game’s page, its genres and themes open their pages.',
+    ],
+  },
+  {
     id: '2026-12-03-search-kinds',
     date: '2026-12-03',
     title: 'Search just games, events or companies',

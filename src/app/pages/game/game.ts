@@ -46,6 +46,7 @@ import {
   dlcsOf,
   IgdbService,
   engineLinks,
+  tagLinks,
   linksOf,
   remakeOf,
   seriesOf,
@@ -609,8 +610,9 @@ export class GamePage {
       .filter((c) => c.publisher && c.company)
       .map((c) => c.company!.name);
     return [
-      { label: 'Genres', value: this.genres().join(', ') },
-      { label: 'Themes', value: list(d?.themes) },
+      // Before details load, the library's genre names, unlinked.
+      { label: 'Genres', value: this.genres().join(', '), links: d ? tagLinks(d, 'genres') : [] },
+      { label: 'Themes', value: list(d?.themes), links: d ? tagLinks(d, 'themes') : [] },
       { label: 'Modes', value: list(d?.game_modes) },
       { label: publishers.length > 1 ? 'Publishers' : 'Publisher', value: publishers.join(', ') },
       {

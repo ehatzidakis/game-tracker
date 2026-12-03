@@ -34,6 +34,7 @@ import {
   buildEngineGamesQuery,
   toCharacterPage,
   engineLinks,
+  tagLinks,
   buildDetailsQuery,
   buildPagedGamesQuery,
   filterTags,
@@ -672,6 +673,26 @@ describe('character and engine pages', () => {
       games: [],
       total: 0,
     });
+  });
+});
+
+describe('tagLinks', () => {
+  it('links a game’s genres and themes to their pages', () => {
+    expect(buildDetailsQuery(1)).toContain('genres.id');
+    expect(buildDetailsQuery(1)).toContain('themes.id');
+    expect(tagLinks({ genres: [{ id: 31, name: 'Adventure' }] }, 'genres')).toEqual([
+      { name: 'Adventure', link: ['/genre', 31] },
+    ]);
+    expect(tagLinks({ themes: [{ id: 19, name: 'Horror' }] }, 'themes')).toEqual([
+      { name: 'Horror', link: ['/theme', 19] },
+    ]);
+  });
+
+  it('names one without an id (details cached before ids were asked for) unlinked', () => {
+    expect(tagLinks({ genres: [{ name: 'Adventure' }] }, 'genres')).toEqual([
+      { name: 'Adventure', link: null },
+    ]);
+    expect(tagLinks({}, 'themes')).toEqual([]);
   });
 });
 

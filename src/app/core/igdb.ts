@@ -283,7 +283,9 @@ export interface GameDetails extends IgdbSyncGame {
   }[];
   age_ratings?: { organization?: { name: string }; rating_category?: { rating: string } }[];
   game_modes?: { name: string }[];
-  themes?: { name: string }[];
+  /** With ids since step 4 (they link to their pages); cached details may lack them. */
+  genres?: { id?: number; name: string }[];
+  themes?: { id?: number; name: string }[];
   websites?: { url: string; type?: { type: string } }[];
 }
 
@@ -1405,6 +1407,15 @@ export function engineLinks(
   }));
 }
 
+/** A game's genres or themes, each linked to its page (unlinked when cached details lack its id). */
+export function tagLinks(
+  details: Pick<GameDetails, 'genres' | 'themes'>,
+  field: 'genres' | 'themes',
+): { name: string; link: (string | number)[] | null }[] {
+  const page = field === 'genres' ? '/genre' : '/theme';
+  return (details[field] ?? []).map((t) => ({ name: t.name, link: t.id ? [page, t.id] : null }));
+}
+
 /** Several queries in one IGDB request (not for its `search` text search, which answers nothing there). */
 export function buildMultiquery(
   parts: readonly { endpoint: string; name: string; query: string }[],
@@ -1453,7 +1464,7 @@ export function buildDetailsQuery(id: number): string {
     'collections.games.version_parent,',
     'collections.games.cover.image_id, collections.games.first_release_date,',
     'involved_companies.publisher, involved_companies.company.id, age_ratings.organization.name,',
-    'age_ratings.rating_category.rating, game_modes.name, themes.name,',
+    'age_ratings.rating_category.rating, game_modes.name, genres.id, themes.id, themes.name,',
     'websites.url, websites.type.type;',
     `where id = ${Math.trunc(id)};`,
     'limit 1;',

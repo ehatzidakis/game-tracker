@@ -663,7 +663,7 @@
             <div class="row items-start!">
               <span class="shrink-0">{{ fact.label }}</span>
               @if (fact.links?.length) {
-                <!-- Each engine opens its page. -->
+                <!-- Each genre, theme and engine opens its page. -->
                 <span class="row-value min-w-0">
                   @for (e of fact.links; track $index; let last = $last) {
                     @if (e.link) {
