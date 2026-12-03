@@ -181,7 +181,7 @@ export class SearchPage {
   }));
   protected readonly foundCompanies = computed(() => this.companySearch.data() ?? []);
   protected readonly shownCompanies = computed(() =>
-    this.foundCompanies().slice(0, this.state.companyShown()),
+    this.foundCompanies().slice(0, this.state.shown('companies')),
   );
 
   /** All: a kind's first few rows; See all when it has more than that. */
@@ -235,7 +235,7 @@ export class SearchPage {
   protected readonly moreCount = SEARCH_PAGE;
 
   protected showMoreCompanies(): void {
-    this.state.showMoreCompanies();
+    this.state.showMore('companies');
   }
 
   protected setTerm(term: string): void {

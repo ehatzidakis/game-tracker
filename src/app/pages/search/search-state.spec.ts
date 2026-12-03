@@ -36,17 +36,23 @@ describe('what Search keeps while the app is open', () => {
     return TestBed.inject(SearchState);
   };
 
-  it('keeps how many companies are showing until the words change', () => {
+  it('keeps each list’s Show 30 more until the words change', () => {
     const s = state();
-    s.setTerm('sony');
-    s.showMoreCompanies();
-    s.setKind('all');
-    s.setKind('companies');
-    expect(s.companyShown()).toBe(60);
-    s.setTerm('sony ');
-    expect(s.companyShown()).toBe(60);
-    s.setTerm('sega');
-    expect(s.companyShown()).toBe(30);
+    s.setTerm('final');
+    s.showMore('companies');
+    s.showMore('franchises');
+    s.showMore('franchises');
+    s.setKind('series');
+    s.setKind('franchises');
+    expect([s.shown('companies'), s.shown('franchises'), s.shown('series')]).toEqual([60, 90, 30]);
+    s.setTerm('star');
+    expect(s.shown('franchises')).toBe(30);
+  });
+
+  it('remembers Series, a kind under More', () => {
+    state().setKind('series');
+    expect(state().kind()).toBe('series');
+    localStorage.removeItem(SEARCH_KIND_KEY);
   });
 
   it('opens with words from a link on Games', () => {
