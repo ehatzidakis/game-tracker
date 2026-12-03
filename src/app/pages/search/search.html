@@ -34,13 +34,31 @@
         </button>
       }
     </div>
-    <!-- More kinds (Series…), as the native menu inside a round button; blue while one is picked. -->
+    <!-- More kinds (Series…), as the native menu inside a round button. Once one is picked it
+         grows into a blue pill with that kind's icon and name, taking room from the field. -->
     <label
-      class="relative grid size-9 shrink-0 place-items-center rounded-full active:opacity-60"
-      [class]="isMore() ? 'bg-accent-fill text-white' : 'bg-group text-accent'"
+      class="relative flex h-9 shrink-0 items-center rounded-full active:opacity-60"
+      [class]="
+        isMore()
+          ? 'gap-1.5 bg-accent-fill pr-2.5 pl-3 text-white'
+          : 'w-9 justify-center bg-group text-accent'
+      "
     >
-      <span class="sr-only">{{ isMore() ? 'More kinds: ' + placeholder() : 'More kinds' }}</span>
-      <svg lucideEllipsis [size]="20" [strokeWidth]="2.25" aria-hidden="true"></svg>
+      <span class="sr-only">{{ isMore() ? 'More kinds: ' + moreLabel() : 'More kinds' }}</span>
+      @switch (kind()) {
+        @case ('series') {
+          <svg lucideLayers [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
+        }
+        @default {
+          <svg lucideEllipsis [size]="20" [strokeWidth]="2.25" aria-hidden="true"></svg>
+        }
+      }
+      @if (isMore()) {
+        <span class="text-[15px] leading-5 font-semibold" aria-hidden="true">{{
+          moreLabel()
+        }}</span>
+        <svg lucideChevronDown [size]="16" [strokeWidth]="2.5" aria-hidden="true"></svg>
+      }
       <!-- 16px or more so iOS doesn't zoom in when it opens. -->
       <select
         sheetPicker

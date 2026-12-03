@@ -21,6 +21,7 @@ import {
   rankCollections,
   buildCollectionGamesQuery,
   oldestFirst,
+  newestFirst,
   buildMultiquery,
 } from './igdb';
 
@@ -209,8 +210,8 @@ describe('game page extras', () => {
       ],
     });
     expect(series?.id).toBe(5);
-    // Oldest first, like the series' own page.
-    expect(series?.games.map((g) => g.name)).toEqual(['God of War II', 'Ragnarök']);
+    // Newest first, like the series' own page by default.
+    expect(series?.games.map((g) => g.name)).toEqual(['Ragnarök', 'God of War II']);
   });
 
   it('links the official site and the PlayStation Store, or one other store without it', () => {
@@ -433,6 +434,17 @@ describe('series and franchises', () => {
       { id: 4, name: 'A', first_release_date: 200 },
     ];
     expect(oldestFirst(games).map((x) => x.id)).toEqual([4, 3, 2, 1]);
+  });
+
+  it('newest first: undated (still to come) on top, then newest to oldest, cancelled last', () => {
+    const games = [
+      { id: 1, name: 'C', game_status: 6, first_release_date: 100 },
+      { id: 2, name: 'U' },
+      { id: 3, name: 'B', first_release_date: 300 },
+      { id: 4, name: 'A', first_release_date: 200 },
+      { id: 5, name: 'C2', game_status: 6 },
+    ];
+    expect(newestFirst(games).map((x) => x.id)).toEqual([2, 3, 4, 1, 5]);
   });
 
   it('bundles several queries into one multiquery', () => {

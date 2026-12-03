@@ -450,7 +450,7 @@ export function buildEventQuery(id: number): string {
 }
 
 /** Undated (upcoming) first, then newest first. */
-function newestFirst(a: GameSummary, b: GameSummary): number {
+function byNewest(a: GameSummary, b: GameSummary): number {
   return (
     (b.first_release_date ?? Number.MAX_SAFE_INTEGER) -
     (a.first_release_date ?? Number.MAX_SAFE_INTEGER)
@@ -604,15 +604,15 @@ export function companyGames(
       (a, b) =>
         Number(a.cancelled) - Number(b.cancelled) ||
         Number(!a.game.first_release_date) - Number(!b.game.first_release_date) ||
-        newestFirst(a.game, b.game),
+        byNewest(a.game, b.game),
     );
 }
 
 /** The main game's DLC and expansions, expansions first, each group newest first. */
 export function dlcsOf(details: Pick<GameDetails, 'dlcs' | 'expansions'>): GameSummary[] {
   return [
-    ...(details.expansions ?? []).sort(newestFirst),
-    ...(details.dlcs ?? []).sort(newestFirst),
+    ...(details.expansions ?? []).sort(byNewest),
+    ...(details.dlcs ?? []).sort(byNewest),
   ];
 }
 
@@ -634,7 +634,7 @@ export function seriesOf(
       !!seen.add(g.id),
   );
   return games.length
-    ? { id: collection.id, name: collection.name, games: oldestFirst(games) }
+    ? { id: collection.id, name: collection.name, games: newestFirst(games) }
     : null;
 }
 
@@ -734,6 +734,22 @@ export function oldestFirst<T extends GameSummary & { game_status?: number }>(
       (a, b) =>
         group(a.game) - group(b.game) ||
         (group(a.game) === 0 ? a.game.first_release_date! - b.game.first_release_date! : 0) ||
+        a.index - b.index,
+    )
+    .map((x) => x.game);
+}
+
+/** Newest first: undated games (still to come) on top, then newest to oldest, cancelled last. */
+export function newestFirst<T extends GameSummary & { game_status?: number }>(
+  games: readonly T[],
+): T[] {
+  const group = (g: T) => (g.game_status === CANCELLED ? 2 : g.first_release_date ? 1 : 0);
+  return games
+    .map((game, index) => ({ game, index }))
+    .sort(
+      (a, b) =>
+        group(a.game) - group(b.game) ||
+        (group(a.game) === 1 ? b.game.first_release_date! - a.game.first_release_date! : 0) ||
         a.index - b.index,
     )
     .map((x) => x.game);

@@ -27,7 +27,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       'All shows a few of each, with See all to list only that kind.',
       'Show 30 more at the bottom keeps going through the results.',
       'Search now keeps what you typed when you open a result and come back.',
-      'Franchises and series: find one, see its games oldest first and which ones you haven’t played.',
+      'Franchises and series: find one, see its games newest or oldest first and which ones you haven’t played.',
     ],
   },
   {

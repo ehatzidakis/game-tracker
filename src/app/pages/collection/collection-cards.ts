@@ -1,5 +1,10 @@
 import type { TrackedGame } from '../../../../api/_lib/models.js';
-import type { CollectionGame, CollectionKind } from '../../core/igdb';
+import {
+  newestFirst,
+  oldestFirst,
+  type CollectionGame,
+  type CollectionKind,
+} from '../../core/igdb';
 import { gameMarks, yearOf, type GridCard, type GridFilter } from '../../shared/card-grid';
 
 /** IGDB's cancelled status. */
@@ -19,6 +24,23 @@ export const COLLECTION_FILTERS: GridFilter[] = [
   { key: 'remakes', title: 'Remakes and remasters' },
   { key: 'mine', title: 'In my library' },
 ];
+
+/** The page's order: newest first unless you pick oldest first (kept on this device). */
+export type CollectionOrder = 'newest' | 'oldest';
+export const COLLECTION_ORDERS: readonly { key: CollectionOrder; title: string; short: string }[] =
+  [
+    { key: 'newest', title: 'Newest first', short: 'Newest' },
+    { key: 'oldest', title: 'Oldest first', short: 'Oldest' },
+  ];
+export const COLLECTION_ORDER_KEY = 'collection-order';
+
+/** The games in the order picked (cancelled ones always last). */
+export function collectionInOrder(
+  games: readonly CollectionGame[],
+  order: CollectionOrder,
+): CollectionGame[] {
+  return order === 'newest' ? newestFirst(games) : oldestFirst(games);
+}
 
 /** The games as cards, in the order given: year (or Cancelled, greyed), your status, filter tags. */
 export function collectionCards(

@@ -1,6 +1,11 @@
 import type { TrackedGame } from '../../../../api/_lib/models.js';
 import type { CollectionGame } from '../../core/igdb';
-import { collectionCards, collectionSummary } from './collection-cards';
+import {
+  COLLECTION_ORDERS,
+  collectionCards,
+  collectionInOrder,
+  collectionSummary,
+} from './collection-cards';
 
 const game = (id: number, extra: Partial<CollectionGame> = {}) =>
   ({
@@ -14,6 +19,16 @@ const mine = (id: number, status: TrackedGame['status']) =>
   [id, { igdbId: id, status } as TrackedGame] as const;
 
 describe('a series or franchise page', () => {
+  it('lists newest first by default, or oldest first', () => {
+    const games = [game(1), game(3), game(2, { first_release_date: undefined })];
+    expect(COLLECTION_ORDERS.map((o) => [o.key, o.title, o.short])).toEqual([
+      ['newest', 'Newest first', 'Newest'],
+      ['oldest', 'Oldest first', 'Oldest'],
+    ]);
+    expect(collectionInOrder(games, 'newest').map((g) => g.id)).toEqual([2, 3, 1]);
+    expect(collectionInOrder(games, 'oldest').map((g) => g.id)).toEqual([1, 3, 2]);
+  });
+
   it('counts games and the ones played (Completed or Shelved)', () => {
     const lib = new Map([
       mine(1, 'completed'),

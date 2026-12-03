@@ -1,20 +1,30 @@
-import { Component, computed, DestroyRef, effect, inject, input } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { injectQuery } from '@tanstack/angular-query-experimental';
-import { LucideLayers, LucideLibrary } from '@lucide/angular';
+import { LucideChevronDown, LucideLayers, LucideLibrary } from '@lucide/angular';
+import { remember, remembered } from '../../core/remembered';
+import { SheetPicker } from '../../shared/sheet-picker';
 import { IgdbService, type CollectionKind } from '../../core/igdb';
 import { LibraryService } from '../../core/library.service';
 import { PageTitle } from '../../core/page-title';
 import { CardGrid } from '../../shared/card-grid';
-import { COLLECTION_FILTERS, collectionCards, collectionSummary } from './collection-cards';
+import {
+  COLLECTION_FILTERS,
+  COLLECTION_ORDER_KEY,
+  COLLECTION_ORDERS,
+  collectionCards,
+  collectionInOrder,
+  collectionSummary,
+  type CollectionOrder,
+} from './collection-cards';
 
 /**
  * A series or a franchise (series/:id, franchise/:id): its name, how many games and how many
- * you've played (Completed or Shelved), and its games as a grid of covers, oldest first, with a
- * Not played filter. IGDB has no art or description for either.
+ * you've played (Completed or Shelved), and its games as a grid of covers, newest first (or oldest
+ * first, kept on this device), with a Not played filter. IGDB has no art or description for either.
  */
 @Component({
   selector: 'app-collection',
-  imports: [CardGrid, LucideLayers, LucideLibrary],
+  imports: [CardGrid, LucideChevronDown, LucideLayers, LucideLibrary, SheetPicker],
   template: `
     @if (!validId()) {
       <p class="mt-16 text-center text-[15px] leading-5 text-muted">{{ missing() }}</p>
@@ -39,7 +49,25 @@ import { COLLECTION_FILTERS, collectionCards, collectionSummary } from './collec
               allLabel="All games"
               [initial]="25"
               [resetKey]="key()"
-            />
+            >
+              <label
+                class="relative flex h-8 shrink-0 items-center gap-1 rounded-full bg-group pr-3 pl-3.5 text-base text-accent active:bg-pressed"
+              >
+                <span class="sr-only">Order</span>
+                <span aria-hidden="true">{{ orderShort() }}</span>
+                <svg lucideChevronDown [size]="16" [strokeWidth]="2.5" aria-hidden="true"></svg>
+                <!-- 16px or more so iOS doesn't zoom in when it opens. -->
+                <select
+                  sheetPicker
+                  class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full text-base opacity-0"
+                  (change)="setOrder($event)"
+                >
+                  @for (o of orders; track o.key) {
+                    <option [value]="o.key" [selected]="o.key === order()">{{ o.title }}</option>
+                  }
+                </select>
+              </label>
+            </app-card-grid>
           </section>
         } @else {
           <p class="mt-8 text-[15px] leading-5 text-muted">
@@ -74,6 +102,17 @@ export class CollectionPage {
   );
   protected readonly key = computed(() => `${this.kind()}-${this.id()}`);
   protected readonly filters = COLLECTION_FILTERS;
+  protected readonly orders = COLLECTION_ORDERS;
+  protected readonly order = signal<CollectionOrder>(
+    remembered(
+      COLLECTION_ORDER_KEY,
+      'newest',
+      COLLECTION_ORDERS.map((o) => o.key),
+    ),
+  );
+  protected readonly orderShort = computed(
+    () => COLLECTION_ORDERS.find((o) => o.key === this.order())!.short,
+  );
 
   protected readonly details = injectQuery(() => ({
     queryKey: ['igdb-collection', this.kind(), this.numericId()],
@@ -83,12 +122,21 @@ export class CollectionPage {
   }));
 
   protected readonly cards = computed(() =>
-    collectionCards(this.details.data()?.games ?? [], this.library.byId()),
+    collectionCards(
+      collectionInOrder(this.details.data()?.games ?? [], this.order()),
+      this.library.byId(),
+    ),
   );
   protected readonly summary = computed(() =>
     collectionSummary(this.kind(), this.details.data()?.games ?? [], this.library.byId()),
   );
   protected readonly missing = computed(() => `There’s no such ${this.kind()}.`);
+
+  protected setOrder(event: Event): void {
+    const order = (event.target as HTMLSelectElement).value as CollectionOrder;
+    this.order.set(order);
+    remember(COLLECTION_ORDER_KEY, order);
+  }
 
   constructor() {
     const pageTitle = inject(PageTitle);

@@ -107,40 +107,46 @@ export function gameMarks(game: TrackedGame | undefined): Pick<GridCard, 'status
       } @else {
         <h2 class="num min-w-0 truncate text-[15px] leading-5 text-muted">{{ countLine() }}</h2>
       }
-      @if (menu().length) {
-        <label
-          class="relative ml-auto flex h-8 shrink-0 items-center gap-1 rounded-full bg-group pr-3 pl-3.5 text-base text-accent active:bg-pressed"
-        >
-          <span class="sr-only">Show</span>
-          <span aria-hidden="true">{{ filterTitle() }}</span>
-          <svg lucideChevronDown [size]="16" [strokeWidth]="2.5" aria-hidden="true"></svg>
-          <!-- 16px or more so iOS doesn't zoom in when it opens. -->
-          <select
-            sheetPicker
-            class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full text-base opacity-0"
-            (change)="setFilter($event)"
+      <!-- The filter pill, then whatever the page adds (a series' order). -->
+      <div class="ml-auto flex shrink-0 items-center gap-2">
+        @if (menu().length) {
+          <label
+            class="relative flex h-8 shrink-0 items-center gap-1 rounded-full bg-group pr-3 pl-3.5 text-base text-accent active:bg-pressed"
           >
-            <option value="" [selected]="!filter()">{{ allLabel() }} · {{ cards().length }}</option>
-            @for (group of menu(); track group.name) {
-              @if (group.name) {
-                <optgroup [label]="group.name">
+            <span class="sr-only">Show</span>
+            <span aria-hidden="true">{{ filterTitle() }}</span>
+            <svg lucideChevronDown [size]="16" [strokeWidth]="2.5" aria-hidden="true"></svg>
+            <!-- 16px or more so iOS doesn't zoom in when it opens. -->
+            <select
+              sheetPicker
+              class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full text-base opacity-0"
+              (change)="setFilter($event)"
+            >
+              <option value="" [selected]="!filter()">
+                {{ allLabel() }} · {{ cards().length }}
+              </option>
+              @for (group of menu(); track group.name) {
+                @if (group.name) {
+                  <optgroup [label]="group.name">
+                    @for (f of group.filters; track f.key) {
+                      <option [value]="f.key" [selected]="f.key === filter()">
+                        {{ f.title }} · {{ f.count }}
+                      </option>
+                    }
+                  </optgroup>
+                } @else {
                   @for (f of group.filters; track f.key) {
                     <option [value]="f.key" [selected]="f.key === filter()">
                       {{ f.title }} · {{ f.count }}
                     </option>
                   }
-                </optgroup>
-              } @else {
-                @for (f of group.filters; track f.key) {
-                  <option [value]="f.key" [selected]="f.key === filter()">
-                    {{ f.title }} · {{ f.count }}
-                  </option>
                 }
               }
-            }
-          </select>
-        </label>
-      }
+            </select>
+          </label>
+        }
+        <ng-content />
+      </div>
     </div>
 
     <ul class="mt-3 grid grid-cols-5 gap-x-2" [class]="names.shown() ? 'gap-y-3' : 'gap-y-2'">

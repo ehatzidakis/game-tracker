@@ -9,6 +9,7 @@ import {
 } from '@tanstack/angular-query-experimental';
 import {
   LucideBuilding2,
+  LucideChevronDown,
   LucideChevronRight,
   LucideCirclePlus,
   LucideCircleX,
@@ -85,6 +86,7 @@ const EVENT_DAY = new Intl.DateTimeFormat('en-GB', {
     Cover,
     EventArt,
     LucideBuilding2,
+    LucideChevronDown,
     LucideChevronRight,
     LucideSearch,
     LucideCirclePlus,
@@ -137,6 +139,10 @@ export class SearchPage {
   );
   /** A kind under More is picked: the More button is blue and no segment is selected. */
   protected readonly isMore = computed(() => MORE_KINDS.some((k) => k.kind === this.kind()));
+  /** The picked More kind's name, shown on its pill ("Series"). */
+  protected readonly moreLabel = computed(
+    () => MORE_KINDS.find((k) => k.kind === this.kind())?.label ?? '',
+  );
   /** Whether a kind's results (or its part of the screen before you type) are showing. More
    * kinds show only when picked; All shows the main ones. */
   protected shows(kind: Exclude<SearchKind, 'all'>): boolean {

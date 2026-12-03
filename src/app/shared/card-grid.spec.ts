@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NamesService } from '../core/names';
@@ -90,6 +91,31 @@ describe('CardGrid', () => {
     await fixture.whenStable();
     expect(text(el.querySelector('h2'))).toBe('Shown at · 3');
     expect(el.querySelectorAll('li').length).toBe(3);
+  });
+});
+
+@Component({
+  imports: [CardGrid],
+  template: `<app-card-grid [cards]="cards" [filters]="filters">
+    <button type="button" class="extra-tool">Newest</button>
+  </app-card-grid>`,
+})
+class ToolHost {
+  readonly cards = cards;
+  readonly filters = filters;
+}
+
+describe('CardGrid extra tools', () => {
+  it('puts what the page adds at the end of the toolbar, after the filter pill', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(ToolHost);
+    await fixture.whenStable();
+    const row = (fixture.nativeElement as HTMLElement).querySelector('h2')!.parentElement!;
+    const tool = row.querySelector('.extra-tool')!;
+    expect(tool).not.toBeNull();
+    expect(row.querySelector('select')!.compareDocumentPosition(tool)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 });
 
