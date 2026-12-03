@@ -295,7 +295,7 @@ The backbone of every screen, as in iOS Settings.
 ### Segmented Control
 - **Style:** Control Fill track, 2px padding, 9px radius; equal-width segments 28px tall.
 - **State:** the selected segment gets the blue fill (#2462e8) with a white semibold label and a soft shadow; changes ease over 160ms.
-- **Use:** Library's status filter, a game's status, completion, rating (1–10) and platform; the default platform in Settings.
+- **Use:** Library's status filter, Search's kind (All, Games, Events, Companies), a game's status, completion, rating (1–10) and platform; the default platform in Settings.
 
 ### Switch
 - **Style:** 51 by 31px pill, grey track off, Fill Blue track on, white 27px knob that slides 20px over 200ms with an iOS spring-like ease.
@@ -304,6 +304,7 @@ The backbone of every screen, as in iOS Settings.
 - **In rows:** borderless, transparent, right-aligned 17px values in the row (Price, Bought from, Playtime hours and minutes).
 - **Date and time:** a small 8px-rounded chip one step up the grey ladder from its surface.
 - **Search field:** 36px tall, Control Fill, 10px radius, leading muted search icon, its own clear button.
+- **Search's kinds** (2026-12-03): a segmented control under Search's field, pinned with it: All | Games | Events | Companies, remembered on this device (All at first); the field's placeholder follows it ("Games, events and companies", "Games"…). **All** is a short overview: a section per kind that found something, its first rows (5 games, 4 events, 4 companies) under the uppercase group header, with **See all ›** (15px Tint Blue) at the header's end when it found more, which switches to that kind and goes to the top. **One kind** has no header: 30 rows, then a Tint Blue footer **Show 30 more** ("Loading…" while it loads, "Couldn't load more. Try again" if it fails), gone when there are no more; rows already shown never move. Before you type, the screen follows the kind: All the game strips and Upcoming events, Games the strips, Events Upcoming events, Companies one muted line ("Search developers and publishers by name."). What you typed and the pages loaded stay while the app is open, so Back from a result finds the same list.
 - **Notes:** a grouped-surface textarea, 17px.
 - **Focus:** the global Tint Blue ring; the caret is Tint Blue.
 
