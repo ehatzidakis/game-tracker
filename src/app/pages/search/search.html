@@ -1,8 +1,54 @@
 <!-- Pinned: the title and search field stay at the top while results scroll under. -->
 <div class="pinned-top">
   <app-tab-title>Search</app-tab-title>
-  <div class="mt-2 flex items-center gap-2">
-    <!-- More kinds (Series…), first in the row, as the native menu inside a round button. Once one is picked it
+  <!-- What to search for, as an iOS segmented control (remembered on this device). -->
+  <div class="segmented mt-2" role="tablist" aria-label="Search for">
+    @for (k of kinds; track k.kind) {
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="kind() === k.kind"
+        class="px-0! text-[12.5px]!"
+        (click)="setKind(k.kind)"
+      >
+        {{ k.label }}
+      </button>
+    }
+  </div>
+  <div class="mt-3 flex items-center gap-2">
+    <div class="relative min-w-0 flex-1">
+      <svg
+        lucideSearch
+        [size]="17"
+        [strokeWidth]="2.25"
+        class="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-muted"
+      ></svg>
+      <!-- 17px text: 16px or more stops iOS zooming in on focus. -->
+      <input
+        #searchInput
+        type="search"
+        [placeholder]="placeholder()"
+        [attr.aria-label]="'Search: ' + placeholder()"
+        autocomplete="off"
+        enterkeyhint="search"
+        class="search-field h-9 w-full rounded-[10px] bg-fill pr-9 pl-8 text-[17px] outline-none"
+        [value]="term()"
+        (input)="onInput($event)"
+      />
+      @if (term()) {
+        <!-- Clears the search and keeps the keyboard up, as in iOS. -->
+        <button
+          type="button"
+          class="absolute top-0 right-0 grid h-9 w-9 place-items-center text-muted active:opacity-60"
+          aria-label="Clear search"
+          (pointerdown)="$event.preventDefault()"
+          (click)="setTerm(''); searchInput.focus()"
+        >
+          <svg lucideCircleX [size]="18" class="fill-current *:stroke-group"></svg>
+        </button>
+      }
+    </div>
+    <!-- More kinds (Series…) at the end of the row, as the native menu inside a round button. Once one is picked it
          grows into a blue pill with that kind's icon and name, taking room from the field. -->
     <label
       class="relative flex h-9 shrink-0 items-center rounded-full active:opacity-60"
@@ -39,52 +85,6 @@
         }
       </select>
     </label>
-    <div class="relative min-w-0 flex-1">
-      <svg
-        lucideSearch
-        [size]="17"
-        [strokeWidth]="2.25"
-        class="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-muted"
-      ></svg>
-      <!-- 17px text: 16px or more stops iOS zooming in on focus. -->
-      <input
-        #searchInput
-        type="search"
-        [placeholder]="placeholder()"
-        [attr.aria-label]="'Search: ' + placeholder()"
-        autocomplete="off"
-        enterkeyhint="search"
-        class="search-field h-9 w-full rounded-[10px] bg-fill pr-9 pl-8 text-[17px] outline-none"
-        [value]="term()"
-        (input)="onInput($event)"
-      />
-      @if (term()) {
-        <!-- Clears the search and keeps the keyboard up, as in iOS. -->
-        <button
-          type="button"
-          class="absolute top-0 right-0 grid h-9 w-9 place-items-center text-muted active:opacity-60"
-          aria-label="Clear search"
-          (pointerdown)="$event.preventDefault()"
-          (click)="setTerm(''); searchInput.focus()"
-        >
-          <svg lucideCircleX [size]="18" class="fill-current *:stroke-group"></svg>
-        </button>
-      }
-    </div>
-  </div>
-  <!-- What to search for, as an iOS segmented control (remembered on this device). -->
-  <div class="segmented mt-3" role="tablist" aria-label="Search for">
-    @for (k of kinds; track k.kind) {
-      <button
-        type="button"
-        role="tab"
-        [attr.aria-selected]="kind() === k.kind"
-        class="px-0! text-[12.5px]!"
-        (click)="setKind(k.kind)"
-      >
-        {{ k.label }}
-      </button>
-    }
   </div>
 </div>
 

@@ -29,7 +29,7 @@ website aren't exposed). Options considered:
 
 ### Search
 
-- **More** (the ••• button, first in the row before the search field) lists, in this order: Series, **Platforms**, **Characters**,
+- **More** (the ••• button right of the search field; the kinds' segments sit above the field) lists, in this order: Series, **Platforms**, **Characters**,
   **Engines**. Picked, the button's pill shows the kind's icon and name as it does for Series
   (Lucide `Gamepad2` for Platforms, `UserRound` for Characters, `Cog` for Engines). Placeholders:
   "Platforms", "Characters", "Engines". Before typing, one muted line each ("Search consoles and
