@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-03-search-kinds',
+    date: '2026-12-03',
+    title: 'Search just games, events or companies',
+    summary: 'Pick what you’re searching for, and keep going past the first 30 results.',
+    items: [
+      'Under Search’s field, pick All, Games, Events or Companies. Your choice is remembered.',
+      'All shows a few of each, with See all to list only that kind.',
+      'Show 30 more at the bottom keeps going through the results.',
+      'Search now keeps what you typed when you open a result and come back.',
+    ],
+  },
+  {
     id: '2026-11-30-hide-names',
     date: '2026-11-30',
     title: 'Hide game names',
