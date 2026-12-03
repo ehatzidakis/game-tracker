@@ -201,6 +201,9 @@ describe('game page extras', () => {
             { id: 2, name: 'God of War II', first_release_date: 50 },
             { id: 3, name: 'Valhalla', game_type: 1, first_release_date: 300 },
             { id: 4, name: 'Ragnarök', first_release_date: 200 },
+            // Not listed on the Series page either: an episode, and an edition of another game.
+            { id: 6, name: 'Episode', game_type: 6, first_release_date: 210 },
+            { id: 7, name: 'Deluxe', version_parent: 4, first_release_date: 220 },
           ],
         },
       ],

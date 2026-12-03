@@ -1,12 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideChevronDown, LucideTrophy } from '@lucide/angular';
-import {
-  isDlc,
-  statusLabel,
-  type EventKind,
-  type TrackedGame,
-} from '../../../api/_lib/models.js';
+import { LucideChevronDown, LucideChevronRight, LucideTrophy } from '@lucide/angular';
+import { isDlc, statusLabel, type EventKind, type TrackedGame } from '../../../api/_lib/models.js';
 import { NamesService } from '../core/names';
 import { moreCount } from '../core/show-more';
 import { SheetPicker } from './sheet-picker';
@@ -73,14 +68,36 @@ export function gameMarks(game: TrackedGame | undefined): Pick<GridCard, 'status
  */
 @Component({
   selector: 'app-card-grid',
-  imports: [RouterLink, SheetPicker, Cover, EventArt, LucideChevronDown, LucideTrophy],
+  imports: [
+    RouterLink,
+    SheetPicker,
+    Cover,
+    EventArt,
+    LucideChevronDown,
+    LucideChevronRight,
+    LucideTrophy,
+  ],
   host: { class: 'block' },
   template: `
     <div class="mt-6 flex min-h-8 items-center gap-2">
       @if (title(); as t) {
         <!-- Named like the page's other sections. -->
         <h2 class="num min-w-0 truncate text-[13px] leading-4.5 text-muted uppercase">
-          {{ t }} · {{ filtered().length }}
+          @if (titleLink(); as link) {
+            <!-- Opens the list's own page (a game's series → the Series page). -->
+            <a [routerLink]="link" class="inline-flex items-center gap-0.5 active:opacity-60">
+              {{ t }} · {{ filtered().length }}
+              <svg
+                lucideChevronRight
+                [size]="16"
+                [strokeWidth]="2.5"
+                class="shrink-0 text-accent"
+                aria-hidden="true"
+              ></svg>
+            </a>
+          } @else {
+            {{ t }} · {{ filtered().length }}
+          }
         </h2>
       } @else {
         <h2 class="num min-w-0 truncate text-[15px] leading-5 text-muted">{{ countLine() }}</h2>
@@ -124,7 +141,11 @@ export function gameMarks(game: TrackedGame | undefined): Pick<GridCard, 'status
     <ul class="mt-3 grid grid-cols-5 gap-x-2" [class]="names.shown() ? 'gap-y-3' : 'gap-y-2'">
       @for (card of shown(); track card.id) {
         <li class="min-w-0">
-          <a [routerLink]="card.link" class="block active:opacity-70" [attr.aria-label]="label(card)">
+          <a
+            [routerLink]="card.link"
+            class="block active:opacity-70"
+            [attr.aria-label]="label(card)"
+          >
             <div class="relative overflow-hidden rounded-md">
               @if (card.event; as e) {
                 <app-event-art
@@ -167,7 +188,10 @@ export function gameMarks(game: TrackedGame | undefined): Pick<GridCard, 'status
               @if (card.event) {
                 <!-- An event's logo is small at this size, and your own events show only their
                      host's icon: the name says which it is. -->
-                <p class="mt-1 line-clamp-2 text-[12px] leading-4 tracking-normal" aria-hidden="true">
+                <p
+                  class="mt-1 line-clamp-2 text-[12px] leading-4 tracking-normal"
+                  aria-hidden="true"
+                >
                   {{ card.name }}
                 </p>
               }
@@ -212,6 +236,8 @@ export class CardGrid {
   readonly filters = input<readonly GridFilter[]>([]);
   /** The list's name ("Shown at"); without one, the toolbar says "80 games". */
   readonly title = input<string | null>(null);
+  /** Makes the title a link to the list's own page. */
+  readonly titleLink = input<readonly (string | number)[] | null>(null);
   /** "game" → "1 game", "80 games". */
   readonly noun = input('game');
   /** The menu's first choice: every card. */

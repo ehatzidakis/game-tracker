@@ -270,7 +270,11 @@ export interface GameDetails extends IgdbSyncGame {
   rating?: number;
   rating_count?: number;
   /** The series ("God of War") with its games. */
-  collections?: { id: number; name: string; games?: (GameSummary & { game_type?: number })[] }[];
+  collections?: {
+    id: number;
+    name: string;
+    games?: (GameSummary & { game_type?: number; version_parent?: number })[];
+  }[];
   involved_companies?: {
     company?: { id?: number; name: string };
     developer?: boolean;
@@ -613,8 +617,8 @@ export function dlcsOf(details: Pick<GameDetails, 'dlcs' | 'expansions'>): GameS
 }
 
 /**
- * Other games in the same series: main games, remakes and remasters, not DLC. Oldest first, like
- * the series' own page.
+ * Other games in the same series, the ones its Series page lists (main games, remakes, remasters,
+ * ports: no DLC, episodes, mods, bundles or editions). Oldest first, like that page.
  */
 export function seriesOf(
   details: GameDetails,
@@ -623,7 +627,11 @@ export function seriesOf(
   if (!collection) return null;
   const seen = new Set<number>([details.id]);
   const games = (collection.games ?? []).filter(
-    (g) => !DLC_GAME_TYPES.includes(g.game_type ?? 0) && !seen.has(g.id) && !!seen.add(g.id),
+    (g) =>
+      COLLECTION_GAME_TYPES.includes(g.game_type ?? 0) &&
+      !g.version_parent &&
+      !seen.has(g.id) &&
+      !!seen.add(g.id),
   );
   return games.length
     ? { id: collection.id, name: collection.name, games: oldestFirst(games) }
@@ -776,6 +784,7 @@ export function buildDetailsQuery(id: number): string {
     'expansions.name, expansions.cover.image_id, expansions.first_release_date,',
     'rating, rating_count,',
     'collections.id, collections.name, collections.games.name, collections.games.game_type,',
+    'collections.games.version_parent,',
     'collections.games.cover.image_id, collections.games.first_release_date,',
     'involved_companies.publisher, involved_companies.company.id, age_ratings.organization.name,',
     'age_ratings.rating_category.rating, game_modes.name, themes.name,',

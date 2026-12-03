@@ -517,6 +517,7 @@
     <section aria-label="Series">
       <app-card-grid
         [title]="s.name + ' series'"
+        [titleLink]="['/series', s.id]"
         [cards]="s.cards"
         [filters]="seriesFilters"
         [resetKey]="gameId()"

@@ -578,7 +578,7 @@ export class GamePage {
       const type = (g as { game_type?: number }).game_type ?? 0;
       return this.gameCard(g, [REMADE_TYPES.includes(type) ? 'remakes' : 'main']);
     });
-    return { name: s.name, cards };
+    return { id: s.id, name: s.name, cards };
   });
   protected readonly seriesFilters: GridFilter[] = [
     { key: 'main', title: 'Main games' },
@@ -929,7 +929,13 @@ function heroUrlOf(d: GameDetails | null | undefined): string | null {
 }
 
 /** Moves the page from one place to another along the x axis; resolves when it's there. */
-function slide(el: HTMLElement, from: number, to: number, ms: number, easing: string): Promise<void> {
+function slide(
+  el: HTMLElement,
+  from: number,
+  to: number,
+  ms: number,
+  easing: string,
+): Promise<void> {
   el.style.transform = `translate3d(${to}px, 0, 0)`;
   return el
     .animate(
