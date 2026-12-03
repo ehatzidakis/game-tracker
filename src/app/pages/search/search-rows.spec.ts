@@ -1,4 +1,4 @@
-import { tagRow } from './search-rows';
+import { alsoFoundText, libraryRow, tagRow } from './search-rows';
 
 describe('a genre, theme or keyword as a Search row', () => {
   it('opens its page of games', () => {
@@ -15,5 +15,38 @@ describe('a genre, theme or keyword as a Search row', () => {
       image: null,
       link: ['/keyword', 7],
     });
+  });
+});
+
+describe('an Also found in link', () => {
+  it('is the kind and its count', () => {
+    expect(alsoFoundText({ kind: 'companies', count: 2 })).toBe('Companies 2');
+    expect(alsoFoundText({ kind: 'characters', count: 1 })).toBe('Characters 1');
+  });
+
+  it('says 500+ where the tab stops at 500, but not for events, which page on', () => {
+    expect(alsoFoundText({ kind: 'keywords', count: 501 })).toBe('Keywords 500+');
+    expect(alsoFoundText({ kind: 'events', count: 640 })).toBe('Events 640');
+  });
+});
+
+describe('a row from your library', () => {
+  it('says how many of your games have it and opens its page', () => {
+    expect(libraryRow('companies', { id: 70, name: 'Nintendo', logoId: 'nin', count: 8 })).toEqual({
+      id: 70,
+      name: 'Nintendo',
+      line: '8 of your games',
+      image: { url: expect.stringContaining('nin'), fit: 'logo' },
+      link: ['/company', 70],
+    });
+    expect(libraryRow('series', { id: 5, name: 'Zelda', count: 1 })).toMatchObject({
+      line: '1 of your games',
+      image: null,
+      link: ['/series', 5],
+    });
+    expect(libraryRow('keywords', { id: 2, name: 'time travel', count: 3 }).link).toEqual([
+      '/keyword',
+      2,
+    ]);
   });
 });

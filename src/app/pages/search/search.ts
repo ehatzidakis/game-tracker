@@ -35,6 +35,7 @@ import { debounced } from '../../core/debounced';
 import { today } from '../../core/dates';
 import { DISCOVER, trackedLabel, whenText } from './discover-lists';
 import {
+  alsoFound,
   coverUrl,
   DISCOVER_STRIP,
   filterTags,
@@ -67,16 +68,38 @@ import {
 } from './search-state';
 import { moreStatus } from './search-status';
 import {
+  alsoFoundText,
   characterRow,
   engineRow,
+  libraryRow,
   platformRow,
   tagRow,
+  type LibraryKind,
   type OtherKind,
   type OtherRow,
+  type RowKind,
 } from './search-rows';
 
 const MIN_LENGTH = 2;
 const DAY = 24 * 60 * 60_000;
+
+/** A tab's list before you type (start lists): from your library, the price table, or IGDB's. */
+interface StartList {
+  kind: RowKind;
+  title: string;
+  rows: OtherRow[];
+  footer: string | null;
+  loading: boolean;
+}
+
+/** The start list's title for the kinds that come from your library. */
+const LIBRARY_TITLES: Record<LibraryKind, string> = {
+  companies: 'Your companies',
+  franchises: 'Your franchises',
+  series: 'Your series',
+  engines: 'Your engines',
+  keywords: 'In your library',
+};
 
 interface OtherList {
   kind: OtherKind;
@@ -297,7 +320,8 @@ export class SearchPage {
   protected readonly genreList = injectQuery(() => ({
     queryKey: ['igdb-tags', 'genre'],
     queryFn: () => this.igdb.tags('genre'),
-    enabled: this.kind() === 'genres',
+    // Also on Games after typing, where "Also found in" counts the genres that match.
+    enabled: this.kind() === 'genres' || (this.kind() === 'games' && !this.tooShort()),
     staleTime: DAY,
     gcTime: DAY,
     retry: 1,
@@ -305,7 +329,7 @@ export class SearchPage {
   protected readonly themeList = injectQuery(() => ({
     queryKey: ['igdb-tags', 'theme'],
     queryFn: () => this.igdb.tags('theme'),
-    enabled: this.kind() === 'themes',
+    enabled: this.kind() === 'themes' || (this.kind() === 'games' && !this.tooShort()),
     staleTime: DAY,
     gcTime: DAY,
     retry: 1,
@@ -373,6 +397,89 @@ export class SearchPage {
   protected readonly otherRows = computed(() => {
     const other = this.other();
     return other ? other.rows.slice(0, this.state.shown(other.kind)) : [];
+  });
+
+  /**
+   * Games: the other kinds that match what you typed ("Also found in"), each counted as its tab
+   * lists them. One more request per pause in typing (3 with the games' two); genres and themes are
+   * counted from their lists, kept for a day. Hidden while it loads or if it fails.
+   */
+  private readonly alsoFoundQuery = injectQuery(() => ({
+    queryKey: ['igdb-also-found', this.searchTerm()],
+    queryFn: () => this.igdb.alsoFoundAnswer(this.searchTerm()),
+    enabled: !this.tooShort() && this.kind() === 'games',
+    ...SEARCH_CACHE,
+    retry: 1,
+  }));
+  protected readonly alsoFoundLinks = computed(() => {
+    const answer = this.alsoFoundQuery.data();
+    if (!answer || this.alsoFoundQuery.isError()) return [];
+    return alsoFound(
+      answer,
+      this.searchTerm(),
+      this.genreList.data() ?? [],
+      this.themeList.data() ?? [],
+    ).map((found) => ({ kind: found.kind, text: alsoFoundText(found) }));
+  });
+
+  /**
+   * Before you type: Companies, Franchises, Series, Engines and Keywords list your library's (one
+   * request for all five, kept for a day), Platforms the consoles with prices, Genres and Themes
+   * all of IGDB's. Characters (and an empty library) keep their muted line.
+   */
+  private readonly libraryIds = computed(() =>
+    [...this.library.byId().keys()].sort((a, b) => a - b),
+  );
+  private readonly libraryListsQuery = injectQuery(() => ({
+    queryKey: ['igdb-library-lists', this.libraryIds()],
+    queryFn: () => this.igdb.libraryLists(this.libraryIds()),
+    enabled: this.tooShort() && this.libraryIds().length > 0 && this.kind() in LIBRARY_TITLES,
+    staleTime: DAY,
+    gcTime: DAY,
+    retry: 1,
+    // Adding a game changes the ids: keep the old lists until the new ones come.
+    placeholderData: keepPreviousData,
+  }));
+  private readonly pricedQuery = injectQuery(() => ({
+    queryKey: ['igdb-priced-platforms'],
+    queryFn: () => this.igdb.pricedPlatforms(),
+    enabled: this.tooShort() && this.kind() === 'platforms',
+    staleTime: DAY,
+    gcTime: DAY,
+    retry: 1,
+  }));
+  protected readonly startList = computed((): StartList | null => {
+    const kind = this.kind();
+    if (kind in LIBRARY_TITLES) {
+      const k = kind as LibraryKind;
+      const lists = this.libraryListsQuery.data();
+      return {
+        kind: k,
+        title: LIBRARY_TITLES[k],
+        rows: (lists?.[k] ?? []).map((item) => libraryRow(k, item)),
+        footer: 'From the games in your library.',
+        loading: this.libraryIds().length > 0 && this.libraryListsQuery.isPending(),
+      };
+    }
+    if (kind === 'platforms')
+      return {
+        kind,
+        title: 'Prices in Europe',
+        rows: (this.pricedQuery.data() ?? []).map(platformRow),
+        footer: null,
+        loading: this.pricedQuery.isPending(),
+      };
+    if (kind === 'genres' || kind === 'themes') {
+      const query = kind === 'genres' ? this.genreList : this.themeList;
+      return {
+        kind,
+        title: kind === 'genres' ? 'Genres' : 'Themes',
+        rows: filterTags('', query.data() ?? []).map((t) => tagRow(kind, t)),
+        footer: null,
+        loading: query.isPending(),
+      };
+    }
+    return null;
   });
 
   /** The query behind the kind shown, and how many it found (its status line). */

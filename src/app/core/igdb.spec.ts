@@ -43,6 +43,8 @@ import {
   libraryIdBatches,
   alsoFound,
   buildAlsoFoundQuery,
+  buildPricedPlatformsQuery,
+  pricedPlatformRows,
 } from './igdb';
 
 describe('buildSearchQuery', () => {
@@ -784,6 +786,19 @@ describe('your library’s lists', () => {
     expect(lists.keywords).toEqual([{ id: 2, name: 'time travel', logoId: undefined, count: 1 }]);
   });
 
+  it('leaves out award nominations, which say nothing about what a game is', () => {
+    const lists = libraryLists([
+      game(1, {
+        keywords: [
+          { id: 3, name: 'the game awards - game of the year - nominee' },
+          { id: 4, name: 'The Game Awards - Best Score or Music - Winner' },
+          { id: 5, name: 'exploration' },
+        ],
+      }),
+    ]);
+    expect(lists.keywords.map((k) => k.name)).toEqual(['exploration']);
+  });
+
   it('counts a franchise once per game', () => {
     const zelda = { id: 5, name: 'The Legend of Zelda' };
     const lists = libraryLists([
@@ -869,5 +884,20 @@ describe('also found in', () => {
     expect(query).toContain('query collections "series"');
     expect(query).toContain('query game_engines/count "engines"');
     expect(query).toContain('start_time != null');
+  });
+});
+
+describe('the consoles with prices', () => {
+  it('asks for the price table’s consoles', () => {
+    expect(buildPricedPlatformsQuery()).toContain('where id = (9,48,167,12,49,169,5,41,130,508);');
+  });
+
+  it('lists them in the table’s order, as Search rows', () => {
+    const rows = pricedPlatformRows([
+      { id: 130, name: 'Nintendo Switch', platform_type: { name: 'Console' } },
+      { id: 9, name: 'PlayStation 3', platform_family: { name: 'PlayStation' } },
+    ]);
+    expect(rows.map((r) => r.id)).toEqual([9, 130]);
+    expect(rows[0].line).toBe('PlayStation');
   });
 });

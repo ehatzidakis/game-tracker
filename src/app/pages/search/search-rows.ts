@@ -3,12 +3,19 @@ import {
   logoUrl,
   type CharacterSummary,
   type EngineSummary,
+  type AlsoFound,
+  type LibraryItem,
   type PlatformSummary,
   type Tag,
 } from '../../core/igdb';
+import { MORE_KINDS, SEARCH_KINDS } from './search-state';
 
 /** The More kinds listed as plain rows (series have their own, with a game count). */
 export type OtherKind = 'platforms' | 'characters' | 'engines' | 'genres' | 'themes' | 'keywords';
+/** The kinds with a start list from your library. */
+export type LibraryKind = 'companies' | 'franchises' | 'series' | 'engines' | 'keywords';
+/** Every kind a plain row can be (it picks the icon shown when there's no picture). */
+export type RowKind = OtherKind | LibraryKind;
 
 /** A platform, character, engine, genre, theme or keyword as a Search row. */
 export interface OtherRow {
@@ -55,4 +62,33 @@ const TAG_PAGE = { genres: '/genre', themes: '/theme', keywords: '/keyword' } as
 /** A genre, theme or keyword: its name and the kind's icon, opening its page of games. */
 export function tagRow(kind: 'genres' | 'themes' | 'keywords', tag: Tag): OtherRow {
   return { id: tag.id, name: tag.name, line: '', image: null, link: [TAG_PAGE[kind], tag.id] };
+}
+
+const LIBRARY_PAGE: Record<LibraryKind, string> = {
+  companies: '/company',
+  franchises: '/franchise',
+  series: '/series',
+  engines: '/engine',
+  keywords: '/keyword',
+};
+
+/** A company, franchise, series, engine or keyword from your library: "8 of your games". */
+export function libraryRow(kind: LibraryKind, item: LibraryItem): OtherRow {
+  return {
+    id: item.id,
+    name: item.name,
+    line: `${item.count} of your games`,
+    image: item.logoId ? { url: logoUrl(item.logoId), fit: 'logo' } : null,
+    link: [LIBRARY_PAGE[kind], item.id],
+  };
+}
+
+/** Tabs that list at most 500 (IGDB's limit for one request); Events pages on. */
+const LISTS_UP_TO = 500;
+
+/** "Companies 2", "Keywords 500+". */
+export function alsoFoundText(found: AlsoFound): string {
+  const label = [...SEARCH_KINDS, ...MORE_KINDS].find((k) => k.kind === found.kind)!.label;
+  const capped = found.kind !== 'events' && found.count > LISTS_UP_TO;
+  return `${label} ${capped ? `${LISTS_UP_TO}+` : found.count}`;
 }

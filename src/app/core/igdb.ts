@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { CONSOLE_PRICES } from './console-prices';
 import { AuthService } from './auth.service';
 
 import { PLATFORMS } from '../../../api/_lib/platforms.js';
@@ -784,13 +785,32 @@ export function rankPlatforms(term: string, hits: readonly PlatformHit[]): Platf
         (b.generation ?? 0) - (a.generation ?? 0) ||
         a.name.localeCompare(b.name),
     )
-    .map((p) => ({
-      id: p.id,
-      name: p.name,
-      abbreviation: p.abbreviation,
-      logoId: p.platform_logo?.image_id,
-      line: [typeName(p.platform_type?.name), p.platform_family?.name].filter(Boolean).join(' · '),
-    }));
+    .map(toPlatformSummary);
+}
+
+function toPlatformSummary(p: PlatformHit): PlatformSummary {
+  return {
+    id: p.id,
+    name: p.name,
+    abbreviation: p.abbreviation,
+    logoId: p.platform_logo?.image_id,
+    line: [typeName(p.platform_type?.name), p.platform_family?.name].filter(Boolean).join(' · '),
+  };
+}
+
+/** The consoles with a price table (console-prices.ts), for the Platforms tab's start. */
+export function buildPricedPlatformsQuery(): string {
+  return [
+    'fields name, abbreviation, platform_logo.image_id, platform_family.name, platform_type.name;',
+    `where id = (${CONSOLE_PRICES.map((c) => c.igdbId).join(',')});`,
+    `limit ${CONSOLE_PRICES.length};`,
+  ].join(' ');
+}
+
+/** Those consoles as Search rows, in the price table's order. */
+export function pricedPlatformRows(hits: readonly PlatformHit[]): PlatformSummary[] {
+  const order = CONSOLE_PRICES.map((c) => c.igdbId);
+  return [...hits].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).map(toPlatformSummary);
 }
 
 /** A character as Search lists it; `count` is the games its page lists. */
@@ -1164,6 +1184,14 @@ export const BOOKKEEPING_KEYWORDS: ReadonlySet<string> = new Set([
   'leaderboards',
 ]);
 
+/** Awards ("the game awards - game of the year - nominee"): bookkeeping too, by name prefix. */
+const BOOKKEEPING_PREFIXES = ['the game awards'];
+
+function isBookkeeping(name: string | undefined): boolean {
+  const n = (name ?? '').toLowerCase();
+  return BOOKKEEPING_KEYWORDS.has(n) || BOOKKEEPING_PREFIXES.some((p) => n.startsWith(p));
+}
+
 const LIBRARY_LIST_SIZE = 20;
 
 /** Splits ids into lists whose `a,b,c` text stays within maxChars (IGDB caps a query's length). */
@@ -1228,9 +1256,7 @@ export function libraryLists(games: readonly IgdbLibraryGame[]): LibraryLists {
     series: rankLibrary(games.map((g) => g.collections ?? [])),
     engines: rankLibrary(games.map((g) => g.game_engines ?? [])),
     keywords: rankLibrary(
-      games.map((g) =>
-        (g.keywords ?? []).filter((k) => !BOOKKEEPING_KEYWORDS.has((k.name ?? '').toLowerCase())),
-      ),
+      games.map((g) => (g.keywords ?? []).filter((k) => !isBookkeeping(k.name))),
     ),
   };
 }
@@ -1256,7 +1282,8 @@ export interface AlsoFound {
   count: number;
 }
 
-type MultiAnswer = readonly { name: string; result?: unknown[]; count?: number }[];
+/** IGDB's answer to buildAlsoFoundQuery. */
+export type AlsoFoundAnswer = readonly { name: string; result?: unknown[]; count?: number }[];
 
 /**
  * One multiquery for every other kind's matches. Kinds whose tab lists every hit are counted by
@@ -1279,7 +1306,7 @@ export function buildAlsoFoundQuery(term: string): string {
 
 /** The other kinds with matches, in tab order, each counted as its tab lists them. */
 export function alsoFound(
-  answer: MultiAnswer,
+  answer: AlsoFoundAnswer,
   term: string,
   genres: readonly Tag[],
   themes: readonly Tag[],
@@ -1616,14 +1643,19 @@ export class IgdbService {
     return libraryLists(pages.flat());
   }
 
-  /** The other kinds with matches for what was typed on the Games tab (alsoFound). */
-  async alsoFound(
-    term: string,
-    genres: readonly Tag[],
-    themes: readonly Tag[],
-  ): Promise<AlsoFound[]> {
-    const answer = await this.query<MultiAnswer>('multiquery', buildAlsoFoundQuery(term));
-    return alsoFound(answer, term, genres, themes);
+  /**
+   * IGDB's matches of every other kind for what was typed on the Games tab; alsoFound counts them
+   * (with the genres and themes, which are counted from their lists here).
+   */
+  async alsoFoundAnswer(term: string): Promise<AlsoFoundAnswer> {
+    return this.query<AlsoFoundAnswer>('multiquery', buildAlsoFoundQuery(term));
+  }
+
+  /** The consoles with a price table, in its order. */
+  async pricedPlatforms(): Promise<PlatformSummary[]> {
+    return pricedPlatformRows(
+      await this.query<PlatformHit[]>('platforms', buildPricedPlatformsQuery()),
+    );
   }
 
   /**
