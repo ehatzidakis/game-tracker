@@ -1,37 +1,58 @@
 <!-- Pinned: the title and search field stay at the top while results scroll under. -->
 <div class="pinned-top">
   <app-tab-title>Search</app-tab-title>
-  <div class="relative mt-2">
-    <svg
-      lucideSearch
-      [size]="17"
-      [strokeWidth]="2.25"
-      class="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-muted"
-    ></svg>
-    <!-- 17px text: 16px or more stops iOS zooming in on focus. -->
-    <input
-      #searchInput
-      type="search"
-      [placeholder]="placeholder()"
-      [attr.aria-label]="'Search: ' + placeholder()"
-      autocomplete="off"
-      enterkeyhint="search"
-      class="search-field h-9 w-full rounded-[10px] bg-fill pr-9 pl-8 text-[17px] outline-none"
-      [value]="term()"
-      (input)="onInput($event)"
-    />
-    @if (term()) {
-      <!-- Clears the search and keeps the keyboard up, as in iOS. -->
-      <button
-        type="button"
-        class="absolute top-0 right-0 grid h-9 w-9 place-items-center text-muted active:opacity-60"
-        aria-label="Clear search"
-        (pointerdown)="$event.preventDefault()"
-        (click)="setTerm(''); searchInput.focus()"
+  <div class="mt-2 flex items-center gap-2">
+    <div class="relative min-w-0 flex-1">
+      <svg
+        lucideSearch
+        [size]="17"
+        [strokeWidth]="2.25"
+        class="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-muted"
+      ></svg>
+      <!-- 17px text: 16px or more stops iOS zooming in on focus. -->
+      <input
+        #searchInput
+        type="search"
+        [placeholder]="placeholder()"
+        [attr.aria-label]="'Search: ' + placeholder()"
+        autocomplete="off"
+        enterkeyhint="search"
+        class="search-field h-9 w-full rounded-[10px] bg-fill pr-9 pl-8 text-[17px] outline-none"
+        [value]="term()"
+        (input)="onInput($event)"
+      />
+      @if (term()) {
+        <!-- Clears the search and keeps the keyboard up, as in iOS. -->
+        <button
+          type="button"
+          class="absolute top-0 right-0 grid h-9 w-9 place-items-center text-muted active:opacity-60"
+          aria-label="Clear search"
+          (pointerdown)="$event.preventDefault()"
+          (click)="setTerm(''); searchInput.focus()"
+        >
+          <svg lucideCircleX [size]="18" class="fill-current *:stroke-group"></svg>
+        </button>
+      }
+    </div>
+    <!-- More kinds (Series…), as the native menu inside a round button; blue while one is picked. -->
+    <label
+      class="relative grid size-9 shrink-0 place-items-center rounded-full active:opacity-60"
+      [class]="isMore() ? 'bg-accent-fill text-white' : 'bg-group text-accent'"
+    >
+      <span class="sr-only">{{ isMore() ? 'More kinds: ' + placeholder() : 'More kinds' }}</span>
+      <svg lucideEllipsis [size]="20" [strokeWidth]="2.25" aria-hidden="true"></svg>
+      <!-- 16px or more so iOS doesn't zoom in when it opens. -->
+      <select
+        sheetPicker
+        class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full text-base opacity-0"
+        (change)="pickMore($event)"
       >
-        <svg lucideCircleX [size]="18" class="fill-current *:stroke-group"></svg>
-      </button>
-    }
+        <option value="" disabled [selected]="!isMore()">More</option>
+        @for (k of moreKinds; track k.kind) {
+          <option [value]="k.kind" [selected]="kind() === k.kind">{{ k.label }}</option>
+        }
+      </select>
+    </label>
   </div>
   <!-- What to search for, as an iOS segmented control (remembered on this device). -->
   <div class="segmented mt-3" role="tablist" aria-label="Search for">
@@ -40,7 +61,7 @@
         type="button"
         role="tab"
         [attr.aria-selected]="kind() === k.kind"
-        class="px-0!"
+        class="px-0! text-[12.5px]!"
         (click)="setKind(k.kind)"
       >
         {{ k.label }}
@@ -172,6 +193,10 @@
     }
     @if (kind() === 'companies') {
       <p class="group-footer mt-4">Search developers and publishers by name.</p>
+    } @else if (kind() === 'franchises') {
+      <p class="group-footer mt-4">Search franchises by name.</p>
+    } @else if (kind() === 'series') {
+      <p class="group-footer mt-4">Search series by name.</p>
     } @else if (shows('games')) {
       <p class="group-footer mt-4">Search: newest games come first.</p>
     }
@@ -193,37 +218,25 @@
           }
         }
       }
-      @case ('games') {
-        <ng-container
-          *ngTemplateOutlet="status; context: { query: gamePages, none: 'No games found.' }"
-        />
-      }
-      @case ('events') {
-        <ng-container
-          *ngTemplateOutlet="status; context: { query: eventPages, none: 'No events found.' }"
-        />
-      }
-      @case ('companies') {
-        <ng-container
-          *ngTemplateOutlet="status; context: { query: companySearch, none: 'No companies found.' }"
-        />
+      @default {
+        @if (single(); as one) {
+          <ng-container
+            *ngTemplateOutlet="
+              status;
+              context: { query: one.query, none: one.none, found: one.found }
+            "
+          />
+        }
       }
     }
-    <ng-template #status let-query="query" let-none="none">
+    <ng-template #status let-query="query" let-none="none" let-found="found">
       @if (query.isError() && !query.data()) {
         <p class="group-footer text-danger!" role="alert">
           Search failed. Check your connection and try again.
         </p>
       } @else if (query.isPending()) {
         <p class="group-footer">Searching…</p>
-      } @else if (
-        (kind() === 'companies'
-          ? foundCompanies()
-          : kind() === 'events'
-            ? foundEvents()
-            : foundGames()
-        ).length === 0
-      ) {
+      } @else if (found === 0) {
         <p class="group-footer">{{ none }}</p>
       }
     </ng-template>
@@ -412,7 +425,71 @@
           <button
             type="button"
             class="group-footer text-accent! active:opacity-60"
-            (click)="showMoreCompanies()"
+            (click)="showMore('companies')"
+          >
+            Show {{ moreCount }} more
+          </button>
+        }
+      </section>
+    }
+    <!-- Then franchises (on All too) or series (under More), the best match first. -->
+    @if (listedCollections().length) {
+      <section [attr.aria-label]="kind() === 'series' ? 'Series' : 'Franchises'">
+        @if (kind() === 'all') {
+          <ng-container
+            *ngTemplateOutlet="
+              header;
+              context: { title: 'Franchises', kind: 'franchises', more: moreFranchises() }
+            "
+          />
+        }
+        <ul
+          class="grouped transition-opacity"
+          [class.mt-3]="kind() !== 'all'"
+          style="--sep-inset: 68px"
+          [class.opacity-60]="
+            kind() === 'series'
+              ? seriesSearch.isPlaceholderData()
+              : kind() === 'franchises' && franchiseSearch.isPlaceholderData()
+          "
+        >
+          @for (c of listedCollections(); track c.kind + c.id) {
+            <li class="row p-0!">
+              <a
+                [routerLink]="[c.kind === 'series' ? '/series' : '/franchise', c.id]"
+                class="row py-2!"
+              >
+                <!-- IGDB has no art for series or franchises: a muted icon, like a company without a logo. -->
+                <span
+                  class="grid size-10 shrink-0 place-items-center rounded-[5px] bg-raised text-muted"
+                >
+                  @if (c.kind === 'series') {
+                    <svg lucideLayers [size]="20" [strokeWidth]="1.75"></svg>
+                  } @else {
+                    <svg lucideLibrary [size]="20" [strokeWidth]="1.75"></svg>
+                  }
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate">{{ c.name }}</p>
+                  <p class="num truncate text-[15px] leading-5 text-muted">
+                    {{ collectionLine(c) }}
+                  </p>
+                </div>
+                <svg
+                  lucideChevronRight
+                  [size]="18"
+                  [strokeWidth]="2.25"
+                  class="-mr-1 shrink-0 text-faint"
+                ></svg>
+              </a>
+            </li>
+          }
+        </ul>
+        @if (kind() !== 'all' && foundCollections().length > listedCollections().length) {
+          <button
+            type="button"
+            class="group-footer text-accent! active:opacity-60"
+            (click)="showMore(kind() === 'series' ? 'series' : 'franchises')"
           >
             Show {{ moreCount }} more
           </button>

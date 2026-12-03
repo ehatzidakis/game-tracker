@@ -5,12 +5,16 @@ import {
   injectInfiniteQuery,
   injectQuery,
   keepPreviousData,
+  QueryClient,
 } from '@tanstack/angular-query-experimental';
 import {
   LucideBuilding2,
   LucideChevronRight,
   LucideCirclePlus,
   LucideCircleX,
+  LucideEllipsis,
+  LucideLayers,
+  LucideLibrary,
   LucideLoaderCircle,
   LucideSearch,
 } from '@lucide/angular';
@@ -31,6 +35,7 @@ import {
   IgdbService,
   SEARCH_PAGE,
   logoUrl,
+  type CollectionSummary,
   type CompanySummary,
   type DiscoverKind,
   type EventSummary,
@@ -45,7 +50,16 @@ import { ToastService } from '../../core/toast.service';
 import { ChoiceSheet } from '../../shared/choice-sheet';
 import { PinnedTop } from '../../shared/pinned-top';
 import { TabTitle } from '../../shared/tab-title';
-import { PREVIEW, SEARCH_CACHE, SEARCH_KINDS, SearchState, type SearchKind } from './search-state';
+import { SheetPicker } from '../../shared/sheet-picker';
+import {
+  MORE_KINDS,
+  PREVIEW,
+  SEARCH_CACHE,
+  SEARCH_KINDS,
+  SearchState,
+  type ListKind,
+  type SearchKind,
+} from './search-state';
 import { allStatus, moreStatus } from './search-status';
 
 const MIN_LENGTH = 2;
@@ -75,7 +89,11 @@ const EVENT_DAY = new Intl.DateTimeFormat('en-GB', {
     LucideSearch,
     LucideCirclePlus,
     LucideCircleX,
+    LucideEllipsis,
+    LucideLayers,
+    LucideLibrary,
     LucideLoaderCircle,
+    SheetPicker,
   ],
   templateUrl: './search.html',
 })
@@ -109,16 +127,22 @@ export class SearchPage {
 
   /** What you typed, kept while the app is open (SearchState). */
   protected readonly term = this.state.term;
-  /** All, Games, Events or Companies: the segmented control, remembered on this device. */
+  /** The segmented control's kind, or one picked under More; remembered on this device. */
   protected readonly kind = this.state.kind;
   protected readonly kinds = SEARCH_KINDS;
+  protected readonly moreKinds = MORE_KINDS;
   protected readonly preview = PREVIEW;
   protected readonly placeholder = computed(
-    () => SEARCH_KINDS.find((k) => k.kind === this.kind())!.placeholder,
+    () => [...SEARCH_KINDS, ...MORE_KINDS].find((k) => k.kind === this.kind())?.placeholder ?? '',
   );
-  /** Whether a kind's results (or its part of the screen before you type) are showing. */
+  /** A kind under More is picked: the More button is blue and no segment is selected. */
+  protected readonly isMore = computed(() => MORE_KINDS.some((k) => k.kind === this.kind()));
+  /** Whether a kind's results (or its part of the screen before you type) are showing. More
+   * kinds show only when picked; All shows the main ones. */
   protected shows(kind: Exclude<SearchKind, 'all'>): boolean {
-    return this.kind() === 'all' || this.kind() === kind;
+    return (
+      this.kind() === kind || (this.kind() === 'all' && !MORE_KINDS.some((k) => k.kind === kind))
+    );
   }
 
   // IGDB allows about 4 requests a second, so wait for a pause in typing.
@@ -128,9 +152,31 @@ export class SearchPage {
   );
   protected readonly tooShort = computed(() => this.searchTerm().length < MIN_LENGTH);
 
-  // Results come in this order: games, then gaming events, then companies. All shows a few of
-  // each (PREVIEW); one kind alone shows 30 at a time. All and a kind alone share their cache, so
-  // See all asks IGDB for nothing new.
+  // Results come in this order: games, events, companies, franchises. All shows a few of each
+  // (PREVIEW): games from their two searches, the rest from one IGDB multiquery (namedSearch), which
+  // fills each kind's own cache, so See all asks IGDB for nothing new. One kind alone shows 30 at a
+  // time and asks only for itself. 3 requests per pause in typing on All (IGDB allows 4 a second).
+  private readonly queryClient = inject(QueryClient);
+
+  /** All: events, companies and franchises in one request, filling each kind's own cache. */
+  private readonly namedSearch = injectQuery(() => ({
+    queryKey: ['igdb-named-search', this.searchTerm()],
+    queryFn: async () => {
+      const term = this.searchTerm();
+      const found = await this.igdb.searchNamed(term);
+      this.queryClient.setQueryData(['igdb-event-search', term], {
+        pages: [found.events],
+        pageParams: [0],
+      });
+      this.queryClient.setQueryData(['igdb-company-search', term], found.companies);
+      this.queryClient.setQueryData(['igdb-franchise-search', term], found.franchises);
+      return found;
+    },
+    enabled: !this.tooShort() && this.kind() === 'all',
+    ...SEARCH_CACHE,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  }));
 
   /** Games, 30 at a time: IGDB's text search and a name search, ranked (nextGamePage). */
   protected readonly gamePages = injectInfiniteQuery(() => ({
@@ -158,13 +204,17 @@ export class SearchPage {
     // A short page is the last one.
     getNextPageParam: (last: EventSummary[], pages: EventSummary[][]) =>
       last.length < SEARCH_PAGE ? undefined : pages.length * SEARCH_PAGE,
-    enabled: !this.tooShort() && this.shows('events'),
+    enabled: !this.tooShort() && this.kind() === 'events',
     ...SEARCH_CACHE,
     // One retry, so a failure shows in seconds rather than after three.
     retry: 1,
     placeholderData: keepPreviousData,
   }));
-  protected readonly foundEvents = computed(() => this.eventPages.data()?.pages.flat() ?? []);
+  protected readonly foundEvents = computed(() =>
+    this.kind() === 'all'
+      ? (this.namedSearch.data()?.events ?? [])
+      : (this.eventPages.data()?.pages.flat() ?? []),
+  );
 
   /**
    * Developers and publishers whose name has what you typed, the best-known first: up to 500 in
@@ -173,15 +223,58 @@ export class SearchPage {
   protected readonly companySearch = injectQuery(() => ({
     queryKey: ['igdb-company-search', this.searchTerm()],
     queryFn: () => this.igdb.searchCompanies(this.searchTerm()),
-    enabled: !this.tooShort() && this.shows('companies'),
+    enabled: !this.tooShort() && this.kind() === 'companies',
     ...SEARCH_CACHE,
     // One retry, so a failure shows in seconds rather than after three.
     retry: 1,
     placeholderData: keepPreviousData,
   }));
-  protected readonly foundCompanies = computed(() => this.companySearch.data() ?? []);
+  protected readonly foundCompanies = computed(() =>
+    this.kind() === 'all'
+      ? (this.namedSearch.data()?.companies ?? [])
+      : (this.companySearch.data() ?? []),
+  );
   protected readonly shownCompanies = computed(() =>
     this.foundCompanies().slice(0, this.state.shown('companies')),
+  );
+
+  /** Franchises and series whose name has what you typed, ranked; up to 500, 30 at a time. */
+  protected readonly franchiseSearch = injectQuery(() => ({
+    queryKey: ['igdb-franchise-search', this.searchTerm()],
+    queryFn: () => this.igdb.searchCollections('franchise', this.searchTerm()),
+    enabled: !this.tooShort() && this.kind() === 'franchises',
+    ...SEARCH_CACHE,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  }));
+  protected readonly seriesSearch = injectQuery(() => ({
+    queryKey: ['igdb-series-search', this.searchTerm()],
+    queryFn: () => this.igdb.searchCollections('series', this.searchTerm()),
+    enabled: !this.tooShort() && this.kind() === 'series',
+    ...SEARCH_CACHE,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  }));
+  protected readonly foundFranchises = computed(() =>
+    this.kind() === 'all'
+      ? (this.namedSearch.data()?.franchises ?? [])
+      : (this.franchiseSearch.data() ?? []),
+  );
+  protected readonly foundSeries = computed(() => this.seriesSearch.data() ?? []);
+  /** The franchise or series rows: a few on All, else 30 at a time. */
+  protected readonly listedCollections = computed((): CollectionSummary[] => {
+    if (this.kind() === 'all') return this.foundFranchises().slice(0, PREVIEW.franchises);
+    if (this.kind() === 'franchises')
+      return this.foundFranchises().slice(0, this.state.shown('franchises'));
+    if (this.kind() === 'series') return this.foundSeries().slice(0, this.state.shown('series'));
+    return [];
+  });
+  /** All loaded rows of the franchise or series kind shown alone (for Show 30 more). */
+  protected readonly foundCollections = computed(() =>
+    this.kind() === 'series' ? this.foundSeries() : this.foundFranchises(),
+  );
+  protected readonly moreFranchises = computed(
+    () => this.foundFranchises().length > PREVIEW.franchises,
   );
 
   /** All: a kind's first few rows; See all when it has more than that. */
@@ -213,10 +306,45 @@ export class SearchPage {
   protected readonly allState = computed(() =>
     allStatus([
       this.kindStatus(this.gamePages, this.foundGames().length),
-      this.kindStatus(this.eventPages, this.foundEvents().length),
-      this.kindStatus(this.companySearch, this.foundCompanies().length),
+      this.kindStatus(
+        this.namedSearch,
+        this.foundEvents().length + this.foundCompanies().length + this.foundFranchises().length,
+      ),
     ]),
   );
+  /** The query behind the kind shown alone, and how many it found (its status line). */
+  protected readonly single = computed(() => {
+    switch (this.kind()) {
+      case 'games':
+        return { query: this.gamePages, found: this.foundGames().length, none: 'No games found.' };
+      case 'events':
+        return {
+          query: this.eventPages,
+          found: this.foundEvents().length,
+          none: 'No events found.',
+        };
+      case 'companies':
+        return {
+          query: this.companySearch,
+          found: this.foundCompanies().length,
+          none: 'No companies found.',
+        };
+      case 'franchises':
+        return {
+          query: this.franchiseSearch,
+          found: this.foundFranchises().length,
+          none: 'No franchises found.',
+        };
+      case 'series':
+        return {
+          query: this.seriesSearch,
+          found: this.foundSeries().length,
+          none: 'No series found.',
+        };
+      default:
+        return null;
+    }
+  });
   private kindStatus(query: { isPending: () => boolean; isError: () => boolean }, found: number) {
     return { pending: query.isPending(), error: query.isError(), found };
   }
@@ -234,8 +362,19 @@ export class SearchPage {
 
   protected readonly moreCount = SEARCH_PAGE;
 
-  protected showMoreCompanies(): void {
-    this.state.showMore('companies');
+  protected showMore(kind: ListKind): void {
+    this.state.showMore(kind);
+  }
+
+  /** The More button's menu: picking a kind under it. */
+  protected pickMore(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value as SearchKind;
+    if (MORE_KINDS.some((k) => k.kind === value)) this.state.setKind(value);
+  }
+
+  /** "Franchise · 214 games" */
+  protected collectionLine(c: CollectionSummary): string {
+    return `${c.kind === 'series' ? 'Series' : 'Franchise'} · ${c.count} ${c.count === 1 ? 'game' : 'games'}`;
   }
 
   protected setTerm(term: string): void {
