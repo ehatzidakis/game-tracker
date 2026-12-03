@@ -85,8 +85,13 @@ export function gameMarks(game: TrackedGame | undefined): Pick<GridCard, 'status
         <h2 class="num min-w-0 truncate text-[13px] leading-4.5 text-muted uppercase">
           @if (titleLink(); as link) {
             <!-- Opens the list's own page (a game's series → the Series page). -->
-            <a [routerLink]="link" class="inline-flex items-center gap-0.5 active:opacity-60">
-              {{ t }} · {{ filtered().length }}
+            <!-- A shrinking flex box with the words in their own span, so a long name ends in
+                 "…" and the chevron stays (an inline-flex link would be clipped whole). -->
+            <a
+              [routerLink]="link"
+              class="flex w-fit max-w-full min-w-0 items-center gap-0.5 active:opacity-60"
+            >
+              <span class="truncate">{{ t }} · {{ filtered().length }}</span>
               <svg
                 lucideChevronRight
                 [size]="16"

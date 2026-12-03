@@ -55,3 +55,28 @@ describe('SheetPicker (off iPhone)', () => {
     expect(fixture.componentInstance.picked()).toBeNull();
   });
 });
+
+@Component({
+  imports: [SheetPicker],
+  template: `
+    <label>
+      <span class="sr-only">More kinds</span>
+      <select sheetPicker>
+        <option value="" disabled selected>More</option>
+        <option value="series">Series</option>
+      </select>
+    </label>
+  `,
+})
+class PlaceholderHost {}
+
+describe('SheetPicker placeholder', () => {
+  it('leaves a disabled placeholder option out of the sheet', () => {
+    const fixture = TestBed.createComponent(PlaceholderHost);
+    fixture.detectChanges();
+    const sheet = TestBed.inject(ChoiceSheet);
+
+    (fixture.nativeElement.querySelector('label') as HTMLLabelElement).click();
+    expect(sheet.request()!.choices.map((c) => c.key)).toEqual(['series']);
+  });
+});

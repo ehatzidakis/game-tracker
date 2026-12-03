@@ -55,11 +55,16 @@ function titleOf(label: HTMLLabelElement): string {
  * under it from its data-hint.
  */
 function choicesOf(select: HTMLSelectElement): Choice<string>[] {
-  return Array.from(select.options).map((option) => ({
-    key: option.value,
-    label: option.textContent?.trim() ?? option.value,
-    hint: option.dataset['hint'] || undefined,
-    group:
-      option.parentElement instanceof HTMLOptGroupElement ? option.parentElement.label : undefined,
-  }));
+  // A disabled option is a placeholder ("More"), not a choice.
+  return Array.from(select.options)
+    .filter((option) => !option.disabled)
+    .map((option) => ({
+      key: option.value,
+      label: option.textContent?.trim() ?? option.value,
+      hint: option.dataset['hint'] || undefined,
+      group:
+        option.parentElement instanceof HTMLOptGroupElement
+          ? option.parentElement.label
+          : undefined,
+    }));
 }

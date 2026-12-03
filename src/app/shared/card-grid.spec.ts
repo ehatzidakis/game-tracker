@@ -93,6 +93,26 @@ describe('CardGrid', () => {
   });
 });
 
+describe('CardGrid title link', () => {
+  it('truncates a long linked title as text, keeping the chevron', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(CardGrid);
+    fixture.componentRef.setInput('cards', cards);
+    fixture.componentRef.setInput('title', 'Teenage Mutant Ninja Turtles series');
+    fixture.componentRef.setInput('titleLink', ['/series', 5]);
+    await fixture.whenStable();
+    const link = (fixture.nativeElement as HTMLElement).querySelector('h2 a')!;
+    // A block-level flex link that may shrink, its words in their own truncating span:
+    // an inline-flex link is one atomic box, so the ellipsis would swallow it whole.
+    expect(link.classList).toContain('flex');
+    expect(link.classList).toContain('min-w-0');
+    expect(text(link.querySelector('span.truncate'))).toBe(
+      'Teenage Mutant Ninja Turtles series · 23',
+    );
+    expect(link.querySelector('svg')!.classList).toContain('shrink-0');
+  });
+});
+
 describe('CardGrid filters', () => {
   it('has no filter pill when no filter would leave anything out', async () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
