@@ -41,6 +41,8 @@ import {
   buildKeywordSearchQuery,
   libraryLists,
   libraryIdBatches,
+  alsoFound,
+  buildAlsoFoundQuery,
 } from './igdb';
 
 describe('buildSearchQuery', () => {
@@ -797,5 +799,75 @@ describe('your library’s lists', () => {
     expect(batches.length).toBeGreaterThan(1);
     expect(batches.flat()).toEqual(ids);
     for (const b of batches) expect(b.join(',').length).toBeLessThanOrEqual(3000);
+  });
+});
+
+describe('also found in', () => {
+  const listed = [{ game_type: 0 }];
+  const answer = [
+    { name: 'events', count: 3 },
+    {
+      name: 'companies',
+      result: [
+        { id: 1, name: 'Nintendo', developed: [1] },
+        { id: 2, name: 'NINTENDO', published: [2] },
+        { id: 3, name: 'Nintendo EPD', developed: [3] },
+      ],
+    },
+    // A franchise with no game the page would list is left out, as on its tab.
+    { name: 'franchises', result: [{ id: 4, name: 'Nintendo Land', games: [{ game_type: 3 }] }] },
+    {
+      name: 'series',
+      result: [
+        { id: 5, name: 'Nintendo Labo', games: listed },
+        { id: 6, name: 'Nintendo Switch Sports', games: listed },
+      ],
+    },
+    { name: 'platforms', count: 0 },
+    {
+      name: 'characters',
+      result: [
+        { id: 7, name: 'Nintendo Guy', games: listed },
+        { id: 8, name: 'Nintendo Fan', games: [] },
+      ],
+    },
+    { name: 'engines', count: 0 },
+    { name: 'keywords', count: 0 },
+  ];
+
+  it('lists the other kinds with matches, in tab order, counted as their tabs list them', () => {
+    expect(alsoFound(answer, 'nintendo', [], [])).toEqual([
+      { kind: 'events', count: 3 },
+      { kind: 'companies', count: 2 },
+      { kind: 'series', count: 2 },
+      { kind: 'characters', count: 1 },
+    ]);
+  });
+
+  it('counts genres and themes from their lists, after engines', () => {
+    const found = alsoFound(
+      [...answer.slice(0, 6), { name: 'engines', count: 600 }, { name: 'keywords', count: 4 }],
+      'fight',
+      [
+        { id: 1, name: 'Fighting' },
+        { id: 2, name: 'Racing' },
+      ],
+      [{ id: 3, name: 'Horror' }],
+    );
+    expect(found.slice(-3)).toEqual([
+      { kind: 'engines', count: 600 },
+      { kind: 'genres', count: 1 },
+      { kind: 'keywords', count: 4 },
+    ]);
+  });
+
+  it('asks for every other kind in one multiquery, listing the ones whose tabs leave some out', () => {
+    const query = buildAlsoFoundQuery('mario');
+    expect(query.match(/query /g)).toHaveLength(8);
+    expect(query).toContain('query events/count "events"');
+    expect(query).toContain('query characters "characters"');
+    expect(query).toContain('query collections "series"');
+    expect(query).toContain('query game_engines/count "engines"');
+    expect(query).toContain('start_time != null');
   });
 });

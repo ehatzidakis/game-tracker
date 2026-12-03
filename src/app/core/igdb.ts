@@ -338,11 +338,16 @@ function toEventSummary(event: IgdbEvent): EventSummary | null {
 
 const EVENT_SUMMARY_FIELDS = 'fields name, event_logo.image_id, start_time;';
 
+/** The events Search lists for a term (the Events tab and its also-found count). */
+function eventSearchWhere(term: string): string {
+  return `where name ~ *"${escapeTerm(term)}"* & start_time != null;`;
+}
+
 /** Events whose name has what you typed, newest first. (IGDB can't text-search events.) */
 export function buildEventSearchQuery(term: string, offset = 0): string {
   return [
     EVENT_SUMMARY_FIELDS,
-    `where name ~ *"${escapeTerm(term)}"* & start_time != null;`,
+    eventSearchWhere(term),
     'sort start_time desc;',
     `limit ${SEARCH_PAGE};`,
     offsetClause(offset),
@@ -746,12 +751,16 @@ function typeName(name?: string): string | undefined {
   return name?.replace(/_/g, ' ');
 }
 
+function platformSearchWhere(term: string): string {
+  const t = escapeTerm(term);
+  return `where name ~ *"${t}"* | abbreviation ~ *"${t}"* | alternative_name ~ *"${t}"*;`;
+}
+
 /** Platforms whose name, abbreviation or other name has what you typed ("ps5", "xsx"). */
 export function buildPlatformSearchQuery(term: string): string {
-  const t = escapeTerm(term);
   return [
     'fields name, abbreviation, alternative_name, generation, platform_logo.image_id, platform_family.name, platform_type.name;',
-    `where name ~ *"${t}"* | abbreviation ~ *"${t}"* | alternative_name ~ *"${t}"*;`,
+    platformSearchWhere(term),
     'limit 500;',
   ].join(' ');
 }
@@ -836,12 +845,15 @@ interface EngineHit {
   companies?: { name: string }[];
 }
 
+/** Names that have the term (engines and keywords list every one). */
+function nameHasWhere(term: string): string {
+  return `where name ~ *"${escapeTerm(term)}"*;`;
+}
+
 export function buildEngineSearchQuery(term: string): string {
-  return [
-    'fields name, logo.image_id, companies.name;',
-    `where name ~ *"${escapeTerm(term)}"*;`,
-    'limit 500;',
-  ].join(' ');
+  return ['fields name, logo.image_id, companies.name;', nameHasWhere(term), 'limit 500;'].join(
+    ' ',
+  );
 }
 
 /** Name tiers, then by name. */
@@ -1092,7 +1104,7 @@ export function filterTags(term: string, tags: readonly Tag[]): Tag[] {
 }
 
 export function buildKeywordSearchQuery(term: string): string {
-  return ['fields name;', `where name ~ *"${escapeTerm(term)}"*;`, 'limit 500;'].join(' ');
+  return ['fields name;', nameHasWhere(term), 'limit 500;'].join(' ');
 }
 
 /** Name tiers (starting with the term, then a word of it, then anywhere), then A–Z. */
@@ -1221,6 +1233,73 @@ export function libraryLists(games: readonly IgdbLibraryGame[]): LibraryLists {
       ),
     ),
   };
+}
+
+// ---- Also found in ----
+
+/** The kinds Search can find other than games, in tab order. */
+export type FoundKind =
+  | 'events'
+  | 'companies'
+  | 'franchises'
+  | 'series'
+  | 'platforms'
+  | 'characters'
+  | 'engines'
+  | 'genres'
+  | 'themes'
+  | 'keywords';
+
+/** A kind with matches for what was typed: `count` is what its tab lists (capped at 500 there). */
+export interface AlsoFound {
+  kind: FoundKind;
+  count: number;
+}
+
+type MultiAnswer = readonly { name: string; result?: unknown[]; count?: number }[];
+
+/**
+ * One multiquery for every other kind's matches. Kinds whose tab lists every hit are counted by
+ * IGDB; companies, franchises, series and characters are fetched with their tab's own query, since
+ * their tabs leave some hits out (doubled names, nothing a page would list) and only the tab's
+ * ranking counts them the same way.
+ */
+export function buildAlsoFoundQuery(term: string): string {
+  return [
+    `query events/count "events" { ${eventSearchWhere(term)} };`,
+    `query companies "companies" { ${buildCompanySearchQuery(term)} };`,
+    `query franchises "franchises" { ${buildCollectionSearchQuery(term)} };`,
+    `query collections "series" { ${buildCollectionSearchQuery(term)} };`,
+    `query platforms/count "platforms" { ${platformSearchWhere(term)} };`,
+    `query characters "characters" { ${buildCharacterSearchQuery(term)} };`,
+    `query game_engines/count "engines" { ${nameHasWhere(term)} };`,
+    `query keywords/count "keywords" { ${nameHasWhere(term)} };`,
+  ].join('\n');
+}
+
+/** The other kinds with matches, in tab order, each counted as its tab lists them. */
+export function alsoFound(
+  answer: MultiAnswer,
+  term: string,
+  genres: readonly Tag[],
+  themes: readonly Tag[],
+): AlsoFound[] {
+  const part = (name: string) => answer.find((a) => a.name === name);
+  const count = (name: string) => part(name)?.count ?? 0;
+  const hits = <T>(name: string) => (part(name)?.result ?? []) as T[];
+  const counts: [FoundKind, number][] = [
+    ['events', count('events')],
+    ['companies', rankCompanies(term, hits<IgdbCompanyHit>('companies')).length],
+    ['franchises', rankCollections(term, 'franchise', hits<CollectionHit>('franchises')).length],
+    ['series', rankCollections(term, 'series', hits<CollectionHit>('series')).length],
+    ['platforms', count('platforms')],
+    ['characters', rankCharacters(term, hits<CharacterHit>('characters')).length],
+    ['engines', count('engines')],
+    ['genres', filterTags(term, genres).length],
+    ['themes', filterTags(term, themes).length],
+    ['keywords', count('keywords')],
+  ];
+  return counts.filter(([, n]) => n > 0).map(([kind, n]) => ({ kind, count: n }));
 }
 
 interface IgdbCharacter {
@@ -1553,6 +1632,16 @@ export class IgdbService {
       ),
     );
     return libraryLists(pages.flat());
+  }
+
+  /** The other kinds with matches for what was typed on the Games tab (alsoFound). */
+  async alsoFound(
+    term: string,
+    genres: readonly Tag[],
+    themes: readonly Tag[],
+  ): Promise<AlsoFound[]> {
+    const answer = await this.query<MultiAnswer>('multiquery', buildAlsoFoundQuery(term));
+    return alsoFound(answer, term, genres, themes);
   }
 
   /**
