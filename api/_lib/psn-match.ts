@@ -299,3 +299,46 @@ export function gamesWithoutLists(
   const linked = new Set(links.values());
   return games.filter((g) => !linked.has(g.conceptId) || g.titleIds.length > 1);
 }
+
+/** What PlayStation answers when asked about title ids (psn-api's getUserTrophiesForSpecificTitle). */
+export interface TitleListsAnswer {
+  titles?: { npTitleId: string; trophyTitles: { npCommunicationId: string }[] }[];
+  error?: unknown;
+}
+
+/**
+ * Each title id's trophy lists (title id → list ids), asking PlayStation 5 title ids at a time.
+ * One unknown title id makes PlayStation refuse the whole request, and psn-api hands back its
+ * error rather than throwing; so a refused batch is asked again one id at a time, and only the
+ * unknown one is left out (before, the other four games lost their trophies with it).
+ */
+export async function listsByTitleId(
+  titleIds: readonly string[],
+  ask: (ids: string[]) => Promise<TitleListsAnswer>,
+): Promise<Map<string, string[]>> {
+  const lists = new Map<string, string[]>();
+  const tryAsk = async (ids: string[]): Promise<boolean> => {
+    try {
+      const { titles } = await ask(ids);
+      if (!Array.isArray(titles)) return false;
+      for (const t of titles) {
+        lists.set(
+          t.npTitleId,
+          t.trophyTitles.map((l) => l.npCommunicationId),
+        );
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (let i = 0; i < titleIds.length; i += 5) {
+    const batch = titleIds.slice(i, i + 5);
+    if (await tryAsk(batch)) continue;
+    for (const id of batch.length > 1 ? batch : []) {
+      // Some games have no trophies at all: not worth failing over.
+      if (!(await tryAsk([id]))) console.error('PSN trophy lookup by title id failed', id);
+    }
+  }
+  return lists;
+}

@@ -42,6 +42,7 @@ import {
 import { platinumMoves, platinumUpdate, psnUpdates, shouldAlert } from './psn-sync.js';
 import {
   gamesWithoutLists,
+  listsByTitleId,
   groupPlayed,
   linkTrophyLists,
   matchProfile,
@@ -183,23 +184,9 @@ export async function readPsnProfile(db: Firestore, accountId: string): Promise<
   // Games no list matched by name: ask PlayStation which lists their title ids have (5 at a time).
   const byName = linkTrophyLists(games, lists);
   const titleIds = gamesWithoutLists(games, byName).flatMap((g) => g.titleIds);
-  const byTitleId = new Map<string, string[]>();
-  for (let i = 0; i < titleIds.length; i += 5) {
-    try {
-      const { titles } = await getUserTrophiesForSpecificTitle(auth, accountId, {
-        npTitleIds: titleIds.slice(i, i + 5).join(','),
-      });
-      for (const t of titles) {
-        byTitleId.set(
-          t.npTitleId,
-          t.trophyTitles.map((l) => l.npCommunicationId),
-        );
-      }
-    } catch (error) {
-      // Some games have no trophies at all: not worth failing over.
-      console.error('PSN trophy lookup by title id failed', error);
-    }
-  }
+  const byTitleId = await listsByTitleId(titleIds, (ids) =>
+    getUserTrophiesForSpecificTitle(auth, accountId, { npTitleIds: ids.join(',') }),
+  );
 
   // IGDB: which of its games each PlayStation Store concept is.
   const storeIds = new Map<number, number[]>();
