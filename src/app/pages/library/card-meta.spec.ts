@@ -4,7 +4,11 @@ import { cardMeta, cardRating } from './card-meta';
 const game = (extra: Partial<TrackedGame>) =>
   ({ igdbId: 1, name: 'Game', status: 'completed', ...extra }) as TrackedGame;
 const options = { searching: false, nextIds: new Set<number>(), today: '2026-11-30' };
-const soon = { releaseDate: '2026-12-03', releasePrecision: 'day', releaseLabel: '3 Dec 2026' } as const;
+const soon = {
+  releaseDate: '2026-12-03',
+  releasePrecision: 'day',
+  releaseLabel: '3 Dec 2026',
+} as const;
 
 describe('your rating on a Library card', () => {
   it('shows only while sorting by rating', () => {
@@ -33,6 +37,7 @@ describe('what a Library card says besides the name', () => {
       sold: true,
       text: null,
       accent: false,
+      dim: false,
     });
   });
 
@@ -41,14 +46,30 @@ describe('what a Library card says besides the name', () => {
       sold: false,
       text: 'Completed',
       accent: false,
+      dim: false,
     });
+  });
+
+  it('says Cancelled, greyed, for a cancelled Wishlist game', () => {
+    const cancelled = game({ status: 'wishlist', ...soon, cancelled: true });
+    expect(cardMeta(cancelled, { ...options, nextIds: new Set([1]) })).toEqual({
+      sold: false,
+      text: 'Cancelled',
+      accent: false,
+      dim: true,
+    });
+    expect(cardMeta(game({ status: 'wishlist', ...soon }), options)?.dim).toBe(false);
   });
 
   it('a Wishlist game: its countdown (accent for the next one), or its date', () => {
     const wish = game({ status: 'wishlist', ...soon });
     expect(cardMeta(wish, options)).toMatchObject({ text: 'in 3 days', accent: false });
     expect(cardMeta(wish, { ...options, nextIds: new Set([1]) })).toMatchObject({ accent: true });
-    const vague = game({ status: 'wishlist', releasePrecision: 'quarter', releaseLabel: 'Q1 2027' });
+    const vague = game({
+      status: 'wishlist',
+      releasePrecision: 'quarter',
+      releaseLabel: 'Q1 2027',
+    });
     expect(cardMeta(vague, options)).toMatchObject({ text: 'Q1 2027' });
   });
 

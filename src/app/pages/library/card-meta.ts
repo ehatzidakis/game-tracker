@@ -8,6 +8,8 @@ export interface CardMeta {
   text: string | null;
   /** The text in the accent: the next release, or a game you're playing. */
   accent: boolean;
+  /** A cancelled Wishlist game: its cover greyed, like on the company and series pages. */
+  dim: boolean;
 }
 
 export interface CardMetaOptions {
@@ -20,10 +22,13 @@ export interface CardMetaOptions {
 
 /** Null when there's nothing to say, so no empty foot is drawn. */
 export function cardMeta(game: TrackedGame, o: CardMetaOptions): CardMeta | null {
-  const meta: CardMeta = { sold: !!game.sold, text: null, accent: false };
+  const meta: CardMeta = { sold: !!game.sold, text: null, accent: false, dim: false };
   const next = o.nextIds.has(game.igdbId);
   if (o.searching) {
     meta.text = statusLabel(game.status);
+  } else if (game.status === 'wishlist' && game.cancelled) {
+    meta.text = 'Cancelled';
+    meta.dim = true;
   } else if (game.status === 'wishlist') {
     meta.text = countdown(game, o.today ?? todayNow()) ?? (game.releaseLabel || null);
     meta.accent = next;

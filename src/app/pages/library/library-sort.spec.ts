@@ -341,7 +341,10 @@ describe('HowLongToBeat on the covers', () => {
 
   it('puts your time over the time that matches how far you got (a Platinum is Completionist)', () => {
     const done = (completion: TrackedGame['completion']) =>
-      coverHltb(game('Done', { status: 'completed', hoursPlayed: 34.4, completion, ...times }), today);
+      coverHltb(
+        game('Done', { status: 'completed', hoursPlayed: 34.4, completion, ...times }),
+        today,
+      );
     expect(done('platinum')).toEqual({
       cells: ['12', '24', '31'],
       mine: '34',
@@ -438,7 +441,12 @@ describe('browseOrder', () => {
 });
 
 describe('HowLongToBeat’s badge fits its cover', () => {
-  const badge = (cells: string[], mine: string | null = null, platinum = false, mineColumn = 1) => ({
+  const badge = (
+    cells: string[],
+    mine: string | null = null,
+    platinum = false,
+    mineColumn = 1,
+  ) => ({
     cells,
     mine,
     platinum,
@@ -491,5 +499,42 @@ describe('HowLongToBeat’s badge fits its cover', () => {
         expect(fit.size).toBeGreaterThanOrEqual(8);
       }
     }
+  });
+});
+
+describe('cancelled Wishlist games', () => {
+  const keysTitles = (groups: ReturnType<typeof groupByYear>) =>
+    groups!.map((g) => [g.key, g.title, names(g.games)]);
+
+  it('puts cancelled Wishlist games in a group at the bottom', () => {
+    const sorted = [
+      game('A', { releaseDate: '2026-12-01' }),
+      game('Gone', { releaseDate: '2026-12-02', cancelled: true }),
+      game('B', { releaseDate: '2027-03-01' }),
+    ];
+    expect(keysTitles(groupByYear('wishlist', 'release', sorted, today))).toEqual([
+      ['2026', '1 in 2026', ['A']],
+      ['2027', '1 in 2027', ['B']],
+      ['cancelled', '1 cancelled', ['Gone']],
+    ]);
+  });
+
+  it('groups cancelled games at the bottom in any Wishlist sort', () => {
+    const sorted = [game('A', {}), game('Gone', { cancelled: true }), game('B', {})];
+    expect(keysTitles(groupByYear('wishlist', 'name', sorted, today))).toEqual([
+      ['all', '', ['A', 'B']],
+      ['cancelled', '1 cancelled', ['Gone']],
+    ]);
+  });
+
+  it('leaves out the empty group when every game is cancelled', () => {
+    const sorted = [game('Gone', { cancelled: true }), game('Also gone', { cancelled: true })];
+    expect(keysTitles(groupByYear('wishlist', 'name', sorted, today))).toEqual([
+      ['cancelled', '2 cancelled', ['Gone', 'Also gone']],
+    ]);
+  });
+
+  it('keeps other sorts ungrouped without cancelled games', () => {
+    expect(groupByYear('wishlist', 'name', [game('A', {}), game('B', {})], today)).toBeNull();
   });
 });

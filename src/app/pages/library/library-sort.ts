@@ -28,13 +28,7 @@ export function matchesCopy(game: TrackedGame, copy: CopyFilter): boolean {
 export type Sort =
   // Recent (last changed first), taken off the menu on 2026-11-21; kept for if it comes back.
   // | 'recent'
-  | 'name'
-  | 'release'
-  | 'completed'
-  | 'rating'
-  | 'playtime'
-  | 'critics'
-  | HltbSort;
+  'name' | 'release' | 'completed' | 'rating' | 'playtime' | 'critics' | HltbSort;
 
 /**
  * HowLongToBeat's three times as sorts (the Backlog's, and the Wishlist's for games already out):
@@ -144,6 +138,8 @@ export interface YearGroup {
  * - Completed by date completed: the year you finished each game, latest first.
  * - Wishlist by release date: the year each upcoming game comes out, soonest first, then games
  *   without a date, then games already out.
+ * - Wishlist, any sort: cancelled games last, in their own group ("1 cancelled"); with a sort
+ *   that isn't grouped, the rest go above it in one group without a title.
  * Other tabs and sorts aren't grouped (null).
  */
 export function groupByYear(
@@ -157,10 +153,20 @@ export function groupByYear(
       g.completedAt ? String(new Date(g.completedAt).getFullYear()) : 'none',
     );
   }
-  if (tab === 'wishlist' && sort === 'release') {
-    return consecutive(games, (g) =>
-      !g.releaseDate ? 'none' : g.releaseDate < today ? 'out' : g.releaseDate.slice(0, 4),
-    );
+  if (tab === 'wishlist') {
+    const live = games.filter((g) => !g.cancelled);
+    const cancelled = games.filter((g) => g.cancelled);
+    const groups =
+      sort === 'release'
+        ? consecutive(live, (g) =>
+            !g.releaseDate ? 'none' : g.releaseDate < today ? 'out' : g.releaseDate.slice(0, 4),
+          )
+        : cancelled.length && live.length
+          ? [{ key: 'all', title: '', games: live }]
+          : null;
+    if (!cancelled.length) return groups;
+    const last = { key: 'cancelled', title: `${cancelled.length} cancelled`, games: cancelled };
+    return [...(groups ?? []), last];
   }
   return null;
 }

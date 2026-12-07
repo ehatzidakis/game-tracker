@@ -310,30 +310,33 @@
       <!-- Split by year: "4 in 2026", that year's games, then the next year. Tap a year to fold it. -->
       @for (group of groups; track group.key) {
         @let open = !isCollapsed(group.key);
-        <section [attr.aria-label]="group.title">
-          <h2 class="mt-6 mb-3">
-            <button
-              type="button"
-              class="num flex w-full items-center justify-between gap-3 text-left text-[20px] leading-6 font-semibold active:opacity-60"
-              [attr.aria-expanded]="open"
-              (click)="toggleGroup(group.key)"
-            >
-              <span class="min-w-0">
-                {{ group.title }}
-                @if (groupHours(group.games); as hours) {
-                  <span class="font-normal text-muted">· {{ hours }} h</span>
-                }
-              </span>
-              <!-- Rotates the wrapper: the icon component manages its own classes. -->
-              <span
-                class="shrink-0 text-muted transition-transform duration-200"
-                [class.rotate-90]="open"
-                aria-hidden="true"
+        <section [attr.aria-label]="group.title || null" [class.mt-3]="!group.title">
+          <!-- An untitled group (the rest of the Wishlist above Cancelled) shows its games only. -->
+          @if (group.title) {
+            <h2 class="mt-6 mb-3">
+              <button
+                type="button"
+                class="num flex w-full items-center justify-between gap-3 text-left text-[20px] leading-6 font-semibold active:opacity-60"
+                [attr.aria-expanded]="open"
+                (click)="toggleGroup(group.key)"
               >
-                <svg lucideChevronRight [size]="20" [strokeWidth]="2.5" class="block"></svg>
-              </span>
-            </button>
-          </h2>
+                <span class="min-w-0">
+                  {{ group.title }}
+                  @if (groupHours(group.games); as hours) {
+                    <span class="font-normal text-muted">· {{ hours }} h</span>
+                  }
+                </span>
+                <!-- Rotates the wrapper: the icon component manages its own classes. -->
+                <span
+                  class="shrink-0 text-muted transition-transform duration-200"
+                  [class.rotate-90]="open"
+                  aria-hidden="true"
+                >
+                  <svg lucideChevronRight [size]="20" [strokeWidth]="2.5" class="block"></svg>
+                </span>
+              </button>
+            </h2>
+          }
           @if (open) {
             <ng-container
               [ngTemplateOutlet]="grid"
@@ -375,6 +378,8 @@
             [coverId]="game.coverId"
             [name]="game.name"
             [class.playing-cover]="game.playing && game.status === 'backlog'"
+            [class.grayscale]="meta?.dim"
+            [class.opacity-45]="meta?.dim"
           >
             @if (game.sold) {
               <span
