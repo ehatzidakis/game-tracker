@@ -20,6 +20,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-07-library-scores',
+    date: '2026-12-07',
+    // Shipped without a notification, at the user's request.
+    silent: true,
+    title: 'OpenCritic scores show up on your covers',
+    summary: 'A score found on a game’s page now shows on its Library cover too.',
+    items: [
+      'When a game you just added gets its OpenCritic score on its page, the cover in your Library shows it as well, without reopening the app.',
+    ],
+  },
+  {
     id: '2026-12-03-search-games-first',
     date: '2026-12-03',
     // Shipped without a notification, at the user's request (step 1–3's went out the same day).

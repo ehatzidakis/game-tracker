@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import type {
   OpenCriticCheck,
   OpenCriticScore,
@@ -63,6 +64,7 @@ export function describeCheck(check: OpenCriticCheck, now = Date.now()): string 
 @Injectable({ providedIn: 'root' })
 export class OpenCriticService {
   private readonly auth = inject(AuthService);
+  private readonly queryClient = inject(QueryClient);
 
   async score(igdbId: number): Promise<OpenCriticScore> {
     const res = await fetch(`/api/opencritic?igdb=${Math.trunc(igdbId)}`, {
@@ -113,6 +115,27 @@ export class OpenCriticService {
     const keys = Object.keys(pages);
     for (const old of keys.slice(0, Math.max(0, keys.length - MAX_PAGES))) delete pages[old];
     write(PAGES_KEY, pages);
+    this.updateCovers(igdbId, score.status === 'found' ? score.topCriticScore : null);
+  }
+
+  /**
+   * A game page's answer goes on the game's Library cover too. The Library asks for its scores in
+   * one go and keeps them for hours, so a game added before the server had looked it up would show
+   * no ring there until the app was opened again, while its page showed the score.
+   */
+  private updateCovers(igdbId: number, topCriticScore: number | null): void {
+    const patch = (scores: Record<string, number>): Record<string, number> => {
+      const next = { ...scores };
+      if (topCriticScore === null) delete next[igdbId];
+      else next[igdbId] = topCriticScore;
+      return next;
+    };
+    this.queryClient.setQueriesData<Record<string, number>>(
+      { queryKey: ['opencritic-scores'] },
+      (scores) => (scores ? patch(scores) : scores),
+    );
+    const kept = read<Record<string, number>>(SCORES_KEY);
+    if (kept) write(SCORES_KEY, patch(kept));
   }
 
   /** The last answer for a game page on this phone, if there is one. */
