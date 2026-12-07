@@ -7,6 +7,7 @@ import { EVENT_FIELDS, igdbEventChanged, igdbEventFields, type IgdbEvent } from 
 import {
   releaseMoved,
   SYNC_FIELDS,
+  announceNewDate,
   cancelledNotice,
   newlyCancelled,
   syncChanged,
@@ -247,9 +248,9 @@ export async function runDailyRefresh(db: Firestore, now = Date.now()) {
           ...syncUpdate(game, synced, now),
         });
         writes++;
-        if (dateMoved) {
-          changes.push(`${game.name}: ${game.releaseLabel} → ${synced.releaseLabel}`);
-          // Every game, not only those with the release-alert bell on.
+        if (dateMoved) changes.push(`${game.name}: ${game.releaseLabel} → ${synced.releaseLabel}`);
+        if (announceNewDate(game, synced)) {
+          // Every game, not only those with the release-alert bell on; never a cancelled one.
           await sendToUser(userRef, {
             title: `New date for ${synced.name}`,
             body: `${game.releaseLabel} → ${synced.releaseLabel}`,

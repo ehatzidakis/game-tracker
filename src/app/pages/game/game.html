@@ -45,9 +45,9 @@
       }
       <!-- The release date between the name and its makers; the header grows upwards, so the
            name rises and Developer · Publisher stay level with the cover's foot. -->
-      @if (release().label) {
+      @if (releaseLabel()) {
         <p class="num mt-1 text-[15px] leading-5">
-          {{ release().label }}
+          {{ releaseLabel() }}
           @if (countdown(); as c) {
             <span class="text-accent"> · {{ c }}</span>
           }
@@ -382,7 +382,7 @@
             </span>
           </label>
         }
-        @if (t && !released()) {
+        @if (t && !released() && !cancelled()) {
           <div class="row">
             <div class="min-w-0 flex-1">
               <p id="alert-label">Release alert</p>
@@ -434,9 +434,9 @@
         <p class="group-footer">Up to {{ maxPlaying }} at a time. They lead your Backlog.</p>
       }
 
-      <!-- Before release: the pre-order switch (any status, usually Wishlist) and the release
-           alert. What you paid, hours and dates are under "Edit my data" at the top. -->
-      @if (!released()) {
+      <!-- Before release, unless cancelled: the pre-order switch (any status, usually Wishlist)
+           and the release alert. What you paid, hours and dates are under "Edit my data" at the top. -->
+      @if (!released() && !cancelled()) {
         <h2 class="group-header">Pre-order</h2>
         <div class="grouped">
           <div class="row">

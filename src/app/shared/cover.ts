@@ -13,10 +13,14 @@ import { coverUrl, type ImageSize } from '../core/igdb';
         [attr.loading]="eager() ? null : 'lazy'"
         decoding="async"
         class="size-full object-cover"
+        [class.grayscale]="dim()"
+        [class.opacity-45]="dim()"
       />
     } @else {
       <span
         class="absolute inset-0 grid place-items-center p-2 text-center text-[12px] leading-4 tracking-normal text-muted"
+        [class.grayscale]="dim()"
+        [class.opacity-45]="dim()"
       >
         {{ name() }}
       </span>
@@ -32,6 +36,11 @@ import { coverUrl, type ImageSize } from '../core/igdb';
 export class Cover {
   readonly coverId = input<string | null | undefined>(null);
   readonly name = input('');
+  /**
+   * Greyed out and faded (a cancelled game): the art only, so badges and the text on its foot
+   * stay readable, as on the card grid.
+   */
+  readonly dim = input(false);
   readonly size = input<ImageSize>('cover_big');
   readonly eager = input(false);
   protected readonly src = computed(() => {

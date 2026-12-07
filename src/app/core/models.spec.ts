@@ -33,6 +33,10 @@ describe('preorderArrived', () => {
     expect(preorderArrived(game({ status: 'backlog' }), '2026-11-19')).toBe(false);
     expect(preorderArrived(game({ releasePrecision: 'month' }), '2026-12-01')).toBe(false);
   });
+
+  it('never arrives for a cancelled game, whose old date IGDB often keeps', () => {
+    expect(preorderArrived(game({ cancelled: true }), '2026-11-25')).toBe(false);
+  });
 });
 
 describe('normalizeGame', () => {

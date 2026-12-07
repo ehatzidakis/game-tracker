@@ -179,14 +179,19 @@ export interface TrackedGame {
 
 /**
  * A pre-order whose day has come: on your Wishlist, pre-ordered, with an exact release day that
- * is today or past (in your time zone). It moves to your Backlog then: you own it now.
+ * is today or past (in your time zone), not cancelled. It moves to your Backlog then: you own it now.
  */
 export function preorderArrived(
-  game: Pick<TrackedGame, 'status' | 'preordered' | 'releaseDate' | 'releasePrecision'>,
+  game: Pick<
+    TrackedGame,
+    'status' | 'preordered' | 'releaseDate' | 'releasePrecision' | 'cancelled'
+  >,
   today: string,
 ): boolean {
   return (
     game.status === 'wishlist' &&
+    // A cancelled game never comes out, though IGDB often keeps its old date.
+    !game.cancelled &&
     !!game.preordered &&
     game.releasePrecision === 'day' &&
     !!game.releaseDate &&

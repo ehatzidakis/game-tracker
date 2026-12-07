@@ -286,8 +286,8 @@
         <svg lucideLibraryBig [size]="44" [strokeWidth]="1.5" class="mx-auto text-muted"></svg>
         <p class="mt-4 text-[20px] leading-6 font-semibold">No events yet</p>
         <p class="mt-1.5 text-[15px] leading-5 text-muted">
-          Gaming events you add to your Calendar show here, and stay once they’re over. Find
-          events in Search.
+          Gaming events you add to your Calendar show here, and stay once they’re over. Find events
+          in Search.
         </p>
         <a routerLink="/search" class="mt-4 inline-block text-[17px] text-accent active:opacity-60">
           Search events
@@ -378,8 +378,7 @@
             [coverId]="game.coverId"
             [name]="game.name"
             [class.playing-cover]="game.playing && game.status === 'backlog'"
-            [class.grayscale]="meta?.dim"
-            [class.opacity-45]="meta?.dim"
+            [dim]="!!meta?.dim"
           >
             @if (game.sold) {
               <span
@@ -507,7 +506,9 @@
                         src="icons/hltb.png"
                         alt=""
                         class="col-start-1 max-w-none shrink-0 rounded-[2px]"
-                        [class]="fit.compact ? 'size-2 justify-self-start' : dense ? 'size-2.5' : 'size-3'"
+                        [class]="
+                          fit.compact ? 'size-2 justify-self-start' : dense ? 'size-2.5' : 'size-3'
+                        "
                         [style.grid-row]="fit.compact ? 1 : row"
                       />
                     }
@@ -550,9 +551,13 @@
                   <span
                     class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
                   >
-                    {{ game.preordered && game.status === 'wishlist' ? 'DLC · Pre-ordered' : 'DLC' }}
+                    {{
+                      game.preordered && game.status === 'wishlist' ? 'DLC · Pre-ordered' : 'DLC'
+                    }}
                   </span>
-                } @else if (game.preordered && game.status === 'wishlist' && countdown(game) !== null) {
+                } @else if (
+                  game.preordered && game.status === 'wishlist' && countdown(game) !== null
+                ) {
                   <span
                     class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
                   >

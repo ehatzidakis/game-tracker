@@ -526,6 +526,19 @@ describe('GamePage', () => {
     expect(header).not.toContain('1 Mar 2099');
     expect(header).not.toMatch(/in \d+ days/);
   });
+  it('offers no pre-order or release alert for a cancelled game', async () => {
+    const { el } = await render(tracked({ cancelled: true, notify: true }));
+    expect(el.textContent).not.toContain('Pre-ordered');
+    expect(el.textContent).not.toContain('Release alert');
+  });
+  it('keeps a game cancelled after it came out (early access) released, with its hours', async () => {
+    const { el, sheet2 } = await render(
+      tracked({ status: 'backlog', releaseDate: '2020-01-01', cancelled: true }),
+    );
+    expect(el.querySelector('header')!.textContent).toContain('Cancelled');
+    pencil(el).click();
+    expect(sheet2.request()?.statusEdit).toMatchObject({ released: true });
+  });
   it('keeps a pre-ordered game on the wishlist', async () => {
     const { el } = await render(tracked({ status: 'wishlist', preordered: true, pricePaid: 80 }));
     expect(stats(el, 'Progress')).toEqual(['Wishlist / Status']);

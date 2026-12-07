@@ -216,13 +216,20 @@ export class GamePage {
   });
   protected readonly heroUrl = computed(() => heroUrlOf(this.details.data()));
 
-  /** The release for your platform (or your default platform if the game isn't added yet). */
-  /** Its makers cancelled it (IGDB's game status 6): "Cancelled" where the date would be. */
+  /**
+   * Its makers cancelled it (IGDB's game status 6): "Cancelled" where the date would be, no
+   * countdown, no pre-order or release alert. Whether it came out still goes by its date (IGDB
+   * cancels some games after an early-access release).
+   */
   protected readonly cancelled = computed(
     () => this.tracked()?.cancelled ?? this.details.data()?.game_status === 6,
   );
+  /** What the header says under the name: the date, or Cancelled. */
+  protected readonly releaseLabel = computed(() =>
+    this.cancelled() ? 'Cancelled' : this.release().label,
+  );
+  /** The release for your platform (or your default platform if the game isn't added yet). */
   protected readonly release = computed<Release>(() => {
-    if (this.cancelled()) return { date: null, precision: 'tbd', label: 'Cancelled' };
     const t = this.tracked();
     if (t) return { date: t.releaseDate, precision: t.releasePrecision, label: t.releaseLabel };
     const d = this.details.data();
@@ -232,7 +239,9 @@ export class GamePage {
       : { date: null, precision: 'tbd', label: '' };
   });
   protected readonly countdown = computed(() =>
-    countdown({ releaseDate: this.release().date, releasePrecision: this.release().precision }),
+    this.cancelled()
+      ? null
+      : countdown({ releaseDate: this.release().date, releasePrecision: this.release().precision }),
   );
   protected readonly released = computed(() =>
     isReleased({ releaseDate: this.release().date, releasePrecision: this.release().precision }),

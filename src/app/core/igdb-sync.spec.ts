@@ -1,4 +1,5 @@
 import {
+  announceNewDate,
   cancelledNotice,
   newlyCancelled,
   releaseMoved,
@@ -122,6 +123,19 @@ describe('cancelled games', () => {
     );
     expect(newlyCancelled({ status: 'backlog' }, { cancelled: true })).toBe(false);
     expect(newlyCancelled({ status: 'wishlist', cancelled: true }, { cancelled: false })).toBe(
+      false,
+    );
+  });
+
+  it('sends no New date push for a cancelled game, even on the day it is cancelled', () => {
+    const game = { releaseDate: '2026-12-31', releaseLabel: '2026' };
+    const moved = { releaseDate: null, releaseLabel: 'TBA' };
+    expect(announceNewDate(game, synced(moved))).toBe(true);
+    expect(announceNewDate(game, synced({ ...moved, cancelled: true }))).toBe(false);
+    expect(
+      announceNewDate({ ...game, cancelled: true }, synced({ ...moved, cancelled: true })),
+    ).toBe(false);
+    expect(announceNewDate(game, synced({ releaseDate: '2026-12-31', releaseLabel: '2026' }))).toBe(
       false,
     );
   });

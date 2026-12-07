@@ -130,6 +130,17 @@ export function newlyCancelled(
   return game.status === 'wishlist' && !game.cancelled && !!synced.cancelled;
 }
 
+/**
+ * Whether the daily refresh sends "New date for …": the date moved and the game isn't cancelled
+ * (a cancelled game never comes out; on the day it's cancelled, only that is said).
+ */
+export function announceNewDate(
+  game: Pick<TrackedGame, 'releaseDate' | 'releaseLabel' | 'cancelled'>,
+  synced: Pick<SyncedFields, 'releaseDate' | 'releaseLabel' | 'cancelled'>,
+): boolean {
+  return releaseMoved(game, synced) && !synced.cancelled;
+}
+
 /** The notification for a cancelled Wishlist game, opening its page. */
 export function cancelledNotice(game: Pick<TrackedGame, 'igdbId' | 'name'>): {
   title: string;
