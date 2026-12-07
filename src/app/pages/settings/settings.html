@@ -218,6 +218,26 @@
   </p>
 </section>
 
+<!-- Library: the order of its tabs -->
+<section aria-labelledby="library-title">
+  <h2 id="library-title" class="section-title">
+    <span class="section-icon" aria-hidden="true"><svg lucideLibrary [size]="17" [strokeWidth]="2.25"></svg></span>
+    Library
+  </h2>
+  <div class="grouped">
+    <a routerLink="/settings/library-tabs" class="row">
+      <span class="shrink-0">Tab order</span>
+      <span class="row-value min-w-0 truncate">{{ tabSummary() }}</span>
+      <svg
+        lucideChevronRight
+        [size]="18"
+        [strokeWidth]="2.25"
+        class="-mr-1 shrink-0 text-faint"
+      ></svg>
+    </a>
+  </div>
+</section>
+
 <!-- Calendar subscription -->
 <section aria-labelledby="calendar-title">
   <h2 id="calendar-title" class="section-title">

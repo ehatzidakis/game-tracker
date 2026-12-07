@@ -11,6 +11,7 @@ import {
   LucideGamepad2,
   LucideImage,
   LucideLayoutGrid,
+  LucideLibrary,
   LucidePalette,
   LucideRotateCcw,
   LucideShare,
@@ -29,6 +30,7 @@ import { ToastService } from '../../core/toast.service';
 import { BackdropService } from '../../core/backdrop';
 import { WallpaperService } from '../../core/wallpaper';
 import { NamesService } from '../../core/names';
+import { tabLabel, tabOrder } from '../library/library-tabs';
 import { GROUNDS, GroundService } from '../../core/ground';
 import { subscribeUrl } from '../../core/calendar-link';
 import { isAndroid } from '../../core/platform';
@@ -55,6 +57,7 @@ import { TabTitle } from '../../shared/tab-title';
     LucideGamepad2,
     LucideImage,
     LucideLayoutGrid,
+    LucideLibrary,
     LucidePalette,
     LucideRotateCcw,
     LucideShare,
@@ -76,6 +79,10 @@ export class SettingsPage {
   );
   /** Names under the covers, or not; kept on this device. */
   protected readonly names = inject(NamesService);
+  /** Library → Tab order's row: the tabs in your order. */
+  protected readonly tabSummary = computed(() =>
+    tabOrder(this.library.settings().libraryTabs).map(tabLabel).join(', '),
+  );
   /** Game art behind the app (its own screen, pages/art), also kept on this device. */
   protected readonly backdrop = inject(BackdropService);
   /** A wallpaper behind the whole app (pages/wallpaper), also kept on this device. */
