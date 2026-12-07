@@ -7,6 +7,9 @@ import { EVENT_FIELDS, igdbEventChanged, igdbEventFields, type IgdbEvent } from 
 import {
   releaseMoved,
   SYNC_FIELDS,
+  cancelledNotice,
+  newlyCancelled,
+  syncChanged,
   syncedFields,
   syncUpdate,
   type IgdbSyncGame,
@@ -21,6 +24,13 @@ import {
 } from './models.js';
 import { platformLabel } from './platforms.js';
 import { addDays, alertDueAt, daysBetween, todayIn } from './release.js';
+
+/** A game's small cover, as a notification's icon. */
+function coverIcon(coverId: string | null | undefined): string | undefined {
+  return coverId
+    ? `https://images.igdb.com/igdb/image/upload/t_cover_small/${coverId}.jpg`
+    : undefined;
+}
 
 export interface PushPayload {
   title: string;
@@ -130,6 +140,8 @@ export async function runNotify(db: Firestore, now = Date.now()) {
 
     for (const doc of games.docs) {
       const game = doc.data() as TrackedGame;
+      // A cancelled game never comes out.
+      if (game.cancelled) continue;
       if (game.releasePrecision !== 'day' || !game.releaseDate || game.releaseDate < today)
         continue;
       if (game.notifiedFor === game.releaseDate) continue;
@@ -144,9 +156,7 @@ export async function runNotify(db: Firestore, now = Date.now()) {
         body: `${game.releaseLabel} · ${platformLabel(game.myPlatform)}`,
         url: `/game/${game.igdbId}`,
         tag: `release-${game.igdbId}`,
-        icon: game.coverId
-          ? `https://images.igdb.com/igdb/image/upload/t_cover_small/${game.coverId}.jpg`
-          : undefined,
+        icon: coverIcon(game.coverId),
       });
       // Only marked as sent if a device got it, so turning alerts on later still delivers it.
       if (delivered) {
@@ -195,8 +205,9 @@ function needsRefresh(game: TrackedGame, today: string): boolean {
 }
 
 /**
- * Re-reads release dates (and name/cover) from IGDB for upcoming games. When a date moves, sends
- * a "new date" alert, whether or not the game has the release-alert bell on.
+ * Re-reads release dates (and name, cover and whether it was cancelled) from IGDB for upcoming
+ * games. When a date moves, sends a "new date" alert, whether or not the game has the release-alert
+ * bell on; when a Wishlist game turns cancelled, a "was cancelled" one.
  */
 export async function runDailyRefresh(db: Firestore, now = Date.now()) {
   let checked = 0;
@@ -228,9 +239,8 @@ export async function runDailyRefresh(db: Firestore, now = Date.now()) {
         const game = tracked.get(igdbGame.id);
         if (!game) continue;
         const synced = syncedFields(igdbGame, game.myPlatform, now);
+        if (!syncChanged(game, synced)) continue;
         const dateMoved = releaseMoved(game, synced);
-        const otherChange = synced.name !== game.name || synced.coverId !== game.coverId;
-        if (!dateMoved && !otherChange) continue;
 
         // A date that moved also saves the old one in the game's history.
         batch.update(userRef.collection('games').doc(String(game.igdbId)), {
@@ -246,6 +256,10 @@ export async function runDailyRefresh(db: Firestore, now = Date.now()) {
             url: `/game/${game.igdbId}`,
             tag: `date-${game.igdbId}`,
           });
+        }
+        // Once, when a Wishlist game turns cancelled: it moves to the Wishlist's Cancelled group.
+        if (newlyCancelled(game, synced)) {
+          await sendToUser(userRef, { ...cancelledNotice(game), icon: coverIcon(game.coverId) });
         }
       }
       if (writes) await batch.commit();
