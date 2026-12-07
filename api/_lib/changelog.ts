@@ -20,6 +20,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-07-cancelled-wishlist',
+    date: '2026-12-07',
+    title: 'Cancelled games leave your Wishlist’s line-up',
+    summary:
+      'When a game on your Wishlist is cancelled, you’ll get a notification and it moves to the bottom.',
+    items: [
+      'Games their makers cancelled sit in their own group at the bottom of your Wishlist, “Cancelled” under a greyed-out cover.',
+      'They’re left out of the Calendar and your iPhone calendar, and never get a release alert.',
+      'You get one notification when a game on your Wishlist is cancelled, including any already cancelled.',
+      'A cancelled game’s page says Cancelled where its release date was.',
+    ],
+  },
+  {
     id: '2026-12-07-library-tab-order',
     date: '2026-12-07',
     // Shipped without a notification, at the user's request.
