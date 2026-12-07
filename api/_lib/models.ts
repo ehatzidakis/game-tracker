@@ -325,6 +325,8 @@ export interface UserSettings {
   nowPlaying?: boolean;
   /** The Playing game it shows (igdbId); the most recently played one when unset or not Playing. */
   nowPlayingId?: number | null;
+  /** The Library's tabs in your order; it opens on the first. Today's order when unset. */
+  libraryTabs?: (Status | 'events')[];
   psn?: PsnLink | null;
   /** How the last PlayStation sync went (written by the server). */
   psnSync?: PsnSyncState | null;
