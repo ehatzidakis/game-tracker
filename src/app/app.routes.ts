@@ -164,6 +164,13 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/art/art').then((m) => m.ArtPage),
       },
       {
+        path: 'settings/library-tabs',
+        title: 'Tab order · Questloggd',
+        data: { title: 'Tab order', back: true },
+        loadComponent: () =>
+          import('./pages/library-tabs/library-tabs').then((m) => m.LibraryTabsPage),
+      },
+      {
         path: 'settings',
         title: 'Settings · Questloggd',
         data: { title: 'Settings' },
