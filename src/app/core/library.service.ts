@@ -9,7 +9,7 @@ import {
   type FirestoreError,
 } from 'firebase/firestore';
 import {
-  releaseMoved,
+  syncChanged,
   syncedFields,
   syncUpdate,
   type IgdbSyncGame,
@@ -213,10 +213,9 @@ export class LibraryService {
   /** Refreshes the IGDB copy (name, cover, release date) when the game screen loads newer data. */
   refresh(game: TrackedGame, details: IgdbSyncGame): void {
     const fresh = syncedFields(details, game.myPlatform);
-    const changed =
-      fresh.name !== game.name || fresh.coverId !== game.coverId || releaseMoved(game, fresh);
     // A date that moved also saves the old one in the game's history.
-    if (changed) this.write(updateDoc(this.gameDoc(game.igdbId), { ...syncUpdate(game, fresh) }));
+    if (syncChanged(game, fresh))
+      this.write(updateDoc(this.gameDoc(game.igdbId), { ...syncUpdate(game, fresh) }));
   }
 
   remove(game: TrackedGame): void {

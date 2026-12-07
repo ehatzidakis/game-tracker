@@ -107,6 +107,8 @@ export interface TrackedGame {
   releasePrecision: ReleasePrecision;
   releaseLabel: string;
   igdbSyncedAt: number;
+  /** IGDB says its makers cancelled it (game_status 6). Copied like the release date. */
+  cancelled?: boolean;
   /**
    * The dates it had before, oldest first, kept from 2026-11-12 on: IGDB only has the current
    * date, so each move is saved when the daily job (or opening the game) sees it.

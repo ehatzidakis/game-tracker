@@ -1,4 +1,12 @@
-import { releaseMoved, syncUpdate, type SyncedFields } from '../../../api/_lib/igdb-sync.js';
+import {
+  cancelledNotice,
+  newlyCancelled,
+  releaseMoved,
+  syncChanged,
+  syncedFields,
+  syncUpdate,
+  type SyncedFields,
+} from '../../../api/_lib/igdb-sync.js';
 import type { ReleaseChange, TrackedGame } from '../../../api/_lib/models.js';
 
 const now = Date.parse('2026-11-12T11:00:00Z');
@@ -24,6 +32,7 @@ const synced = (extra: Partial<SyncedFields> = {}): SyncedFields => ({
   releasePrecision: 'day',
   releaseLabel: '19 Nov 2026',
   igdbSyncedAt: now,
+  cancelled: false,
   ...extra,
 });
 
@@ -83,5 +92,46 @@ describe('release date history', () => {
     expect(history).toHaveLength(12);
     expect(history[0].label).toBe('old 1');
     expect(history.at(-1)?.label).toBe('26 May 2026');
+  });
+});
+
+describe('cancelled games', () => {
+  it('copies IGDB’s cancelled status', () => {
+    expect(syncedFields({ id: 1, name: 'Mudang', game_status: 6 }, 'ps5').cancelled).toBe(true);
+    expect(syncedFields({ id: 1, name: 'Mudang' }, 'ps5').cancelled).toBe(false);
+    expect(syncedFields({ id: 1, name: 'Mudang', game_status: 0 }, 'ps5').cancelled).toBe(false);
+  });
+
+  it('counts a cancellation, or its reversal, as a change', () => {
+    const game = {
+      name: 'Game',
+      coverId: null,
+      releaseDate: '2026-11-19',
+      releaseLabel: '19 Nov 2026',
+    };
+    expect(syncChanged(game, synced())).toBe(false);
+    expect(syncChanged(game, synced({ cancelled: true }))).toBe(true);
+    expect(syncChanged({ ...game, cancelled: true }, synced({ cancelled: false }))).toBe(true);
+    expect(syncChanged({ ...game, cancelled: true }, synced({ cancelled: true }))).toBe(false);
+  });
+
+  it('notifies only when a Wishlist game turns cancelled', () => {
+    expect(newlyCancelled({ status: 'wishlist' }, { cancelled: true })).toBe(true);
+    expect(newlyCancelled({ status: 'wishlist', cancelled: true }, { cancelled: true })).toBe(
+      false,
+    );
+    expect(newlyCancelled({ status: 'backlog' }, { cancelled: true })).toBe(false);
+    expect(newlyCancelled({ status: 'wishlist', cancelled: true }, { cancelled: false })).toBe(
+      false,
+    );
+  });
+
+  it('says which game was cancelled and where it went', () => {
+    expect(cancelledNotice({ igdbId: 7, name: 'Mudang' })).toEqual({
+      title: 'Mudang was cancelled',
+      body: 'It’s moved to the bottom of your Wishlist, under Cancelled.',
+      url: '/game/7',
+      tag: 'cancelled-7',
+    });
   });
 });

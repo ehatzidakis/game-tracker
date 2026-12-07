@@ -17,6 +17,7 @@ export const SYNC_FIELDS = [
   'release_dates.date_format',
   'release_dates.release_region',
   'release_dates.human',
+  'game_status',
 ].join(', ');
 
 export interface IgdbSyncGame {
@@ -28,6 +29,8 @@ export interface IgdbSyncGame {
   involved_companies?: { company?: { name: string }; developer?: boolean }[];
   platforms?: (number | { id: number })[];
   release_dates?: IgdbReleaseDate[];
+  /** 6 = cancelled. */
+  game_status?: number;
 }
 
 export type SyncedFields = Pick<
@@ -42,6 +45,7 @@ export type SyncedFields = Pick<
   | 'releasePrecision'
   | 'releaseLabel'
   | 'igdbSyncedAt'
+  | 'cancelled'
 >;
 
 export function releaseDatesOf(game: IgdbSyncGame): ReleaseDateInfo[] {
@@ -65,8 +69,12 @@ export function syncedFields(
     releasePrecision: release.precision,
     releaseLabel: release.label,
     igdbSyncedAt: now,
+    cancelled: game.game_status === CANCELLED,
   };
 }
+
+/** IGDB's game status for a game its makers cancelled. */
+const CANCELLED = 6;
 
 type Dated = Pick<TrackedGame, 'releaseDate' | 'releaseLabel'>;
 
@@ -98,5 +106,41 @@ export function syncUpdate(
   return {
     ...synced,
     releaseHistory: [...(game.releaseHistory ?? []), before].slice(-MAX_RELEASE_HISTORY),
+  };
+}
+
+/** True when IGDB's copy differs from the stored one: name, cover, date, or cancelled or not. */
+export function syncChanged(
+  game: Pick<TrackedGame, 'name' | 'coverId' | 'releaseDate' | 'releaseLabel' | 'cancelled'>,
+  synced: SyncedFields,
+): boolean {
+  return (
+    synced.name !== game.name ||
+    synced.coverId !== game.coverId ||
+    releaseMoved(game, synced) ||
+    !!game.cancelled !== !!synced.cancelled
+  );
+}
+
+/** A Wishlist game IGDB now says was cancelled: its owner is told once. */
+export function newlyCancelled(
+  game: Pick<TrackedGame, 'status' | 'cancelled'>,
+  synced: Pick<SyncedFields, 'cancelled'>,
+): boolean {
+  return game.status === 'wishlist' && !game.cancelled && !!synced.cancelled;
+}
+
+/** The notification for a cancelled Wishlist game, opening its page. */
+export function cancelledNotice(game: Pick<TrackedGame, 'igdbId' | 'name'>): {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+} {
+  return {
+    title: `${game.name} was cancelled`,
+    body: 'It’s moved to the bottom of your Wishlist, under Cancelled.',
+    url: `/game/${game.igdbId}`,
+    tag: `cancelled-${game.igdbId}`,
   };
 }
