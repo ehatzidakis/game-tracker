@@ -14,7 +14,8 @@ import { LibraryTabsPage } from './library-tabs';
 
 const ROW = 44;
 
-function render(libraryTabs?: LibraryTab[]) {
+/** `lateSave`: the saved order comes back a moment later, as Firestore's snapshot does. */
+function render(libraryTabs?: LibraryTab[], { lateSave = false } = {}) {
   const settings = signal<UserSettings>({ ...DEFAULT_SETTINGS, libraryTabs });
   const saved: Partial<UserSettings>[] = [];
   TestBed.configureTestingModule({
@@ -26,7 +27,9 @@ function render(libraryTabs?: LibraryTab[]) {
           settings,
           saveSettings: (patch: Partial<UserSettings>) => {
             saved.push(patch);
-            settings.update((s) => ({ ...s, ...patch }));
+            const apply = () => settings.update((s) => ({ ...s, ...patch }));
+            if (lateSave) setTimeout(apply);
+            else apply();
           },
         },
       },
@@ -96,6 +99,33 @@ describe('LibraryTabsPage', () => {
     pointer(1, 'pointermove', 100);
     pointer(1, 'pointerup', 100);
     expect(saved).toEqual([]);
+  });
+
+  it('shows a dropped row in its new place at once, before the save comes back', () => {
+    const { pointer, names } = render(undefined, { lateSave: true });
+    pointer(0, 'pointerdown', 100);
+    pointer(0, 'pointermove', 100 + 2.6 * ROW);
+    pointer(0, 'pointerup', 100 + 2.6 * ROW);
+    expect(names()).toEqual(['Wishlist', 'Backlog', 'Shelved', 'Completed', 'Events']);
+  });
+
+  it('keeps focus on the moved tab’s button, once the save comes back', async () => {
+    const { fixture, el } = render(undefined, { lateSave: true });
+    const button = (text: string) =>
+      [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === text)!;
+    button('Move Events up').focus();
+    button('Move Events up').click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 10));
+    fixture.detectChanges();
+    expect(document.activeElement?.textContent?.trim()).toBe('Move Events up');
+    // Moved to the top, it has no Move up any more: focus goes to its Move down.
+    button('Move Wishlist up').focus();
+    button('Move Wishlist up').click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 10));
+    fixture.detectChanges();
+    expect(document.activeElement?.textContent?.trim()).toBe('Move Wishlist down');
   });
 
   it('saves nothing when the drag is cancelled', () => {

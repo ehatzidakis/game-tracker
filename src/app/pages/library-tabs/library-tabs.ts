@@ -1,4 +1,13 @@
-import { Component, computed, ElementRef, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { LucideGripVertical } from '@lucide/angular';
 import { LibraryService } from '../../core/library.service';
 import {
@@ -52,6 +61,7 @@ interface Drag {
             <button
               type="button"
               class="sr-only focus-visible:not-sr-only focus-visible:text-accent"
+              data-dir="up"
               (click)="step(i, -1)"
             >
               Move {{ label }} up
@@ -61,6 +71,7 @@ interface Drag {
             <button
               type="button"
               class="sr-only focus-visible:not-sr-only focus-visible:text-accent"
+              data-dir="down"
               (click)="step(i, 1)"
             >
               Move {{ label }} down
@@ -89,7 +100,13 @@ export class LibraryTabsPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly tabLabel = tabLabel;
 
-  protected readonly order = computed(() => tabOrder(this.library.settings().libraryTabs));
+  private readonly injector = inject(Injector);
+
+  /**
+   * Your order. A move shows here at once; the save comes back from Firestore a moment later
+   * (and an order changed on another phone replaces it).
+   */
+  protected readonly order = linkedSignal(() => tabOrder(this.library.settings().libraryTabs));
   protected readonly drag = signal<Drag | null>(null);
 
   /** Where the drag would drop the row now. */
@@ -142,15 +159,23 @@ export class LibraryTabsPage {
   protected step(i: number, by: -1 | 1): void {
     const tab = this.order()[i];
     this.save(moveTab(this.order(), i, i + by));
-    queueMicrotask(() => {
-      const row = this.host.nativeElement.querySelector(`li[data-tab="${tab}"]`);
-      const buttons = [...(row?.querySelectorAll('button') ?? [])];
-      (buttons.find((b) => b.textContent!.includes(by < 0 ? 'up' : 'down')) ?? buttons[0])?.focus();
-    });
+    // Once the row is drawn in its new place: the same button, or its other one at an end.
+    afterNextRender(
+      () => {
+        const row = this.host.nativeElement.querySelector(`li[data-tab="${tab}"]`);
+        const dir = by < 0 ? 'up' : 'down';
+        (
+          row?.querySelector<HTMLElement>(`button[data-dir="${dir}"]`) ??
+          row?.querySelector<HTMLElement>('button[data-dir]')
+        )?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Saved to your account at once; the Library then opens on the new first tab. */
   private save(order: LibraryTab[]): void {
+    this.order.set(order);
     this.library.saveSettings({ libraryTabs: order });
     forgetLibraryTab();
   }
