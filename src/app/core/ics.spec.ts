@@ -91,3 +91,25 @@ describe('buildCalendar', () => {
     expect(lines).toContain('URL:https://nintendo.com/direct');
   });
 });
+
+describe('buildCalendar with a cancelled game', () => {
+  it('leaves cancelled games out of the feed', () => {
+    const ics = buildCalendar(
+      [
+        { ...base, igdbId: 1, name: 'Kept', releaseDate: '2027-01-20', releasePrecision: 'day' },
+        {
+          ...base,
+          igdbId: 2,
+          name: 'Mudang',
+          releaseDate: '2027-01-10',
+          releasePrecision: 'day',
+          cancelled: true,
+        },
+      ] as unknown as TrackedGame[],
+      'https://example.app',
+      Date.UTC(2026, 11, 7, 12),
+    );
+    expect(ics).toContain('SUMMARY:🎮 Kept');
+    expect(ics).not.toContain('Mudang');
+  });
+});

@@ -40,7 +40,7 @@ function stamp(ms: number): string {
 
 /**
  * One all-day event per game with an exact release day. Vague dates ("Q3 2027") are left out
- * until IGDB has a real day; the daily refresh then adds them. Gaming events go in at their
+ * until IGDB has a real day; the daily refresh then adds them; cancelled games never. Gaming events go in at their
  * time (in UTC, so calendar apps show them in your own time zone), archived ones included.
  */
 export function buildCalendar(
@@ -63,7 +63,10 @@ export function buildCalendar(
   ];
 
   const dated = games
-    .filter((g) => g.releasePrecision === 'day' && g.releaseDate && g.status !== 'completed')
+    .filter(
+      (g) =>
+        g.releasePrecision === 'day' && g.releaseDate && g.status !== 'completed' && !g.cancelled,
+    )
     .sort((a, b) => a.releaseDate!.localeCompare(b.releaseDate!));
 
   for (const game of dated) {

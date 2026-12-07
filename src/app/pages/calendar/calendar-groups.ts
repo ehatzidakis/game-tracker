@@ -68,7 +68,7 @@ export function nextReleaseIds(games: readonly TrackedGame[], today: string): Re
   let day: string | null = null;
   let ids = new Set<number>();
   for (const g of games) {
-    if (g.status === 'completed' || g.status === 'shelved') continue;
+    if (g.status === 'completed' || g.status === 'shelved' || g.cancelled) continue;
     if (g.releasePrecision !== 'day' || !g.releaseDate || g.releaseDate < today) continue;
     if (day === null || g.releaseDate < day) {
       day = g.releaseDate;
@@ -89,7 +89,7 @@ const gameItem = (game: TrackedGame): CalendarItem => ({
 /**
  * Upcoming games in calendar order: exact dates by month (a game stays until the day it comes
  * out and is gone the day after; it's in the Library all along), then vague dates
- * by year ("Later in 2027"), then TBA. Completed and shelved games are left out.
+ * by year ("Later in 2027"), then TBA. Completed, shelved and cancelled games are left out.
  * Gaming events join the months on the day they start, each before that day's games, until
  * they're over (the Library's Events tab has them too, and keeps them). Archived ones are left out.
  */
@@ -100,7 +100,10 @@ export function calendarGroups(
   dateOf: (ms: number) => string = localDate,
   now = Date.now(),
 ): CalendarGroup[] {
-  const relevant = games.filter((g) => g.status !== 'completed' && g.status !== 'shelved');
+  // Cancelled games never come out: they're only in the Wishlist's Cancelled group.
+  const relevant = games.filter(
+    (g) => g.status !== 'completed' && g.status !== 'shelved' && !g.cancelled,
+  );
   const byDate = (a: TrackedGame, b: TrackedGame) =>
     (a.releaseDate ?? '').localeCompare(b.releaseDate ?? '') || a.name.localeCompare(b.name);
 

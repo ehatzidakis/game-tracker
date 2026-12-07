@@ -34,6 +34,12 @@ function game(
 }
 
 describe('calendarGroups', () => {
+  it('leaves cancelled games out', () => {
+    const cancelled = { ...game(1, '2027-01-10', 'day'), cancelled: true };
+    const groups = calendarGroups([cancelled, game(2, '2027-01-20', 'day')], '2026-12-07');
+    expect(ids(groups).flatMap(([, items]) => items)).toEqual([2]);
+  });
+
   it('orders months, later, TBA, leaving out games already out', () => {
     const groups = calendarGroups(
       [
@@ -109,6 +115,13 @@ describe('vagueDate', () => {
 });
 
 describe('nextReleaseIds', () => {
+  it('skips a cancelled game for the next release', () => {
+    const cancelled = { ...game(1, '2027-01-10', 'day'), cancelled: true };
+    expect([...nextReleaseIds([cancelled, game(2, '2027-01-20', 'day')], '2026-12-07')]).toEqual([
+      2,
+    ]);
+  });
+
   it('is the earliest exact day from today, leaving out released, vague and finished games', () => {
     const games = [
       game(1, '2026-11-10', 'day'), // already out
@@ -146,7 +159,8 @@ describe('vagueDateWithYear', () => {
 });
 
 describe('calendarBrowseOrder', () => {
-  const game = (igdbId: number) => ({ type: 'game', id: `g${igdbId}`, game: { igdbId } as TrackedGame }) as const;
+  const game = (igdbId: number) =>
+    ({ type: 'game', id: `g${igdbId}`, game: { igdbId } as TrackedGame }) as const;
   const event = { type: 'event', id: 'e', event: {} as GamingEvent, date: '2026-12-01' } as const;
   it('is the games in calendar order, skipping events and folded months', () => {
     const groups: CalendarGroup[] = [
