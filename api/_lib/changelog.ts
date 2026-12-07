@@ -20,6 +20,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-07-library-tab-order',
+    date: '2026-12-07',
+    // Shipped without a notification, at the user's request.
+    silent: true,
+    title: 'Put your Library’s tabs in your order',
+    summary: 'Choose the order of the Library’s tabs, and which one it opens on.',
+    items: [
+      'Settings → Library → Tab order: drag the tabs into the order you like.',
+      'The Library opens on your first tab.',
+    ],
+  },
+  {
     id: '2026-12-07-library-scores',
     date: '2026-12-07',
     // Shipped without a notification, at the user's request.
