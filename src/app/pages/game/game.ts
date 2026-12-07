@@ -217,7 +217,12 @@ export class GamePage {
   protected readonly heroUrl = computed(() => heroUrlOf(this.details.data()));
 
   /** The release for your platform (or your default platform if the game isn't added yet). */
+  /** Its makers cancelled it (IGDB's game status 6): "Cancelled" where the date would be. */
+  protected readonly cancelled = computed(
+    () => this.tracked()?.cancelled ?? this.details.data()?.game_status === 6,
+  );
   protected readonly release = computed<Release>(() => {
+    if (this.cancelled()) return { date: null, precision: 'tbd', label: 'Cancelled' };
     const t = this.tracked();
     if (t) return { date: t.releaseDate, precision: t.releasePrecision, label: t.releaseLabel };
     const d = this.details.data();

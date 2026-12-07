@@ -408,7 +408,13 @@ describe('GamePage', () => {
     expect(el.textContent).not.toContain('Last played');
   });
   const sold = (soldFor: number | null) =>
-    tracked({ status: 'completed', releaseDate: '2020-01-01', completion: 'main', sold: true, soldFor });
+    tracked({
+      status: 'completed',
+      releaseDate: '2020-01-01',
+      completion: 'main',
+      sold: true,
+      soldFor,
+    });
   it('shows a sold game and what it went for', async () => {
     const { el } = await render(sold(25));
     expect(stats(el, 'Purchase')).toEqual(['Digital / Copy', '€25.00 / Sold for']);
@@ -512,6 +518,13 @@ describe('GamePage', () => {
     sheet2.finish({ status: 'backlog', pricePaid: 59.99 });
     await Promise.resolve();
     expect(edits).toEqual([{ status: 'backlog' }, { pricePaid: 59.99 }]);
+  });
+  it('says Cancelled instead of the date for a cancelled game', async () => {
+    const { el } = await render(tracked({ cancelled: true }));
+    const header = el.querySelector('header')!.textContent!;
+    expect(header).toContain('Cancelled');
+    expect(header).not.toContain('1 Mar 2099');
+    expect(header).not.toMatch(/in \d+ days/);
   });
   it('keeps a pre-ordered game on the wishlist', async () => {
     const { el } = await render(tracked({ status: 'wishlist', preordered: true, pricePaid: 80 }));
