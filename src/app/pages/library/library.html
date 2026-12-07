@@ -21,7 +21,7 @@
   } @else {
     <!-- Status filter, as an iOS segmented control. -->
     <div class="segmented mt-3" role="tablist" aria-label="Status">
-      @for (s of tabs; track s.key) {
+      @for (s of tabs(); track s.key) {
         <button
           type="button"
           role="tab"

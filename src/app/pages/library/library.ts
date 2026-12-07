@@ -68,6 +68,14 @@ import {
   splitEvents,
   type Sort,
 } from './library-sort';
+import {
+  openingTab,
+  rememberedLibraryTab,
+  rememberLibraryTab,
+  tabLabel,
+  tabOrder,
+  type LibraryTab,
+} from './library-tabs';
 import { PinnedTop } from '../../shared/pinned-top';
 import { SheetPicker } from '../../shared/sheet-picker';
 import { TabTitle } from '../../shared/tab-title';
@@ -123,7 +131,7 @@ const sortsFor = (tab: Status): SortOption[] =>
   );
 
 /** The four game tabs, plus the gaming events in your calendar (to come, then over). */
-type Tab = Status | 'events';
+type Tab = LibraryTab;
 
 const EVENT_DATE = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -134,11 +142,6 @@ const EVENT_DATE = new Intl.DateTimeFormat('en-GB', {
 /** Bump to reset everyone's remembered sorts to the defaults (2: per-tab defaults, 2026-11-08). */
 const SORT_KEY = 'library.sort.v2';
 
-/**
- * The tab you're on, kept while the app is open (so coming back from a game keeps it).
- * The app always opens on Completed.
- */
-let currentTab: Tab = 'completed';
 /** What's in the search field, kept while the app is open (so coming back from a game keeps it). */
 let currentQuery = '';
 /** Completed tab showing only Platinum games, kept while the app is open. */
@@ -203,11 +206,18 @@ export class LibraryPage {
   /** Settings → Game names: hidden, what's under them moves onto the covers. */
   protected readonly names = inject(NamesService);
   private readonly openCritic = inject(OpenCriticService);
-  protected readonly tabs: { key: Tab; label: string }[] = [
-    ...LIBRARY_TABS.map((key) => ({ key, label: statusLabel(key) })),
-    { key: 'events', label: 'Events' },
-  ];
-  protected readonly tab = signal<Tab>(currentTab);
+  /** In your order (Settings → Library → Tab order). */
+  protected readonly tabs = computed(() =>
+    tabOrder(this.library.settings().libraryTabs).map((key) => ({ key, label: tabLabel(key) })),
+  );
+  /** The tab you picked while the app is open; until then, the first in your order. */
+  private readonly chosenTab = signal<Tab | null>(rememberedLibraryTab());
+  protected readonly tab = computed(() =>
+    openingTab(
+      this.chosenTab(),
+      this.tabs().map((t) => t.key),
+    ),
+  );
   /** The Events tab lists gaming events instead of games. */
   protected readonly showEvents = computed(() => this.tab() === 'events');
   /** The game tab you're on (Completed while you're on Events, where it isn't used). */
@@ -255,7 +265,11 @@ export class LibraryPage {
    */
   protected readonly eventGroups = computed(() => {
     const upcoming = this.upcomingEvents();
-    const archived = sortEvents(this.splitEvents().archived, this.eventSort(), this.eventReversed());
+    const archived = sortEvents(
+      this.splitEvents().archived,
+      this.eventSort(),
+      this.eventReversed(),
+    );
     const main: { key: string; title: string | null; events: GamingEvent[]; dim?: boolean }[] =
       this.eventSort() === 'year'
         ? [
@@ -313,14 +327,12 @@ export class LibraryPage {
     ) as Record<Status, Sort>,
   );
   protected readonly sort = computed(() => this.sortByTab()[this.filter()]);
-  protected readonly sortLabel = computed(
-    () => {
-      const s: { label: string; short?: string } | undefined = this.sorts().find(
-        (s) => s.key === this.sort(),
-      );
-      return s?.short ?? s?.label ?? '';
-    },
-  );
+  protected readonly sortLabel = computed(() => {
+    const s: { label: string; short?: string } | undefined = this.sorts().find(
+      (s) => s.key === this.sort(),
+    );
+    return s?.short ?? s?.label ?? '';
+  });
   /** Each tab remembers whether its order is flipped, too. */
   private readonly reversedTabs = signal<ReadonlySet<Status>>(
     new Set(
@@ -465,7 +477,10 @@ export class LibraryPage {
   protected hltbLabel(hltb: CoverHltb): string {
     const [main, extra, all] = hltb.cells;
     const times = `HowLongToBeat: main story ${main}, main plus extra ${extra}, completionist ${all} hours`;
-    const yours = [hltb.platinum ? 'Platinum' : '', hltb.mine ? `you played ${hltb.mine} hours` : '']
+    const yours = [
+      hltb.platinum ? 'Platinum' : '',
+      hltb.mine ? `you played ${hltb.mine} hours` : '',
+    ]
       .filter(Boolean)
       .join(', ');
     return yours ? `${times}; ${yours}` : times;
@@ -499,7 +514,10 @@ export class LibraryPage {
 
   /** What a screen reader says for the badge with your time: "Platinum, 34h 21m played". */
   protected clockLabel(game: TrackedGame): string {
-    return [isPlatinum(game) ? 'Platinum' : '', game.hoursPlayed ? `${formatPlaytime(game.hoursPlayed)} played` : '']
+    return [
+      isPlatinum(game) ? 'Platinum' : '',
+      game.hoursPlayed ? `${formatPlaytime(game.hoursPlayed)} played` : '',
+    ]
       .filter(Boolean)
       .join(', ');
   }
@@ -532,8 +550,8 @@ export class LibraryPage {
   }
 
   protected setFilter(tab: Tab): void {
-    this.tab.set(tab);
-    currentTab = tab;
+    this.chosenTab.set(tab);
+    rememberLibraryTab(tab);
   }
 
   protected setSort(event: Event): void {
