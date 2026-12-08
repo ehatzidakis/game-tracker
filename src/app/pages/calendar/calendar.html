@@ -106,8 +106,8 @@
   @if (cardView() && groups().length) {
     <!-- Cards like the Library's, three or four a row, all in one grid in calendar order (no
          month headers: each date says its month, and its year when it isn't this one). A game:
-         pre-ordered top left, its release alert top right, how long until it's out bottom left
-         (blue for the next one); under it, its name, then the date and Owned / Playing / DLC. An
+         pre-ordered top left; top right, how long until it's out (blue for the next one) with its
+         release alert under it; under the card, its name, then the date and Owned / Playing / DLC. An
          event: its logo and how long until it starts; under it, its name, day and time. With names
          hidden (Settings), what's under a card is on its foot instead. -->
     @let dense = columns() === '4';
@@ -129,16 +129,15 @@
                   [kind]="event.kind"
                   [iconSize]="dense ? 40 : 56"
                 />
+                <!-- Top right, as on a game's cover: how long until it starts. -->
+                @if (eventBadge(item.date); as left) {
+                  <span
+                    class="num absolute top-1.5 right-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                    aria-hidden="true"
+                    >{{ left }}</span
+                  >
+                }
                 <div class="cover-bottom" aria-hidden="true">
-                  <div class="cover-badges">
-                    @if (eventBadge(item.date); as left) {
-                      <span
-                        class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
-                        aria-hidden="true"
-                        >{{ left }}</span
-                      >
-                    }
-                  </div>
                   @if (!names.shown()) {
                     <div class="cover-foot">
                       @if (!event.logoId) {
@@ -197,26 +196,33 @@
                     <app-preorder-icon [size]="dense ? 13 : 15" />
                   </span>
                 }
-                @if (game.notify) {
-                  <span
-                    class="absolute top-1.5 right-1.5 grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
-                    [class]="dense ? 'size-6' : 'size-7'"
+                <!-- Top right, in the same spot on every card: how long until it's out, then
+                     the release-alert bell under it (alone in the corner without a countdown).
+                     Beside each other they don't fit a 4-a-row card at 360px. -->
+                @let c = countdown(game);
+                @if (c || game.notify) {
+                  <div
+                    class="absolute top-1.5 right-1.5 flex flex-col items-end gap-1"
                     aria-hidden="true"
                   >
-                    <svg lucideBell [size]="dense ? 13 : 15" [strokeWidth]="2"></svg>
-                  </span>
-                }
-                <div class="cover-bottom" aria-hidden="true">
-                  <div class="cover-badges">
-                    @if (countdown(game); as c) {
+                    @if (c) {
                       <span
-                        class="num absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                        class="num rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
                         [class.text-accent]="nextIds().has(game.igdbId)"
-                        aria-hidden="true"
                         >{{ badge(c) }}</span
                       >
                     }
+                    @if (game.notify) {
+                      <span
+                        class="grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
+                        [class]="dense ? 'size-6' : 'size-7'"
+                      >
+                        <svg lucideBell [size]="dense ? 13 : 15" [strokeWidth]="2"></svg>
+                      </span>
+                    }
                   </div>
+                }
+                <div class="cover-bottom" aria-hidden="true">
                   @if (!names.shown()) {
                     <div class="cover-foot">
                       <p>{{ cardDate(game) }}</p>
