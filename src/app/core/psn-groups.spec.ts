@@ -221,6 +221,68 @@ describe('a game with two trophy lists (PS4 and PS5)', () => {
     expect(dlcGroupIn(village(), 10, [picked])?.list.listId).toBe('P5');
   });
 
+  it('keeps a pick on the list it was picked on', () => {
+    // Picked on PS4, though it got further on PS5.
+    const picked = {
+      ...shadows,
+      trophyGroupId: '001',
+      trophyGroupList: 'P4',
+      trophyGroupBy: 'manual' as const,
+    };
+    const found = dlcGroupIn(village(2, 13), 10, [picked]);
+    expect(found?.list.listId).toBe('P4');
+    expect(found?.group.earned.bronze).toBe(2);
+  });
+
+  it('lands a pick only on its own list when the ids mean different groups', () => {
+    // On PS5, "001" is another add-on: the pick on PS4 mustn't claim it there.
+    const ps5 = village(2, 13);
+    ps5.otherLists![0].groups = [
+      group('default', 'Game', 0, null),
+      group('001', 'Something else', 13, 900),
+    ];
+    const picked = {
+      ...shadows,
+      name: 'Nothing alike',
+      trophyGroupId: '001',
+      trophyGroupList: 'P4',
+      trophyGroupBy: 'manual' as const,
+    };
+    expect(groupOwners(ps5.otherLists![0].groups!, [picked], 'P5').size).toBe(0);
+    expect(groupOwners(ps5.groups!, [picked], 'P4').get('001')).toBe(10);
+  });
+
+  it('matches a picked DLC by name on its other lists', () => {
+    const picked = {
+      ...shadows,
+      trophyGroupId: '001',
+      trophyGroupList: 'P4',
+      trophyGroupBy: 'manual' as const,
+    };
+    const ps5Groups = village().otherLists![0].groups!;
+    expect(groupOwners(ps5Groups, [picked], 'P5').get('001')).toBe(10);
+  });
+
+  it('falls back to the furthest list when the picked list is gone', () => {
+    const picked = {
+      ...shadows,
+      trophyGroupId: '001',
+      trophyGroupList: 'GONE',
+      trophyGroupBy: 'manual' as const,
+    };
+    expect(dlcGroupIn(village(), 10, [picked])?.list.listId).toBe('P5');
+  });
+
+  it('keeps None on every list', () => {
+    const none = {
+      ...shadows,
+      trophyGroupId: null,
+      trophyGroupList: null,
+      trophyGroupBy: 'manual' as const,
+    };
+    expect(dlcGroupIn(village(), 10, [none])).toBeNull();
+  });
+
   it('dates the DLC by the list it’s on', () => {
     const main = {
       igdbId: 1,

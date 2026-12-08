@@ -225,7 +225,7 @@ export function psnUpdates(
     if (content(data) !== content(game.playstation)) update.playstation = data;
     // Dated by its last trophy (its own groups, not its DLC's), unless you set the date.
     const byTrophies = groups
-      ? baseFinishedAt(groups, groupOwners(groups, dlcOf(game.igdbId)))
+      ? baseFinishedAt(groups, groupOwners(groups, dlcOf(game.igdbId), shown?.npCommunicationId))
       : null;
     const trophyDate = trophyCompletedAt(game, byTrophies);
     if (trophyDate !== null) update.completedAt = trophyDate;

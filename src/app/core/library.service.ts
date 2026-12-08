@@ -50,6 +50,7 @@ export type GameEdits = Partial<
     | 'completedAt'
     | 'completedAtManual'
     | 'trophyGroupId'
+    | 'trophyGroupList'
     | 'trophyGroupBy'
     | 'copy'
     | 'physical'

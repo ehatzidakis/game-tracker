@@ -51,23 +51,29 @@ export function matchesDlc(
 
 type Claimant = Pick<
   TrackedGame,
-  'igdbId' | 'name' | 'parentName' | 'trophyGroupId' | 'trophyGroupBy'
+  'igdbId' | 'name' | 'parentName' | 'trophyGroupId' | 'trophyGroupBy' | 'trophyGroupList'
 >;
 
+/** A pick made on another list than `listId`: it doesn't hold there. */
+const pickedElsewhere = (dlc: Claimant, listId: string | undefined) =>
+  !!listId && !!dlc.trophyGroupId && !!dlc.trophyGroupList && dlc.trophyGroupList !== listId;
+
 /**
- * Which DLC each add-on group is (group id → DLC's IGDB id). Your picks first ("None" takes
- * nothing), then name matches; a group goes to one DLC (the longer name, then the lower id) and a
- * DLC takes one group. The base game's group is never a DLC's.
+ * Which DLC each add-on group of a list is (group id → DLC's IGDB id). Your picks first ("None"
+ * takes nothing; a pick made on another list than `listId` is left out there, and that DLC is
+ * matched by name), then name matches; a group goes to one DLC (the longer name, then the lower
+ * id) and a DLC takes one group. The base game's group is never a DLC's.
  */
 export function groupOwners(
   groups: readonly TrophyGroupData[],
   dlcs: readonly Claimant[],
+  listId?: string,
 ): Map<string, number> {
   const owners = new Map<string, number>();
   const ids = new Set(groups.map((g) => g.id));
   const placed = new Set<number>();
   for (const dlc of dlcs) {
-    if (dlc.trophyGroupBy !== 'manual') continue;
+    if (dlc.trophyGroupBy !== 'manual' || pickedElsewhere(dlc, listId)) continue;
     placed.add(dlc.igdbId);
     const id = dlc.trophyGroupId;
     if (id && id !== BASE && ids.has(id) && !owners.has(id)) owners.set(id, dlc.igdbId);
@@ -91,9 +97,10 @@ export function groupOwners(
 const total = (c: TrophyCounts) => c.bronze + c.silver + c.gold + c.platinum;
 
 /**
- * A DLC's trophy group and the list it's in: of its main game's lists (the one shown, then the
- * others), the one where its group (groupOwners, so your pick by id on every list) has the most
- * earned; on a tie the earlier one, so the list shown wins. Null without one.
+ * A DLC's trophy group and the list it's in. Picked on a list that's still there: that group on
+ * that list. Otherwise, of its main game's lists (the one shown, then the others), the one where
+ * its group (groupOwners) has the most earned; on a tie the earlier one, so the list shown wins.
+ * Null without one.
  */
 export function dlcGroupIn(
   main: PlaystationData,
@@ -101,10 +108,17 @@ export function dlcGroupIn(
   dlcs: readonly Claimant[],
 ): { group: TrophyGroupData; list: TrophyProgress } | null {
   const lists = [{ trophies: main.trophies, groups: main.groups }, ...(main.otherLists ?? [])];
+  const pick = dlcs.find((d) => d.igdbId === dlcId);
+  const pickedOn = lists.find(
+    (l) =>
+      pick?.trophyGroupBy === 'manual' &&
+      !!pick.trophyGroupList &&
+      l.trophies?.listId === pick.trophyGroupList,
+  );
   let best: { group: TrophyGroupData; list: TrophyProgress } | null = null;
-  for (const list of lists) {
+  for (const list of pickedOn ? [pickedOn] : lists) {
     if (!list.trophies || !list.groups?.length) continue;
-    const owners = groupOwners(list.groups, dlcs);
+    const owners = groupOwners(list.groups, dlcs, list.trophies.listId);
     const group = list.groups.find((g) => owners.get(g.id) === dlcId);
     if (group && (!best || total(group.earned) > total(best.group.earned))) {
       best = { group, list: list.trophies };
@@ -197,6 +211,7 @@ export function trophyDateOf(game: TrackedGame, library: readonly TrackedGame[])
       groupOwners(
         own,
         library.filter((g) => g.parentId === game.igdbId),
+        game.playstation?.trophies?.listId,
       ),
     );
   }

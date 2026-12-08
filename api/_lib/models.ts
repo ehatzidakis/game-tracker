@@ -209,6 +209,11 @@ export interface TrackedGame {
    * 'manual' means "None". Without a pick, the sync matches a group by name.
    */
   trophyGroupId?: string | null;
+  /**
+   * The id of the list (NPWR…) the group was picked on: the pick holds on that list only (from
+   * 2026-12-08; earlier picks have none and hold by id on every list).
+   */
+  trophyGroupList?: string | null;
   trophyGroupBy?: 'manual';
 
   // Milliseconds since 1970, or null.
