@@ -2,6 +2,7 @@ import type { GamingEvent, TrackedGame } from '../../../../api/_lib/models.js';
 import {
   browseOrder,
   compareBy,
+  countedHours,
   EVENT_SORTS,
   eventYearGroups,
   sortEvents,
@@ -536,5 +537,36 @@ describe('cancelled Wishlist games', () => {
 
   it('keeps other sorts ungrouped without cancelled games', () => {
     expect(groupByYear('wishlist', 'name', [game('A', {}), game('B', {})], today)).toBeNull();
+  });
+});
+
+describe('hours in Completed’s year totals', () => {
+  const psn = (hours: number) => ({
+    hoursPlayed: hours,
+    playstation: {
+      playSeconds: hours * 3600,
+      firstPlayedAt: null,
+      lastPlayedAt: null,
+      trophies: null,
+      syncedAt: 0,
+    },
+  });
+  const main = game('Doom', { igdbId: 1, status: 'completed', completedAt: 100, ...psn(100) });
+  const dlc = (igdbId: number, completedAt: number, extra: Partial<TrackedGame> = psn(100)) =>
+    game(`DLC ${igdbId}`, { igdbId, parentId: 1, status: 'completed', completedAt, ...extra });
+
+  it('counts a DLC’s PlayStation time once, with its main game or its first-completed DLC', () => {
+    const first = dlc(2, 200);
+    const later = dlc(3, 300);
+    // With its main game in Completed, the DLC adds nothing.
+    expect(countedHours([main, first], [main, first])).toBe(100);
+    // Without it, the DLC carries the time.
+    expect(countedHours([first], [first])).toBe(100);
+    // Two such DLC in different years: only the one completed first carries it.
+    expect(countedHours([first], [first, later])).toBe(100);
+    expect(countedHours([later], [first, later])).toBe(0);
+    // Hours typed in for a DLC (not PlayStation's) are its own.
+    const typed = dlc(4, 400, { hoursPlayed: 5 });
+    expect(countedHours([main, typed], [main, typed])).toBe(105);
   });
 });

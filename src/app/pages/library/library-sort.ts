@@ -142,6 +142,39 @@ export interface YearGroup {
  *   that isn't grouped, the rest go above it in one group without a title.
  * Other tabs and sorts aren't grouped (null).
  */
+/**
+ * Hours played across some of the Completed games (a year's group), counting PlayStation's time
+ * once: a DLC's PlayStation time is its main game's (PlayStation can't split it), so it adds
+ * nothing when its main game is in Completed, and otherwise only the DLC completed first (of
+ * those of that main game in Completed) adds it. Hours typed in for a DLC are its own.
+ */
+export function countedHours(
+  group: readonly TrackedGame[],
+  completed: readonly TrackedGame[],
+): number {
+  const completedIds = new Set(completed.map((g) => g.igdbId));
+  const carrier = new Map<number, TrackedGame>();
+  for (const g of completed) {
+    if (g.parentId == null || !(g.playstation?.playSeconds ?? 0)) continue;
+    const had = carrier.get(g.parentId);
+    const earlier =
+      !had ||
+      (g.completedAt ?? Infinity) < (had.completedAt ?? Infinity) ||
+      ((g.completedAt ?? Infinity) === (had.completedAt ?? Infinity) && g.igdbId < had.igdbId);
+    if (earlier) carrier.set(g.parentId, g);
+  }
+  let sum = 0;
+  for (const g of group) {
+    const fromPsn = g.parentId != null && (g.playstation?.playSeconds ?? 0) > 0;
+    if (fromPsn) {
+      if (completedIds.has(g.parentId!)) continue;
+      if (carrier.get(g.parentId!)?.igdbId !== g.igdbId) continue;
+    }
+    sum += g.hoursPlayed ?? 0;
+  }
+  return sum;
+}
+
 export function groupByYear(
   tab: Status,
   sort: Sort,

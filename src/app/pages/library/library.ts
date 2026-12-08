@@ -67,6 +67,7 @@ import {
   searchLibrary,
   splitEvents,
   type Sort,
+  countedHours,
 } from './library-sort';
 import {
   openingTab,
@@ -342,7 +343,7 @@ export class LibraryPage {
     ),
   );
   protected readonly reversed = computed(() => this.reversedTabs().has(this.filter()));
-  /** Games and wishlisted DLC; owned DLC shows on its main game's page instead. */
+  /** Every game in the Library, DLC included. */
   private readonly listed = computed(() => this.library.games().filter(shownInLibrary));
 
   /**
@@ -437,8 +438,12 @@ export class LibraryPage {
   /** Hours played across a year's completed games, rounded: "4 in 2026 · 120 h". */
   protected groupHours(games: readonly TrackedGame[]): number {
     if (this.filter() !== 'completed') return 0;
-    return Math.round(games.reduce((sum, g) => sum + (g.hoursPlayed ?? 0), 0));
+    return Math.round(countedHours(games, this.completedGames()));
   }
+  /** Every game in Completed, for counting a DLC's PlayStation time once. */
+  private readonly completedGames = computed(() =>
+    this.listed().filter((g) => g.status === 'completed'),
+  );
   /** Cards a row: 3, or 4 (smaller, same details), remembered on this device. */
   protected readonly columns = signal(remembered<'3' | '4'>('library-columns', '3', ['3', '4']));
   protected toggleColumns(): void {
