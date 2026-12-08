@@ -8,7 +8,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { LucideCheck } from '@lucide/angular';
-import { COMPLETIONS, STATUSES, type Completion, type Status } from '../../../api/_lib/models.js';
+import {
+  STATUSES,
+  type Completion,
+  type Status,
+  completionsFor,
+} from '../../../api/_lib/models.js';
 
 export interface Choice<T extends string> {
   key: T;
@@ -72,18 +77,20 @@ export class ChoiceSheet {
   }
 
   /** How far you got, asked whenever a game becomes Completed. */
-  completion(name: string): Promise<Completion | null> {
-    return this.choose(['How far did you get in ', name, '?'], COMPLETIONS);
+  /** How far you got; a DLC has no Platinum. */
+  completion(name: string, dlc = false): Promise<Completion | null> {
+    return this.choose(['How far did you get in ', name, '?'], completionsFor(dlc));
   }
 
   /** Which list a new game goes in, plus how far you got if that's Completed. */
   async addTo(
     name: string,
     suggested: Status,
+    dlc = false,
   ): Promise<{ status: Status; completion: Completion | null } | null> {
     const status = await this.choose(['Add ', name, ' to…'], STATUSES, suggested);
     if (status !== 'completed') return status && { status, completion: null };
-    const completion = await this.completion(name);
+    const completion = await this.completion(name, dlc);
     return completion && { status, completion };
   }
 

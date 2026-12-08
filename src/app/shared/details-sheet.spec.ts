@@ -1,6 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import type { TrackedGame } from '../../../api/_lib/models.js';
-import { DetailsSheet, DetailsSheetOutlet, type SheetResult } from './details-sheet';
+import {
+  DetailsSheet,
+  DetailsSheetOutlet,
+  type SheetResult,
+  type StatusEdit,
+} from './details-sheet';
 
 const game = {
   igdbId: 7,
@@ -14,7 +19,7 @@ const game = {
 } as unknown as TrackedGame;
 
 /** The "Edit my data" sheet, open on a game, with Completed picked. */
-async function open(initial: Partial<TrackedGame> = {}) {
+async function open(initial: Partial<TrackedGame> = {}, edit: Partial<StatusEdit> = {}) {
   // jsdom has no modal dialogs or scrolling.
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.setAttribute('open', '');
@@ -33,7 +38,14 @@ async function open(initial: Partial<TrackedGame> = {}) {
       { purchase: true, hours: false, completed: true },
       '2026-11-28',
       [],
-      { status: 'completed', rating: null, released: true, hoursFromPsn: true, preordered: false },
+      {
+        status: 'completed',
+        rating: null,
+        released: true,
+        hoursFromPsn: true,
+        preordered: false,
+        ...edit,
+      },
     )
     .then((r) => (result = r));
   fixture.detectChanges();
@@ -53,6 +65,58 @@ async function open(initial: Partial<TrackedGame> = {}) {
 }
 
 describe('DetailsSheetOutlet', () => {
+  describe('the Completed date', () => {
+    const done = Date.parse('2026-03-10T20:00:00Z');
+    const dateField = (el: HTMLElement) =>
+      el.querySelector('input[name="completedOn"]') as HTMLInputElement;
+
+    it('shows when it was completed, and a changed day is saved as set by you', async () => {
+      const { el, save, result } = await open({ completion: 'main', completedAt: done });
+      expect(dateField(el).value).toBe('2026-03-10');
+      dateField(el).value = '2026-03-12';
+      save();
+      await Promise.resolve();
+      expect(result()).toMatchObject({
+        completedAt: Date.parse('2026-03-12T12:00:00Z'),
+        completedAtManual: true,
+      });
+    });
+
+    it('saves nothing about the date when it wasn’t changed', async () => {
+      const { save, result } = await open({ completion: 'main', completedAt: done });
+      save();
+      await Promise.resolve();
+      expect(result()!.completedAt).toBeUndefined();
+      expect(result()!.completedAtManual).toBeUndefined();
+    });
+
+    it('says where the date came from, and puts yours back in step with PlayStation', async () => {
+      const fromTrophies = await open(
+        { completion: 'main', completedAt: done },
+        { trophyDated: true },
+      );
+      expect(fromTrophies.el.textContent).toContain('From your PlayStation trophies');
+      TestBed.resetTestingModule();
+
+      const yours = await open(
+        { completion: 'main', completedAt: done },
+        { trophyDated: true, completedAtManual: true },
+      );
+      expect(yours.el.textContent).toContain('Set by you');
+      yours.click(yours.button('Use PlayStation’s date'));
+      yours.save();
+      await Promise.resolve();
+      expect(yours.result()!.completedAtManual).toBe(false);
+      expect(yours.result()!.completedAt).toBeUndefined();
+    });
+
+    it('offers DLC no Platinum in How far you got', async () => {
+      const { el } = await open({ completion: 'main', completedAt: done }, { dlc: true });
+      const choices = [...el.querySelectorAll('[aria-labelledby="sheet-completion-label"] button')];
+      expect(choices.map((b) => b.textContent?.trim())).toEqual(['Main story', 'Main + sides']);
+    });
+  });
+
   it('says why Save did nothing, by the Save button, and marks the field to fix', async () => {
     const { el, save, click, button, result } = await open();
     save();
@@ -89,9 +153,9 @@ describe('DetailsSheetOutlet', () => {
     click(button('Digital'));
     expect(soldRow()).toBeNull();
     click(button('Physical'));
-    expect(el.querySelector('[aria-labelledby="sheet-sold-label"]')!.getAttribute('aria-checked')).toBe(
-      'false',
-    );
+    expect(
+      el.querySelector('[aria-labelledby="sheet-sold-label"]')!.getAttribute('aria-checked'),
+    ).toBe('false');
   });
 
   it('still shows Sold for a game marked sold before it had to be physical', async () => {
@@ -106,7 +170,9 @@ describe('DetailsSheetOutlet', () => {
     expect(labels.findIndex((t) => t.startsWith('Rating'))).toBeLessThan(copyAt);
     expect(labels.findIndex((t) => t.startsWith('Price'))).toBe(copyAt + 1);
     // Nothing picked yet (you haven't said).
-    expect(el.querySelector('[aria-labelledby="sheet-copy-label"] [aria-checked="true"]')).toBeNull();
+    expect(
+      el.querySelector('[aria-labelledby="sheet-copy-label"] [aria-checked="true"]'),
+    ).toBeNull();
 
     click(button('Digital'));
     save();

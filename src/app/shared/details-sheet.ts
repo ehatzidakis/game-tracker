@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import {
-  COMPLETIONS,
+  completionsFor,
   COPY_TYPES,
   notBought,
   copyOf,
@@ -55,6 +55,8 @@ export type { OwnScores };
  * when they changed.
  */
 export type SheetResult = Partial<MyData> & {
+  /** The Completed date was changed (true) or put back in step with PlayStation (false). */
+  completedAtManual?: boolean;
   status?: Status;
   rating?: number | null;
   scores?: OwnScores;
@@ -74,13 +76,22 @@ export interface StatusEdit {
   preordered: boolean;
   /** The statuses offered (all of them when missing). */
   statuses?: readonly Status[];
+  /** A DLC: How far you got has no Platinum. */
+  dlc?: boolean;
+  /** You set the completion date: it says so, with a way back to PlayStation's. */
+  completedAtManual?: boolean;
+  /** The date comes from PlayStation trophies (while it isn't yours). */
+  trophyDated?: boolean;
 }
 
 /** Which fields the sheet asks for. */
 export interface SheetFields {
   purchase: boolean;
   hours: boolean;
-  /** How far you got (the completed date isn't edited: it's set when you complete it). */
+  /**
+   * How far you got, and (for a game already Completed, in "Edit my data") the Completed date:
+   * set when you complete it, kept in step with PlayStation trophies until you change it.
+   */
   completed: boolean;
 }
 
@@ -363,7 +374,7 @@ export function parsePrice(text: string): number | null | undefined {
                   >How far you got</span
                 >
                 <div class="segmented" role="radiogroup" aria-labelledby="sheet-completion-label">
-                  @for (c of completions; track c.key) {
+                  @for (c of completions(); track c.key) {
                     <button
                       type="button"
                       role="radio"
@@ -375,8 +386,38 @@ export function parsePrice(text: string): number | null | undefined {
                   }
                 </div>
               </div>
-              <!-- No "Completed on": it's the day you marked the game Completed (or, synced from
-                   PlayStation, the day you earned the Platinum). -->
+              <!-- Completed on: for a game already Completed (marking one Completed dates it).
+                   Kept in step with PlayStation trophies until you change it. -->
+              @if (req.statusEdit && req.initial.completedAt != null) {
+                <label class="row">
+                  <span class="flex-1">Completed on</span>
+                  <input
+                    name="completedOn"
+                    type="date"
+                    class="num rounded-lg bg-pressed px-2.5 py-1 text-[17px] outline-none scheme-dark"
+                    [value]="completedDay()"
+                    [max]="req.today"
+                  />
+                </label>
+                @if (dateYours()) {
+                  <p class="row py-2! text-[13px] leading-4.5 text-muted">
+                    <span class="flex-1">Set by you</span>
+                    @if (req.statusEdit.trophyDated) {
+                      <button
+                        type="button"
+                        class="text-accent active:opacity-60"
+                        (click)="backToPsn.set(true)"
+                      >
+                        Use PlayStation’s date
+                      </button>
+                    }
+                  </p>
+                } @else if (req.statusEdit.trophyDated) {
+                  <p class="row py-2! text-[13px] leading-4.5 text-muted">
+                    From your PlayStation trophies
+                  </p>
+                }
+              }
               @if (req.statusEdit) {
                 <!-- Slide along the bar (or tap), 1 to 10 in half points. -->
                 @let shown = ratingPreview() ?? rating();
@@ -535,7 +576,11 @@ export function parsePrice(text: string): number | null | undefined {
               <h3 class="px-4 pt-3 pb-1 text-[13px] leading-4.5 text-muted">Scores</h3>
               @if (extras?.scores; as scores) {
                 <!-- Each score, then how many it's from (shown as the card's caption). -->
-                <label class="row" data-field="critic" [class.field-invalid]="err.field() === 'critic'">
+                <label
+                  class="row"
+                  data-field="critic"
+                  [class.field-invalid]="err.field() === 'critic'"
+                >
                   <span class="flex-1">Critic score</span>
                   <span class="flex items-baseline gap-0.5">
                     <input
@@ -551,7 +596,11 @@ export function parsePrice(text: string): number | null | undefined {
                     <span class="text-muted">/100</span>
                   </span>
                 </label>
-                <label class="row" data-field="critics" [class.field-invalid]="err.field() === 'critics'">
+                <label
+                  class="row"
+                  data-field="critics"
+                  [class.field-invalid]="err.field() === 'critics'"
+                >
                   <span class="flex-1">Critics</span>
                   <span class="flex items-baseline gap-0.5">
                     <input
@@ -567,7 +616,11 @@ export function parsePrice(text: string): number | null | undefined {
                     <span class="text-muted">&nbsp;critics</span>
                   </span>
                 </label>
-                <label class="row" data-field="players" [class.field-invalid]="err.field() === 'players'">
+                <label
+                  class="row"
+                  data-field="players"
+                  [class.field-invalid]="err.field() === 'players'"
+                >
                   <span class="flex-1">User score</span>
                   <span class="flex items-baseline gap-0.5">
                     <input
@@ -583,7 +636,11 @@ export function parsePrice(text: string): number | null | undefined {
                     <span class="text-muted">/100</span>
                   </span>
                 </label>
-                <label class="row" data-field="users" [class.field-invalid]="err.field() === 'users'">
+                <label
+                  class="row"
+                  data-field="users"
+                  [class.field-invalid]="err.field() === 'users'"
+                >
                   <span class="flex-1">Users</span>
                   <span class="flex items-baseline gap-0.5">
                     <input
@@ -720,7 +777,21 @@ export class DetailsSheetOutlet {
   protected readonly copy = signal<CopyType | null>(null);
   protected readonly sold = signal(false);
   protected readonly completion = signal<Completion | null>(null);
-  protected readonly completions = COMPLETIONS;
+  /** How far you got: a DLC has no Platinum. */
+  protected readonly completions = computed(() =>
+    completionsFor(!!this.sheet.request()?.statusEdit?.dlc),
+  );
+  /** "Use PlayStation's date" was tapped: the date goes back in step with your trophies. */
+  protected readonly backToPsn = signal(false);
+  /** The Completed date is yours (and not being put back). */
+  protected readonly dateYours = computed(
+    () => !!this.sheet.request()?.statusEdit?.completedAtManual && !this.backToPsn(),
+  );
+  /** The Completed date as the date field shows it, in this phone's time zone. */
+  protected readonly completedDay = computed(() => {
+    const at = this.sheet.request()?.initial.completedAt;
+    return at == null ? '' : localDay(at);
+  });
   protected readonly statuses = STATUSES;
   protected statusesFor(edit: StatusEdit): typeof STATUSES {
     return edit.statuses ? STATUSES.filter((s) => edit.statuses!.includes(s.key)) : STATUSES;
@@ -772,6 +843,7 @@ export class DetailsSheetOutlet {
         this.copy.set(copyOf(req.initial));
         this.sold.set(!!req.initial.sold);
         this.completion.set(req.initial.completion ?? null);
+        this.backToPsn.set(false);
         this.status.set(req.statusEdit?.status ?? null);
         this.rating.set(req.statusEdit?.rating ?? null);
         this.ratingPreview.set(null);
@@ -827,6 +899,15 @@ export class DetailsSheetOutlet {
     if (fields.completed) {
       data.completion = this.completion() ?? req.initial.completion ?? null;
       if (req.statusEdit) data.rating = this.rating();
+      if (this.backToPsn()) {
+        data.completedAtManual = false;
+      } else if (req.statusEdit && req.initial.completedAt != null) {
+        const day = field('completedOn');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(day) && day !== this.completedDay()) {
+          data.completedAt = Date.parse(`${day}T12:00:00Z`);
+          data.completedAtManual = true;
+        }
+      }
     }
     if (fields.purchase) {
       const price = parsePrice(field('price'));
@@ -887,4 +968,11 @@ export class DetailsSheetOutlet {
   protected onBackdropClick(event: MouseEvent): void {
     if (event.target === this.dialog().nativeElement) this.sheet.finish(null);
   }
+}
+
+/** "2026-03-10": the day of a time, in this phone's time zone, as a date field shows it. */
+function localDay(ms: number): string {
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
