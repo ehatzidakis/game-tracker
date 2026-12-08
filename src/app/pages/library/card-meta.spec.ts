@@ -41,18 +41,15 @@ describe('what a Library card says besides the name', () => {
     expect(cardMeta(game({ status: 'backlog', releaseDate: '2020-01-01' }), options)).toBeNull();
   });
 
-  it('a sold game: Sold', () => {
-    expect(cardMeta(game({ rating: 9, sold: true }), options)).toEqual({
-      sold: true,
-      text: null,
-      accent: false,
-      dim: false,
-    });
+  it('leaves Sold to the cover, so a sold game alone has no foot', () => {
+    expect(cardMeta(game({ rating: 9, sold: true }), options)).toBeNull();
+    const meta = cardMeta(game({ status: 'backlog', playing: true, sold: true }), options);
+    expect(meta).toMatchObject({ text: 'Playing', accent: true });
+    expect('sold' in meta!).toBe(false);
   });
 
   it('while searching: the list it’s in', () => {
     expect(cardMeta(game({ rating: 9 }), { ...options, searching: true })).toEqual({
-      sold: false,
       text: 'Completed',
       accent: false,
       dim: false,
@@ -62,7 +59,6 @@ describe('what a Library card says besides the name', () => {
   it('says Cancelled, greyed, for a cancelled Wishlist game', () => {
     const cancelled = game({ status: 'wishlist', ...soon, cancelled: true });
     expect(cardMeta(cancelled, { ...options, nextIds: new Set([1]) })).toEqual({
-      sold: false,
       text: 'Cancelled',
       accent: false,
       dim: true,

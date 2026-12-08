@@ -449,127 +449,141 @@
                  colour, even without a time), or over the logo without a completion style.
                  Otherwise your time played in a badge of its own (Completed, Shelved, and Backlog
                  games you're playing), a Platinum's trophy left of it or alone without a time; or Pre-ordered, only while it's on the Wishlist (a
-                 pre-order that's out is just a game you own). DLC says so with its copy icon, top right. -->
+                 pre-order that's out is just a game you own). DLC says so with its copy icon, top right.
+                 A sold game says "Sold" in a small badge stacked right above, so the badge below
+                 stays in the same spot on every card. -->
             @let hltb = coverHltb(game);
             @let clock = !hltb && showsPlaytime(game) ? coverPlaytime(game.hoursPlayed) : '';
             @let platinum = isPlatinum(game);
+            <!-- Too wide for the cover (three-digit times): compact HowLongToBeat, with the logo
+                 up beside your time, where there's room for it, and smaller figures if need be. -->
+            @let fit = hltb ? hltbFit(hltb, coverWidth(), dense) : null;
             <div class="cover-bottom">
               <div class="cover-badges">
-                @if (hltb) {
-                  @let row = hltb.mine || hltb.platinum ? 2 : 1;
-                  <!-- Too wide for the cover (three-digit times): compact, with the logo up beside
-                       your time, where there's room for it, and smaller figures if need be. -->
-                  @let fit = hltbFit(hltb, coverWidth(), dense);
-                  @let first = fit.compact ? 1 : 2;
-                  <span
-                    class="num absolute grid items-center justify-items-center gap-y-0.75 rounded-[5px] bg-badge py-0.75 leading-none font-semibold tracking-normal"
-                    [class]="
-                      fit.compact
-                        ? 'bottom-1 left-1 grid-cols-[repeat(5,auto)] px-0.75'
-                        : dense
-                          ? 'bottom-1.5 left-1.5 grid-cols-[repeat(6,auto)] pr-1.5 pl-1'
-                          : 'bottom-1.5 left-1.5 grid-cols-[repeat(6,auto)] pr-1.5 pl-1.25'
-                    "
-                    [style.font-size.px]="fit.size"
-                    [style.column-gap.px]="fit.gap"
-                    [attr.aria-label]="hltbLabel(hltb)"
-                  >
-                    @if (row === 2) {
-                      <!-- Compact, your time never widens its column: the Platinum reaches left
+                <div
+                  class="absolute flex flex-col items-start gap-1"
+                  [class]="fit?.compact ? 'bottom-1 left-1' : 'bottom-1.5 left-1.5'"
+                >
+                  @if (game.sold) {
+                    <span
+                      class="rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                      >Sold</span
+                    >
+                  }
+                  @if (hltb && fit) {
+                    @let row = hltb.mine || hltb.platinum ? 2 : 1;
+                    @let first = fit.compact ? 1 : 2;
+                    <span
+                      class="num grid items-center justify-items-center gap-y-0.75 rounded-[5px] bg-badge py-0.75 leading-none font-semibold tracking-normal"
+                      [class]="
+                        fit.compact
+                          ? 'grid-cols-[repeat(5,auto)] px-0.75'
+                          : dense
+                            ? 'grid-cols-[repeat(6,auto)] pr-1.5 pl-1'
+                            : 'grid-cols-[repeat(6,auto)] pr-1.5 pl-1.25'
+                      "
+                      [style.font-size.px]="fit.size"
+                      [style.column-gap.px]="fit.gap"
+                      [attr.aria-label]="hltbLabel(hltb)"
+                    >
+                      @if (row === 2) {
+                        <!-- Compact, your time never widens its column: the Platinum reaches left
                            from the end, and one that compares with nothing follows the logo. -->
-                      <span
-                        class="row-start-1 flex items-center gap-0.5 text-accent-raised"
-                        [class]="
-                          !fit.compact
-                            ? ''
-                            : hltb.mineColumn === 1
-                              ? 'ml-2.5 justify-self-start'
-                              : hltb.platinum
-                                ? 'w-0 justify-end justify-self-end'
-                                : ''
-                        "
-                        [style.grid-column]="
-                          !fit.compact
-                            ? hltb.mineColumn
-                            : hltb.mineColumn === 1
-                              ? '1 / -1'
-                              : hltb.mineColumn - 1
-                        "
-                        aria-hidden="true"
-                      >
-                        @if (hltb.platinum) {
-                          <svg
-                            lucideTrophy
-                            class="trophy-platinum block shrink-0"
-                            [size]="dense ? 9 : 10"
-                            [strokeWidth]="2.5"
-                          ></svg>
-                        }
-                        <span>{{ hltb.mine }}</span>
-                      </span>
-                    }
-                    @if (!fit.compact || (row === 2 && hltb.mineColumn !== 2)) {
-                      <img
-                        src="icons/hltb.png"
-                        alt=""
-                        class="col-start-1 max-w-none shrink-0 rounded-[2px]"
-                        [class]="
-                          fit.compact ? 'size-2 justify-self-start' : dense ? 'size-2.5' : 'size-3'
-                        "
-                        [style.grid-row]="fit.compact ? 1 : row"
-                      />
-                    }
-                    @for (hours of hltb.cells; track $index) {
-                      @if (!$first) {
                         <span
-                          class="h-2.25 w-px bg-white/30"
-                          [style.grid-row]="row"
-                          [style.grid-column]="$index * 2 + first - 1"
+                          class="row-start-1 flex items-center gap-0.5 text-accent-raised"
+                          [class]="
+                            !fit.compact
+                              ? ''
+                              : hltb.mineColumn === 1
+                                ? 'ml-2.5 justify-self-start'
+                                : hltb.platinum
+                                  ? 'w-0 justify-end justify-self-end'
+                                  : ''
+                          "
+                          [style.grid-column]="
+                            !fit.compact
+                              ? hltb.mineColumn
+                              : hltb.mineColumn === 1
+                                ? '1 / -1'
+                                : hltb.mineColumn - 1
+                          "
                           aria-hidden="true"
-                        ></span>
+                        >
+                          @if (hltb.platinum) {
+                            <svg
+                              lucideTrophy
+                              class="trophy-platinum block shrink-0"
+                              [size]="dense ? 9 : 10"
+                              [strokeWidth]="2.5"
+                            ></svg>
+                          }
+                          <span>{{ hltb.mine }}</span>
+                        </span>
                       }
-                      <span
-                        [style.grid-row]="row"
-                        [style.grid-column]="$index * 2 + first"
-                        aria-hidden="true"
-                        >{{ hours }}</span
-                      >
-                    }
-                  </span>
-                } @else if (clock || platinum) {
-                  <span
-                    class="num absolute bottom-1.5 left-1.5 flex min-h-4.25 items-center gap-0.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
-                    role="img"
-                    [attr.aria-label]="clockLabel(game)"
-                  >
-                    @if (platinum) {
-                      <svg
-                        lucideTrophy
-                        class="trophy-platinum block shrink-0"
-                        [size]="dense ? 9 : 10"
-                        [strokeWidth]="2.5"
-                      ></svg>
-                    }
-                    @if (clock) {
-                      <span>{{ clock }}</span>
-                    }
-                  </span>
-                } @else if (
-                  game.preordered && game.status === 'wishlist' && countdown(game) !== null
-                ) {
-                  <span
-                    class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
-                  >
-                    Pre-ordered
-                  </span>
-                }
+                      @if (!fit.compact || (row === 2 && hltb.mineColumn !== 2)) {
+                        <img
+                          src="icons/hltb.png"
+                          alt=""
+                          class="col-start-1 max-w-none shrink-0 rounded-[2px]"
+                          [class]="
+                            fit.compact
+                              ? 'size-2 justify-self-start'
+                              : dense
+                                ? 'size-2.5'
+                                : 'size-3'
+                          "
+                          [style.grid-row]="fit.compact ? 1 : row"
+                        />
+                      }
+                      @for (hours of hltb.cells; track $index) {
+                        @if (!$first) {
+                          <span
+                            class="h-2.25 w-px bg-white/30"
+                            [style.grid-row]="row"
+                            [style.grid-column]="$index * 2 + first - 1"
+                            aria-hidden="true"
+                          ></span>
+                        }
+                        <span
+                          [style.grid-row]="row"
+                          [style.grid-column]="$index * 2 + first"
+                          aria-hidden="true"
+                          >{{ hours }}</span
+                        >
+                      }
+                    </span>
+                  } @else if (clock || platinum) {
+                    <span
+                      class="num flex min-h-4.25 items-center gap-0.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                      role="img"
+                      [attr.aria-label]="clockLabel(game)"
+                    >
+                      @if (platinum) {
+                        <svg
+                          lucideTrophy
+                          class="trophy-platinum block shrink-0"
+                          [size]="dense ? 9 : 10"
+                          [strokeWidth]="2.5"
+                        ></svg>
+                      }
+                      @if (clock) {
+                        <span>{{ clock }}</span>
+                      }
+                    </span>
+                  } @else if (
+                    game.preordered && game.status === 'wishlist' && countdown(game) !== null
+                  ) {
+                    <span
+                      class="rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                    >
+                      Pre-ordered
+                    </span>
+                  }
+                </div>
               </div>
               @if (!names.shown() && meta) {
                 <div class="cover-foot">
                   <p class="flex items-center gap-1">
-                    @if (meta.sold) {
-                      <span class="shrink-0 rounded-[4px] bg-white/20 px-1">Sold</span>
-                    }
                     @if (meta.text) {
                       <span class="min-w-0 truncate" [class.text-accent-raised]="meta.accent">{{
                         meta.text
@@ -590,11 +604,6 @@
             <p
               class="num mt-0.5 flex items-center gap-1 text-[12px] leading-4 tracking-normal text-muted"
             >
-              @if (meta?.sold) {
-                <span class="shrink-0 rounded-[4px] bg-fill px-1 font-semibold text-label"
-                  >Sold</span
-                >
-              }
               @if (meta?.text) {
                 <!-- Playing: the time played is on the cover. -->
                 <span [class.text-accent]="meta?.accent">{{ meta?.text }}</span>

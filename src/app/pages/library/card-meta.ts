@@ -1,9 +1,11 @@
 import { statusLabel, type TrackedGame } from '../../../../api/_lib/models.js';
 import { countdown, today as todayNow } from '../../core/dates';
 
-/** What a Library card says besides the name: under it, or on the cover's foot without names. */
+/**
+ * What a Library card says besides the name: under it, or on the cover's foot without names.
+ * Sold isn't here: it's a badge on the cover, right above the playtime.
+ */
 export interface CardMeta {
-  sold: boolean;
   /** The countdown or release date, "Playing", or its list while searching. (DLC: its copy icon.) */
   text: string | null;
   /** The text in the accent: the next release, or a game you're playing. */
@@ -22,7 +24,7 @@ export interface CardMetaOptions {
 
 /** Null when there's nothing to say, so no empty foot is drawn. */
 export function cardMeta(game: TrackedGame, o: CardMetaOptions): CardMeta | null {
-  const meta: CardMeta = { sold: !!game.sold, text: null, accent: false, dim: false };
+  const meta: CardMeta = { text: null, accent: false, dim: false };
   const next = o.nextIds.has(game.igdbId);
   if (o.searching) {
     meta.text = statusLabel(game.status);
@@ -36,7 +38,7 @@ export function cardMeta(game: TrackedGame, o: CardMetaOptions): CardMeta | null
     meta.text = game.playing ? 'Playing' : countdown(game, o.today ?? todayNow());
     meta.accent = !!game.playing || next;
   }
-  return meta.sold || meta.text ? meta : null;
+  return meta.text ? meta : null;
 }
 
 /**
