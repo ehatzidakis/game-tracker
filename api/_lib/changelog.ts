@@ -20,6 +20,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-08-owned-dlc',
+    date: '2026-12-08',
+    title: 'DLC you own is a game of its own',
+    summary:
+      'DLC you own gets its own card in your Library, and Completed dates follow your trophies.',
+    items: [
+      'DLC you own shows in Backlog, Shelved and Completed, and you play, rate and date it like any game.',
+      'A DLC shows its main game’s PlayStation time, counted once in your Completed totals.',
+      'Completed dates follow your last trophy: a game’s own trophies, a DLC’s its own. Some dates may move once after the next sync.',
+      'Set a Completed date yourself in Edit my data and it stays put; Use PlayStation’s date puts it back.',
+      'If a DLC’s trophies aren’t found by name, pick them on its page.',
+    ],
+  },
+  {
     id: '2026-12-07-cancelled-wishlist',
     date: '2026-12-07',
     title: 'Cancelled games leave your Wishlist’s line-up',

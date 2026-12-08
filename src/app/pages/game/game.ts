@@ -81,7 +81,7 @@ import {
   type OwnScores,
   type SheetFields,
 } from '../../shared/details-sheet';
-import { FitWidth, Grow } from '../../shared/fit-content';
+import { Grow } from '../../shared/fit-content';
 import { ScoreRing } from '../../shared/score-ring';
 
 /** IGDB game types counted as remakes and remasters in a series (remake, remaster, expanded). */
@@ -109,7 +109,6 @@ interface Stat {
     Cover,
     NgTemplateOutlet,
     RouterLink,
-    FitWidth,
     Grow,
     ScoreRing,
     LucideStar,
