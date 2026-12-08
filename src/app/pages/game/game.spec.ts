@@ -681,6 +681,11 @@ describe('GamePage', () => {
     expect(edits).toEqual([{ trophyGroupId: '002', trophyGroupBy: 'manual' }]);
   });
 
+  it('shows a DLC’s copy as DLC', async () => {
+    const { el } = await render(ownedDlc({ pricePaid: 9.99 }), dlcDetails);
+    expect(stats(el, 'Purchase')).toContain('DLC / Copy');
+  });
+
   it('tells you to add the main game when a DLC you own can’t get PlayStation data', async () => {
     const note = 'Add Test Game to your Library to get its PlayStation time and trophies.';
     const linked = async (others: TrackedGame[]) => {

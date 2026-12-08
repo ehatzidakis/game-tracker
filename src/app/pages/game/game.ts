@@ -29,7 +29,7 @@ import {
   type TrophyCounts,
   MAX_PLAYING,
   completionLabel,
-  COPY_TYPES,
+  copyLabel,
   copyOf,
   HLTB_TIMES,
   isDlc,
@@ -368,7 +368,7 @@ export class GamePage {
     const copy = copyOf(t);
     if (stats.length || copy || t.sold) {
       const type = copy ?? 'digital';
-      stats.push({ value: COPY_TYPES.find((c) => c.key === type)!.label, caption: 'Copy' });
+      stats.push({ value: copyLabel(type), caption: 'Copy' });
     }
     // Sold, for how much ("–" when no amount was given).
     if (t.sold) {

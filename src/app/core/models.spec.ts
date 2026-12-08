@@ -1,12 +1,26 @@
 import {
   COMPLETIONS,
+  COPY_TYPES,
   completedOn,
+  copyLabel,
+  copyOf,
   completionsFor,
   normalizeGame,
   preorderArrived,
   shownInLibrary,
   type TrackedGame,
 } from '../../../api/_lib/models.js';
+
+describe('a game’s copy', () => {
+  it('makes every DLC the DLC kind, whatever was saved', () => {
+    expect(copyOf({ parentId: 1 })).toBe('dlc');
+    expect(copyOf({ parentId: 1, copy: 'physical' })).toBe('dlc');
+    expect(copyOf({ copy: 'digital' })).toBe('digital');
+    expect(copyLabel('dlc')).toBe('DLC');
+    expect(copyLabel('rent')).toBe('Rent');
+    expect(COPY_TYPES.map((c) => c.key)).not.toContain('dlc');
+  });
+});
 
 describe('shownInLibrary', () => {
   it('lists games and DLC alike, owned or not', () => {

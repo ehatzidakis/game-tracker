@@ -12,7 +12,8 @@ import { isReleased } from '../../core/dates';
 import { searchable, titleMatcher } from '../../core/title-search';
 
 /** Which copies a tab shows: everything, or only discs, downloads, subscription or rented games. */
-export type CopyFilter = 'all' | 'physical' | 'digital' | 'subscription' | 'rent';
+/** A copy kind to show only, or all. DLC is every DLC (since 2026-12-08). */
+export type CopyFilter = 'all' | 'physical' | 'digital' | 'subscription' | 'rent' | 'dlc';
 
 /** The owned tabs, where physical or digital means something. */
 export const COPY_TABS: readonly Status[] = ['completed', 'backlog', 'shelved'];
@@ -21,6 +22,7 @@ export function matchesCopy(game: TrackedGame, copy: CopyFilter): boolean {
   if (copy === 'all') return true;
   const type = copyOf(game);
   // Digital: also games whose copy you haven't said (most are downloads), as before copy types.
+  // DLC is its own kind, so it's never Digital.
   if (copy === 'digital') return type === 'digital' || type === null;
   return type === copy;
 }

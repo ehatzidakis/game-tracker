@@ -48,8 +48,9 @@ export function completionLabel(completion: Completion | null | undefined): stri
 /**
  * How you have a game: on disc, as a download, in a subscription (PS Plus, Game Pass…), or rented
  * (most likely borrowed from a friend; disc or download doesn't matter, since it isn't yours).
+ * DLC is its own kind (since 2026-12-08): every DLC is, worked out from it being DLC, never picked.
  */
-export type CopyType = 'physical' | 'digital' | 'subscription' | 'rent';
+export type CopyType = 'physical' | 'digital' | 'subscription' | 'rent' | 'dlc';
 
 export const COPY_TYPES: readonly { key: CopyType; label: string }[] = [
   { key: 'physical', label: 'Physical' },
@@ -58,16 +59,27 @@ export const COPY_TYPES: readonly { key: CopyType; label: string }[] = [
   { key: 'rent', label: 'Rent' },
 ];
 
+/** A copy's name: the picker's label, or "DLC". */
+export function copyLabel(copy: CopyType): string {
+  return copy === 'dlc' ? 'DLC' : (COPY_TYPES.find((c) => c.key === copy)?.label ?? '');
+}
+
 /** Copies you didn't buy: no price, store or date, and never on a pre-order. */
 export function notBought(copy: CopyType | null): boolean {
   return copy === 'subscription' || copy === 'rent';
 }
 
 /**
- * A game's copy, or null if you haven't said. Games saved before `copy` existed (2026-11-28) only
- * have `physical`: true reads as Physical; false was the switch left off, which says nothing.
+ * A game's copy, or null if you haven't said. Every DLC is DLC, whatever was saved. Games saved
+ * before `copy` existed (2026-11-28) only have `physical`: true reads as Physical; false was the
+ * switch left off, which says nothing.
  */
-export function copyOf(game: { copy?: CopyType | null; physical?: boolean }): CopyType | null {
+export function copyOf(game: {
+  copy?: CopyType | null;
+  physical?: boolean;
+  parentId?: number | null;
+}): CopyType | null {
+  if (game.parentId != null) return 'dlc';
   return game.copy ?? (game.physical ? 'physical' : null);
 }
 

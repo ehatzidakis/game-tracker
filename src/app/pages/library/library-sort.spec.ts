@@ -238,6 +238,15 @@ describe('physical, digital, subscription and rented copies', () => {
     expect(all.filter((g) => matchesCopy(g, 'all'))).toHaveLength(6);
     expect(COPY_TABS).toEqual(['completed', 'backlog', 'shelved']);
   });
+
+  it('filters DLC by its own kind, apart from Digital', () => {
+    const dlc = { name: 'DLC', parentId: 1 } as TrackedGame;
+    const unsaid = { name: 'Unsaid' } as TrackedGame;
+    expect(matchesCopy(dlc, 'dlc')).toBe(true);
+    expect(matchesCopy(dlc, 'digital')).toBe(false);
+    expect(matchesCopy(unsaid, 'digital')).toBe(true);
+    expect(matchesCopy(unsaid, 'dlc')).toBe(false);
+  });
 });
 
 describe('sorting past events', () => {

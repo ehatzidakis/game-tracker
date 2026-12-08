@@ -10,6 +10,7 @@ import {
   LucideCoins,
   LucideDisc3,
   LucideHandshake,
+  LucidePuzzle,
   LucideTicket,
   LucideGrid3x3,
   LucideHourglass,
@@ -18,7 +19,7 @@ import {
   LucideTrophy,
 } from '@lucide/angular';
 import {
-  COPY_TYPES,
+  copyLabel,
   copyOf,
   type CopyType,
   eventEnd,
@@ -147,7 +148,7 @@ const SORT_KEY = 'library.sort.v2';
 let currentQuery = '';
 /** Completed tab showing only Platinum games, kept while the app is open. */
 let platinumOnlyNow = false;
-/** Physical or digital copies only (owned tabs), kept while the app is open. */
+/** One copy kind only (owned tabs; DLC included), kept while the app is open. */
 let copyNow: CopyFilter = 'all';
 
 const COPY_OPTIONS: { key: CopyFilter; label: string }[] = [
@@ -156,6 +157,7 @@ const COPY_OPTIONS: { key: CopyFilter; label: string }[] = [
   { key: 'digital', label: 'Digital only' },
   { key: 'subscription', label: 'Subscription only' },
   { key: 'rent', label: 'Rented only' },
+  { key: 'dlc', label: 'DLC only' },
 ];
 /** Year groups you've folded ("completed:2025"), kept while the app is open. */
 const collapsedGroups = new Set<string>();
@@ -189,6 +191,7 @@ const EMPTY: Record<Status, { title: string; text: string }> = {
     LucideCoins,
     LucideDisc3,
     LucideHandshake,
+    LucidePuzzle,
     LucideTicket,
     LucideGrid3x3,
     LucideHourglass,
@@ -422,6 +425,7 @@ export class LibraryPage {
     if (copy !== 'all') {
       if (copy === 'subscription') return 'No subscription games here';
       if (copy === 'rent') return 'No rented games here';
+      if (copy === 'dlc') return 'No DLC here';
       return copy === 'physical' ? 'No physical copies here' : 'No digital copies here';
     }
     return this.onlyPlatinum() ? 'No Platinum games yet' : EMPTY[this.filter()].title;
@@ -529,7 +533,7 @@ export class LibraryPage {
   protected readonly isDlc = isDlc;
   protected readonly copyOf = copyOf;
   protected copyLabel(copy: CopyType): string {
-    return COPY_TYPES.find((c) => c.key === copy)!.label;
+    return copyLabel(copy);
   }
 
   /** Tapping a game hands over the tab's games as shown, so its page swipes through them. */

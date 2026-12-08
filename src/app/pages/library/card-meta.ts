@@ -1,10 +1,10 @@
-import { isDlc, statusLabel, type TrackedGame } from '../../../../api/_lib/models.js';
+import { statusLabel, type TrackedGame } from '../../../../api/_lib/models.js';
 import { countdown, today as todayNow } from '../../core/dates';
 
 /** What a Library card says besides the name: under it, or on the cover's foot without names. */
 export interface CardMeta {
   sold: boolean;
-  /** The countdown or release date, "Playing", or its list while searching; "DLC · " first for owned DLC. */
+  /** The countdown or release date, "Playing", or its list while searching. (DLC: its copy icon.) */
   text: string | null;
   /** The text in the accent: the next release, or a game you're playing. */
   accent: boolean;
@@ -35,10 +35,6 @@ export function cardMeta(game: TrackedGame, o: CardMetaOptions): CardMeta | null
   } else if (game.status === 'backlog') {
     meta.text = game.playing ? 'Playing' : countdown(game, o.today ?? todayNow());
     meta.accent = !!game.playing || next;
-  }
-  // Owned DLC says so (on the Wishlist its badge does).
-  if (isDlc(game) && game.status !== 'wishlist') {
-    meta.text = meta.text ? `DLC · ${meta.text}` : 'DLC';
   }
   return meta.sold || meta.text ? meta : null;
 }

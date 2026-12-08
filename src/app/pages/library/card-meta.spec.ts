@@ -25,16 +25,13 @@ describe('your rating on a Library card', () => {
 });
 
 describe('what a Library card says besides the name', () => {
-  it('an owned DLC says DLC, before whatever else it says', () => {
+  it('says nothing about DLC in the caption: its copy icon does', () => {
     const dlc = { parentId: 9, parentName: 'Main' };
-    expect(cardMeta(game({ ...dlc }), options)?.text).toBe('DLC');
-    expect(cardMeta(game({ ...dlc, status: 'shelved' }), options)?.text).toBe('DLC');
     expect(cardMeta(game({ ...dlc, status: 'backlog', playing: true }), options)?.text).toBe(
-      'DLC · Playing',
+      'Playing',
     );
-    expect(cardMeta(game({ ...dlc }), { ...options, searching: true })?.text).toBe(
-      'DLC · Completed',
-    );
+    expect(cardMeta(game({ ...dlc }), options)).toBeNull();
+    expect(cardMeta(game({ ...dlc }), { ...options, searching: true })?.text).toBe('Completed');
   });
 
   it('a completed game: nothing, rated or not, so no empty foot is drawn', () => {

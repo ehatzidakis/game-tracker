@@ -147,8 +147,8 @@
           </button>
         }
         @if (copyShown()) {
-          <!-- Physical, digital, subscription or rented only: a round button with the real menu laid
-               invisibly on top, showing the copy's icon. -->
+          <!-- Physical, digital, subscription, rented or DLC only: a round button with the real menu
+               laid invisibly on top, showing the copy's icon. -->
           <label
             class="relative grid size-8 shrink-0 place-items-center rounded-full"
             [class]="
@@ -164,6 +164,8 @@
               <svg lucideTicket [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
             } @else if (copy() === 'rent') {
               <svg lucideHandshake [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
+            } @else if (copy() === 'dlc') {
+              <svg lucidePuzzle [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
             } @else {
               <svg lucideDisc3 [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
             }
@@ -372,7 +374,7 @@
           <!-- Games you're playing get a blue outline. -->
           <!-- Top right, your copy: a disc (physical), a cloud (digital), a ticket (a
                subscription's pass) or a handshake (rented from a friend), once you've said
-               which. Sold: still in its list, in full colour, coins in the disc's place (only a
+               which; a puzzle piece on every DLC, Wishlist too (its copy is always DLC). Sold: still in its list, in full colour, coins in the disc's place (only a
                physical copy can be sold) and "Sold" under it. -->
           <app-cover
             [coverId]="game.coverId"
@@ -388,7 +390,7 @@
               >
                 <svg lucideCoins [size]="dense ? 13 : 16" [strokeWidth]="2.25"></svg>
               </span>
-            } @else if (game.status !== 'wishlist' || game.preordered) {
+            } @else if (game.status !== 'wishlist' || game.preordered || isDlc(game)) {
               @let copyType = copyOf(game);
               @if (copyType) {
                 <span
@@ -408,6 +410,9 @@
                     }
                     @case ('rent') {
                       <svg lucideHandshake [size]="dense ? 13 : 16" [strokeWidth]="2"></svg>
+                    }
+                    @case ('dlc') {
+                      <svg lucidePuzzle [size]="dense ? 13 : 16" [strokeWidth]="2"></svg>
                     }
                   }
                 </span>
@@ -441,8 +446,8 @@
                  is HowLongToBeat's Completionist, and its trophy sits there too, in the Platinum
                  colour, even without a time), or over the logo without a completion style.
                  Otherwise your time played in a badge of its own (Completed, Shelved, and Backlog
-                 games you're playing), a Platinum's trophy left of it or alone without a time; or DLC / Pre-ordered, only while it's on the Wishlist (a
-                 pre-order that's out is just a game you own). -->
+                 games you're playing), a Platinum's trophy left of it or alone without a time; or Pre-ordered, only while it's on the Wishlist (a
+                 pre-order that's out is just a game you own). DLC says so with its copy icon, top right. -->
             @let hltb = coverHltb(game);
             @let clock = !hltb && showsPlaytime(game) ? coverPlaytime(game.hoursPlayed) : '';
             @let platinum = isPlatinum(game);
@@ -546,14 +551,6 @@
                     @if (clock) {
                       <span>{{ clock }}</span>
                     }
-                  </span>
-                } @else if (isDlc(game) && game.status === 'wishlist') {
-                  <span
-                    class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
-                  >
-                    {{
-                      game.preordered && game.status === 'wishlist' ? 'DLC · Pre-ordered' : 'DLC'
-                    }}
                   </span>
                 } @else if (
                   game.preordered && game.status === 'wishlist' && countdown(game) !== null
