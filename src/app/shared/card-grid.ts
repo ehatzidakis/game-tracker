@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideChevronDown, LucideChevronRight, LucideTrophy } from '@lucide/angular';
-import { isDlc, statusLabel, type EventKind, type TrackedGame } from '../../../api/_lib/models.js';
+import { statusLabel, type EventKind, type TrackedGame } from '../../../api/_lib/models.js';
 import { NamesService } from '../core/names';
 import { moreCount } from '../core/show-more';
 import { SheetPicker } from './sheet-picker';
@@ -65,7 +65,7 @@ export function eventDateLine(ms: number, now = new Date()): string {
 export function gameMarks(game: TrackedGame | undefined): Pick<GridCard, 'status' | 'platinum'> {
   if (!game) return {};
   return {
-    status: isDlc(game) && game.status === 'backlog' ? 'Owned' : statusLabel(game.status),
+    status: statusLabel(game.status),
     platinum: game.status === 'completed' && game.completion === 'platinum',
   };
 }

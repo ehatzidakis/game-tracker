@@ -36,6 +36,11 @@ export function statusLabel(status: Status): string {
   return STATUSES.find((s) => s.key === status)?.label ?? status;
 }
 
+/** How far you got, as offered: DLC has no Platinum (its trophy group has none). */
+export function completionsFor(dlc: boolean): readonly { key: Completion; label: string }[] {
+  return dlc ? COMPLETIONS.filter((c) => c.key !== 'platinum') : COMPLETIONS;
+}
+
 export function completionLabel(completion: Completion | null | undefined): string | null {
   return COMPLETIONS.find((c) => c.key === completion)?.label ?? null;
 }
@@ -160,10 +165,16 @@ export interface TrackedGame {
   /** HowLongToBeat's times, typed in from its page (it has no API). */
   hltb?: HltbTimes | null;
 
-  // DLC and expansions are stored like games, plus the main game's IGDB ID and name. DLC on your
-  // wishlist shows in Wishlist and the Calendar; owned DLC shows only on the main game's page.
+  // DLC and expansions are stored like games, plus the main game's IGDB ID and name. They show
+  // in the Library like games (owned DLC too, since 2026-12-08) and on the main game's page.
   parentId?: number | null;
   parentName?: string | null;
+  /**
+   * DLC: the main game's trophy group you picked for it on its page; null with trophyGroupBy
+   * 'manual' means "None". Without a pick, the sync matches a group by name.
+   */
+  trophyGroupId?: string | null;
+  trophyGroupBy?: 'manual';
 
   // Milliseconds since 1970, or null.
   addedAt: number;
@@ -171,6 +182,8 @@ export interface TrackedGame {
   startedAt: number | null;
   shelvedAt: number | null;
   completedAt: number | null;
+  /** You set the completion date yourself: the PlayStation sync never moves it. */
+  completedAtManual?: boolean;
   updatedAt: number;
 
   /** Set by the alert job: the release date the alert was sent for, so it's sent once. */
@@ -223,9 +236,9 @@ export function isDlc(game: Pick<TrackedGame, 'parentId'>): boolean {
   return game.parentId != null;
 }
 
-/** Library tabs list games, plus DLC only while it's on your wishlist. */
-export function shownInLibrary(game: Pick<TrackedGame, 'parentId' | 'status'>): boolean {
-  return !isDlc(game) || game.status === 'wishlist';
+/** Library tabs list every game, DLC included (owned DLC too, since 2026-12-08). */
+export function shownInLibrary(_game: Pick<TrackedGame, 'parentId' | 'status'>): boolean {
+  return true;
 }
 
 /** Who holds a gaming event, for its icon: the three platforms, or a showcase (Summer Game Fest, The Game Awards…). */
@@ -358,6 +371,8 @@ export interface TrophyProgress {
   platform: string;
   /** PlayStation's id of the list (NPWR…), for the game's Trophies page. Kept from 2026-11-26. */
   listId?: string;
+  /** DLC: its trophy group in its main game's list. */
+  groupId?: string;
   /** "trophy" for PS4 lists, "trophy2" for PS5 ones: needed to ask for the list's trophies. */
   serviceName?: 'trophy' | 'trophy2';
 }
@@ -370,7 +385,24 @@ export interface PlaystationData {
   firstPlayedAt: number | null;
   lastPlayedAt: number | null;
   trophies: TrophyProgress | null;
+  /** The trophy groups of the list shown (base game, then add-ons), when the sync read them. */
+  groups?: TrophyGroupData[];
+  /** That list's "last updated" when its groups were read: read again only when it moves. */
+  groupsReadFor?: string;
   syncedAt: number;
+}
+
+/** One trophy group of a list (the base game's, an add-on's or an update's), as you have it. */
+export interface TrophyGroupData {
+  /** "default" for the base game, then "001", "002"… */
+  id: string;
+  name: string;
+  earned: TrophyCounts;
+  defined: TrophyCounts;
+  /** 0–100, as PlayStation counts it. */
+  progress: number;
+  /** When a trophy in it was last earned (PlayStation's "last updated"), ms. */
+  lastEarnedAt: number | null;
 }
 
 export interface PsnSyncState {

@@ -2,7 +2,8 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NamesService } from '../core/names';
-import { CardGrid, eventDateLine, type GridCard, type GridFilter } from './card-grid';
+import type { TrackedGame } from '../../../api/_lib/models.js';
+import { CardGrid, eventDateLine, gameMarks, type GridCard, type GridFilter } from './card-grid';
 
 const cards: GridCard[] = Array.from({ length: 23 }, (_, i) => ({
   id: i,
@@ -174,5 +175,14 @@ describe('eventDateLine', () => {
     const now = new Date(2026, 10, 16);
     expect(eventDateLine(new Date(2026, 11, 13).getTime(), now)).toBe('13 Dec');
     expect(eventDateLine(new Date(2024, 11, 13).getTime(), now)).toBe('Dec 2024');
+  });
+});
+
+describe('gameMarks', () => {
+  it('names a DLC’s list like a game’s, not "Owned"', () => {
+    const dlc = (status: TrackedGame['status']) =>
+      ({ igdbId: 2, name: 'DLC', status, parentId: 1 }) as TrackedGame;
+    expect(gameMarks(dlc('backlog')).status).toBe('Backlog');
+    expect(gameMarks(dlc('shelved')).status).toBe('Shelved');
   });
 });

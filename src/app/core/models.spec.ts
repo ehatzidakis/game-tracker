@@ -1,5 +1,7 @@
 import {
+  COMPLETIONS,
   completedOn,
+  completionsFor,
   normalizeGame,
   preorderArrived,
   shownInLibrary,
@@ -7,11 +9,18 @@ import {
 } from '../../../api/_lib/models.js';
 
 describe('shownInLibrary', () => {
-  it('lists games, and DLC only while it is on the wishlist', () => {
+  it('lists games and DLC alike, owned or not', () => {
     expect(shownInLibrary({ status: 'completed', parentId: null })).toBe(true);
     expect(shownInLibrary({ status: 'wishlist', parentId: 5 })).toBe(true);
-    expect(shownInLibrary({ status: 'backlog', parentId: 5 })).toBe(false);
-    expect(shownInLibrary({ status: 'completed', parentId: 5 })).toBe(false);
+    expect(shownInLibrary({ status: 'backlog', parentId: 5 })).toBe(true);
+    expect(shownInLibrary({ status: 'completed', parentId: 5 })).toBe(true);
+  });
+});
+
+describe('completionsFor', () => {
+  it('offers DLC no Platinum (its trophy group has none)', () => {
+    expect(completionsFor(true).map((c) => c.key)).toEqual(['main', 'main_sides']);
+    expect(completionsFor(false)).toEqual(COMPLETIONS);
   });
 });
 

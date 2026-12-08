@@ -1,4 +1,4 @@
-import { isDlc, statusLabel, type TrackedGame } from '../../../../api/_lib/models.js';
+import { statusLabel, type TrackedGame } from '../../../../api/_lib/models.js';
 import { countdown } from '../../core/dates';
 import type { DiscoverKind, GameSearchResult } from '../../core/igdb';
 
@@ -26,6 +26,5 @@ export function whenText(game: GameSearchResult): string {
 
 /** What a game you have shows on its cover or instead of the + button. */
 export function trackedLabel(game: TrackedGame): string {
-  if (!isDlc(game) || game.status === 'wishlist') return statusLabel(game.status);
-  return game.status === 'completed' ? 'Completed' : 'Owned';
+  return statusLabel(game.status);
 }
