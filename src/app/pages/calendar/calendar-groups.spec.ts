@@ -2,6 +2,8 @@ import type { GamingEvent, TrackedGame } from '../../../../api/_lib/models.js';
 import {
   calendarBrowseOrder,
   calendarGroups,
+  cardBadge,
+  nextItemIds,
   nextReleaseIds,
   vagueDate,
   vagueDateWithYear,
@@ -170,5 +172,51 @@ describe('calendarBrowseOrder', () => {
     ];
     expect(calendarBrowseOrder(groups, (key) => key === '2026-12')).toEqual([1, 2, 4]);
     expect(calendarBrowseOrder(groups, () => false)).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe('nextItemIds', () => {
+  const utc = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const now = Date.parse('2026-12-09T00:30:00Z');
+  const groups = (games: TrackedGame[], events: GamingEvent[]) =>
+    calendarGroups(games, '2026-12-09', events, utc, now);
+
+  it('is an event when it comes first', () => {
+    const g = groups([game(1, '2027-01-21', 'day')], [event('tga', '2026-12-11T02:30:00Z')]);
+    expect([...nextItemIds(g, '2026-12-09')]).toEqual(['event-tga']);
+  });
+
+  it('is every game and event on that day', () => {
+    const g = groups(
+      [game(1, '2026-12-11', 'day'), game(2, '2026-12-12', 'day'), game(3, '2026-12-11', 'day')],
+      [event('tga', '2026-12-11T02:30:00Z')],
+    );
+    expect([...nextItemIds(g, '2026-12-09')].sort()).toEqual(['event-tga', 'game-1', 'game-3']);
+  });
+
+  it('leaves out an event under way since yesterday and vague dates', () => {
+    const running = { ...event('jam', '2026-12-08T23:00:00Z'), durationMinutes: 180 };
+    const g = groups([game(1, '2026-12-01', 'month'), game(2, '2027-02-04', 'day')], [running]);
+    expect([...nextItemIds(g, '2026-12-09')]).toEqual(['game-2']);
+  });
+
+  it('is empty without a dated item', () => {
+    expect(nextItemIds(groups([game(1, null, 'tbd')], []), '2026-12-09').size).toBe(0);
+  });
+});
+
+describe('cardBadge', () => {
+  it('says "d" four a row', () => {
+    expect(cardBadge('in 43 days', true)).toBe('43d');
+    expect(cardBadge('Tomorrow', true)).toBe('1d');
+    expect(cardBadge('Out today', true)).toBe('Today');
+    expect(cardBadge('Out today', true, true)).toBe('Today');
+  });
+
+  it('says it in words three a row', () => {
+    expect(cardBadge('in 43 days', false)).toBe('43 days');
+    expect(cardBadge('Tomorrow', false)).toBe('Tomorrow');
+    expect(cardBadge('Out today', false)).toBe('Out today');
+    expect(cardBadge('Out today', false, true)).toBe('Today');
   });
 });

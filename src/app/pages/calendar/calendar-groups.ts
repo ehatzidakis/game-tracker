@@ -80,6 +80,47 @@ export function nextReleaseIds(games: readonly TrackedGame[], today: string): Re
   return ids;
 }
 
+/**
+ * The Calendar's next items (ids): every game and event on the earliest exact day, today or later.
+ * Their countdowns are the blue ones; a game and an event the same day are both blue. Events
+ * under way since an earlier day don't count (they have no countdown).
+ */
+export function nextItemIds(groups: readonly CalendarGroup[], today: string): ReadonlySet<string> {
+  let day: string | null = null;
+  let ids = new Set<string>();
+  for (const item of groups.flatMap((g) => g.items)) {
+    const date =
+      item.type === 'event'
+        ? item.date
+        : item.game.releasePrecision === 'day'
+          ? item.game.releaseDate
+          : null;
+    if (!date || date < today) continue;
+    if (day === null || date < day) {
+      day = date;
+      ids = new Set([item.id]);
+    } else if (date === day) {
+      ids.add(item.id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * A card's countdown from countdown(): "43 days", "Tomorrow", "Out today" ("Today" for an event);
+ * four a row, where a card is about 76px wide, "43d", "1d", "Today".
+ */
+export function cardBadge(countdown: string, dense: boolean, isEvent = false): string {
+  const days = /^in (\d+) days$/.exec(countdown)?.[1];
+  if (dense) {
+    if (days) return `${days}d`;
+    if (countdown === 'Tomorrow') return '1d';
+    return 'Today';
+  }
+  if (days) return `${days} days`;
+  return isEvent && countdown === 'Out today' ? 'Today' : countdown;
+}
+
 const gameItem = (game: TrackedGame): CalendarItem => ({
   type: 'game',
   id: `game-${game.igdbId}`,
