@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, ElementRef, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LucideCheck, LucideChevronDown, LucideChevronRight, LucideTrophy } from '@lucide/angular';
-import type { TrackedGame, TrophyCounts } from '../../../../api/_lib/models.js';
+import { cardArt, type TrackedGame, type TrophyCounts } from '../../../../api/_lib/models.js';
 import { BrowseService } from '../../core/browse';
 import { LibraryService } from '../../core/library.service';
 import { formatPlaytime } from '../../core/playtime';
@@ -50,7 +50,15 @@ export function psnPlaytime(game: TrackedGame): string {
  */
 @Component({
   selector: 'app-now-playing',
-  imports: [Cover, NgTemplateOutlet, RouterLink, LucideCheck, LucideChevronDown, LucideChevronRight, LucideTrophy],
+  imports: [
+    Cover,
+    NgTemplateOutlet,
+    RouterLink,
+    LucideCheck,
+    LucideChevronDown,
+    LucideChevronRight,
+    LucideTrophy,
+  ],
   host: { class: 'block' },
   template: `
     @if (shown(); as game) {
@@ -70,7 +78,10 @@ export function psnPlaytime(game: TrackedGame): string {
                 </span>
               </span>
             } @else {
-              <ng-container [ngTemplateOutlet]="summary" [ngTemplateOutletContext]="{ $implicit: game, label: true }" />
+              <ng-container
+                [ngTemplateOutlet]="summary"
+                [ngTemplateOutletContext]="{ $implicit: game, label: true }"
+              />
             }
             <span
               class="shrink-0 text-muted transition-transform duration-200"
@@ -94,14 +105,19 @@ export function psnPlaytime(game: TrackedGame): string {
                   >
                     <span
                       class="grid size-5.5 shrink-0 place-items-center rounded-full"
-                      [class]="picked ? 'bg-accent-fill text-white' : 'ring-[1.5px] ring-faint ring-inset'"
+                      [class]="
+                        picked ? 'bg-accent-fill text-white' : 'ring-[1.5px] ring-faint ring-inset'
+                      "
                       aria-hidden="true"
                     >
                       @if (picked) {
                         <svg lucideCheck [size]="14" [strokeWidth]="3"></svg>
                       }
                     </span>
-                    <ng-container [ngTemplateOutlet]="summary" [ngTemplateOutletContext]="{ $implicit: g, label: false }" />
+                    <ng-container
+                      [ngTemplateOutlet]="summary"
+                      [ngTemplateOutletContext]="{ $implicit: g, label: false }"
+                    />
                   </button>
                   <a
                     [routerLink]="['/game', g.igdbId]"
@@ -118,7 +134,10 @@ export function psnPlaytime(game: TrackedGame): string {
         } @else {
           <!-- Only one: nothing to pick, so it opens the game. -->
           <a [routerLink]="['/game', game.igdbId]" class="row" (click)="browseFrom(game.igdbId)">
-            <ng-container [ngTemplateOutlet]="summary" [ngTemplateOutletContext]="{ $implicit: game, label: true }" />
+            <ng-container
+              [ngTemplateOutlet]="summary"
+              [ngTemplateOutletContext]="{ $implicit: game, label: true }"
+            />
             <svg
               lucideChevronRight
               [size]="18"
@@ -132,7 +151,14 @@ export function psnPlaytime(game: TrackedGame): string {
 
     <!-- One game: the cover, its name with PlayStation's playtime under it, the trophies right. -->
     <ng-template #summary let-g let-label="label">
-      <app-cover class="w-12 shrink-0 rounded-[5px]" size="cover_small" [coverId]="g.coverId" [name]="g.name" />
+      @let art = cardArt(g);
+      <app-cover
+        class="w-12 shrink-0 rounded-[5px]"
+        size="cover_small"
+        [coverId]="art.id"
+        [artwork]="art.artwork"
+        [name]="g.name"
+      />
       <span class="min-w-0 flex-1">
         @if (label) {
           <span id="now-playing-title" class="now-playing-label">Now playing</span>
@@ -143,12 +169,23 @@ export function psnPlaytime(game: TrackedGame): string {
         }
       </span>
       @if (trophies(g); as tr) {
-        <span class="num shrink-0 text-right" [attr.aria-label]="tr.earned + ' of ' + tr.of + ' trophies, ' + tr.progress + '%'">
-          <span class="flex items-center justify-end gap-1 text-[15px] leading-5 font-semibold" aria-hidden="true">
+        <span
+          class="num shrink-0 text-right"
+          [attr.aria-label]="tr.earned + ' of ' + tr.of + ' trophies, ' + tr.progress + '%'"
+        >
+          <span
+            class="flex items-center justify-end gap-1 text-[15px] leading-5 font-semibold"
+            aria-hidden="true"
+          >
             <svg lucideTrophy [size]="14" [strokeWidth]="2.25" class="shrink-0"></svg>
-            <span>{{ tr.earned }}<span class="text-[13px] font-normal text-muted">/{{ tr.of }}</span></span>
+            <span
+              >{{ tr.earned
+              }}<span class="text-[13px] font-normal text-muted">/{{ tr.of }}</span></span
+            >
           </span>
-          <span class="block text-[13px] leading-4.5 text-muted" aria-hidden="true">{{ tr.progress }}%</span>
+          <span class="block text-[13px] leading-4.5 text-muted" aria-hidden="true"
+            >{{ tr.progress }}%</span
+          >
         </span>
       }
     </ng-template>
@@ -176,6 +213,7 @@ export function psnPlaytime(game: TrackedGame): string {
   `,
 })
 export class NowPlaying {
+  protected readonly cardArt = cardArt;
   private readonly library = inject(LibraryService);
   private readonly browse = inject(BrowseService);
   private readonly router = inject(Router);

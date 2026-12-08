@@ -1,6 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { LucideChevronRight, LucideListPlus, LucideTrophy } from '@lucide/angular';
-import { statusLabel, type PsnGameRecord, type TrackedGame } from '../../../../api/_lib/models.js';
+import {
+  cardArt,
+  statusLabel,
+  type PsnGameRecord,
+  type TrackedGame,
+} from '../../../../api/_lib/models.js';
 import { defaultChoice, type ImportStatus } from '../../../../api/_lib/psn-import.js';
 import { comparableName } from '../../../../api/_lib/psn-match.js';
 import { today } from '../../core/dates';
@@ -67,7 +72,13 @@ function played(seconds: number): string {
           @for (g of group.games; track g.conceptId) {
             <li class="row p-0!">
               <button type="button" class="row py-2! text-left" (click)="pick(g)">
-                <app-cover class="w-10 shrink-0 rounded-[5px]!" [coverId]="coverOf(g)" [name]="''">
+                @let art = coverOf(g);
+                <app-cover
+                  class="w-10 shrink-0 rounded-[5px]!"
+                  [coverId]="art.id"
+                  [artwork]="art.artwork"
+                  [name]="''"
+                >
                   @if (g.platinumEarned) {
                     <span
                       class="absolute right-0.5 bottom-0.5 grid size-4 place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
@@ -138,9 +149,10 @@ export class PlaystationPage {
   }
 
   /** The library game's cover when it's matched, else the cover of the IGDB game it was found as. */
-  protected coverOf(game: PsnGameRecord): string | null {
+  /** Its card art: the library game's (your pick, else its cover), else IGDB's cover. */
+  protected coverOf(game: PsnGameRecord): { id: string | null; artwork: boolean } {
     const tracked = game.igdbId === null ? undefined : this.library.byId().get(game.igdbId);
-    return tracked?.coverId ?? game.igdb?.coverId ?? null;
+    return tracked ? cardArt(tracked) : { id: game.igdb?.coverId ?? null, artwork: false };
   }
 
   /**

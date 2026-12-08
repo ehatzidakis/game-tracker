@@ -21,7 +21,8 @@ import {
   type Status,
   type TrackedGame,
 } from '../../../api/_lib/models.js';
-import { LucideExternalLink } from '@lucide/angular';
+import { LucideCheck, LucideExternalLink } from '@lucide/angular';
+import { Cover } from './cover';
 import { SheetError, SheetErrorNote } from './sheet-error';
 import type { OwnScores } from '../../../api/_lib/opencritic-match.js';
 import { parsePlaytime, splitPlaytime } from '../core/playtime';
@@ -57,6 +58,8 @@ export type { OwnScores };
 export type SheetResult = Partial<MyData> & {
   /** The Completed date was changed (true) or put back in step with PlayStation (false). */
   completedAtManual?: boolean;
+  /** The card's art: an artwork's image id, or null for IGDB's cover. Only when it changed. */
+  artworkId?: string | null;
   status?: Status;
   rating?: number | null;
   scores?: OwnScores;
@@ -121,6 +124,8 @@ export interface EditExtras {
   hltbUrl?: string;
   /** Under the scores: "Check OpenCritic now". */
   action?: SheetAction;
+  /** The card's art to pick: IGDB's cover, then its artworks; `current` is your pick (or null). */
+  artworks?: { cover: string | null; choices: readonly string[]; current: string | null };
 }
 
 interface SheetRequest {
@@ -288,7 +293,7 @@ export function parsePrice(text: string): number | null | undefined {
 /** Rendered once, in the shell. */
 @Component({
   selector: 'app-details-sheet',
-  imports: [FitWidth, RatingSlider, LucideExternalLink, SheetErrorNote],
+  imports: [FitWidth, RatingSlider, LucideExternalLink, LucideCheck, SheetErrorNote, Cover],
   template: `
     <dialog
       #dialog
@@ -585,6 +590,49 @@ export function parsePrice(text: string): number | null | undefined {
             }
           </div>
           @let extras = req.extras;
+          @if (extras?.artworks; as art) {
+            @if (art.choices.length) {
+              <!-- The card's art: IGDB's cover, then its artworks, each cropped as the card shows
+                   it. A wrapping grid (no sideways scrolling); the art loads as it's scrolled to. -->
+              <div class="grouped mt-2 rounded-[14px]! bg-sheet! px-4 pt-3 pb-4 backdrop-blur-xl">
+                <h3 class="pb-2 text-[13px] leading-4.5 text-muted">Artwork</h3>
+                <div class="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    class="relative rounded-[6px] active:opacity-70"
+                    [class.art-picked]="artworkNow() === null"
+                    aria-label="Artwork: IGDB cover"
+                    [attr.aria-pressed]="artworkNow() === null"
+                    (click)="artworkPick.set(null)"
+                  >
+                    <app-cover [coverId]="art.cover" [name]="req.name" />
+                    @if (artworkNow() === null) {
+                      <span class="art-tick" aria-hidden="true">
+                        <svg lucideCheck [size]="14" [strokeWidth]="3"></svg>
+                      </span>
+                    }
+                  </button>
+                  @for (id of art.choices; track id; let i = $index) {
+                    <button
+                      type="button"
+                      class="relative rounded-[6px] active:opacity-70"
+                      [class.art-picked]="artworkNow() === id"
+                      [attr.aria-label]="'Artwork ' + (i + 1)"
+                      [attr.aria-pressed]="artworkNow() === id"
+                      (click)="artworkPick.set(id)"
+                    >
+                      <app-cover [coverId]="id" [artwork]="true" [name]="''" />
+                      @if (artworkNow() === id) {
+                        <span class="art-tick" aria-hidden="true">
+                          <svg lucideCheck [size]="14" [strokeWidth]="3"></svg>
+                        </span>
+                      }
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          }
           @if (extras?.scores || extras?.action) {
             <!-- Scores: for the few games OpenCritic matches wrong (old ones, some editions). -->
             <div class="grouped mt-2 rounded-[14px]! bg-sheet! backdrop-blur-xl">
@@ -779,6 +827,23 @@ export function parsePrice(text: string): number | null | undefined {
         transform: translateY(100%);
       }
     }
+    /* The artwork picked: a blue outline and a tick in its corner. */
+    .art-picked {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+    .art-tick {
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      display: grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: var(--color-accent);
+      color: #fff;
+    }
   `,
 })
 export class DetailsSheetOutlet {
@@ -798,6 +863,13 @@ export class DetailsSheetOutlet {
   );
   /** "Use PlayStation's date" was tapped: the date goes back in step with your trophies. */
   protected readonly backToPsn = signal(false);
+  /** The card's art you tapped: an artwork's id, null for IGDB's cover; undefined: untouched. */
+  protected readonly artworkPick = signal<string | null | undefined>(undefined);
+  /** The art ticked: what you tapped, else what the card has now. */
+  protected readonly artworkNow = computed(() => {
+    const pick = this.artworkPick();
+    return pick !== undefined ? pick : (this.sheet.request()?.extras?.artworks?.current ?? null);
+  });
   /** The Completed date is yours (and not being put back). */
   protected readonly dateYours = computed(
     () => !!this.sheet.request()?.statusEdit?.completedAtManual && !this.backToPsn(),
@@ -864,6 +936,7 @@ export class DetailsSheetOutlet {
         this.sold.set(!!req.initial.sold);
         this.completion.set(req.initial.completion ?? null);
         this.backToPsn.set(false);
+        this.artworkPick.set(undefined);
         this.status.set(req.statusEdit?.status ?? null);
         this.rating.set(req.statusEdit?.rating ?? null);
         this.ratingPreview.set(null);
@@ -954,6 +1027,11 @@ export class DetailsSheetOutlet {
       }
     }
     const extras = req.extras;
+    // The card's art, only when you picked another one.
+    const pick = this.artworkPick();
+    if (extras?.artworks && pick !== undefined && pick !== extras.artworks.current) {
+      data.artworkId = pick;
+    }
     if (extras?.scores) {
       const critic = parseScore(field('critic'));
       const players = parseScore(field('players'));

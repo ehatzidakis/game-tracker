@@ -26,7 +26,8 @@
   <header class="relative -mt-28 flex items-end gap-4">
     <app-cover
       class="w-28 shrink-0 shadow-[0_10px_30px_rgb(0_0_0/0.6)]"
-      [coverId]="coverId()"
+      [coverId]="cover().id"
+      [artwork]="cover().artwork"
       [name]="name()"
       [eager]="true"
     />

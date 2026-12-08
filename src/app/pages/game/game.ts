@@ -29,6 +29,7 @@ import {
   type TrophyCounts,
   MAX_PLAYING,
   completionLabel,
+  cardArt,
   copyLabel,
   copyOf,
   storeOf,
@@ -189,9 +190,13 @@ export class GamePage {
   protected readonly tracked = computed(() => this.library.byId().get(this.gameId()));
 
   protected readonly name = computed(() => this.details.data()?.name ?? this.tracked()?.name ?? '');
-  protected readonly coverId = computed(
-    () => this.tracked()?.coverId ?? this.details.data()?.cover?.image_id ?? null,
-  );
+  /** The cover: your library game's card art (the artwork you picked, else its cover), else IGDB's. */
+  protected readonly cover = computed(() => {
+    const t = this.tracked();
+    return t?.artworkId
+      ? cardArt(t)
+      : { id: t?.coverId ?? this.details.data()?.cover?.image_id ?? null, artwork: false };
+  });
   protected readonly developer = computed(
     () =>
       this.tracked()?.developer ??
@@ -873,6 +878,11 @@ export class GamePage {
       {
         scores: { own: this.ownScores(), shown: this.shownScores() },
         hltbUrl: this.hltbUrl(),
+        artworks: {
+          cover: this.details.data()?.cover?.image_id ?? t.coverId,
+          choices: (this.details.data()?.artworks ?? []).map((a) => a.image_id),
+          current: t.artworkId ?? null,
+        },
         action: {
           label: 'Check OpenCritic now',
           busyLabel: 'Checking OpenCritic…',

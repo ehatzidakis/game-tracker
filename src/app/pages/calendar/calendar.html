@@ -111,10 +111,7 @@
          event: its logo and how long until it starts; under it, its name, day and time. With names
          hidden (Settings), what's under a card is on its foot instead. -->
     @let dense = columns() === '4';
-    <ul
-      class="mt-5"
-      [class]="gridClass()"
-    >
+    <ul class="mt-5" [class]="gridClass()">
       @for (item of cardItems(); track item.id) {
         @if (item.type === 'event') {
           @let event = item.event;
@@ -184,8 +181,10 @@
               [attr.data-browse-id]="game.igdbId"
               (click)="browseFrom(game.igdbId)"
             >
+              @let art = cardArt(game);
               <app-cover
-                [coverId]="game.coverId"
+                [coverId]="art.id"
+                [artwork]="art.artwork"
                 [name]="game.name"
                 [class.playing-cover]="game.playing && game.status === 'backlog'"
               >
@@ -318,9 +317,11 @@
                     [attr.data-browse-id]="game.igdbId"
                     (click)="browseFrom(game.igdbId)"
                   >
+                    @let listArt = cardArt(game);
                     <app-cover
                       class="w-10 shrink-0 rounded-[5px]!"
-                      [coverId]="game.coverId"
+                      [coverId]="listArt.id"
+                      [artwork]="listArt.artwork"
                       [name]="''"
                       [class.playing-cover]="game.playing && game.status === 'backlog'"
                     />

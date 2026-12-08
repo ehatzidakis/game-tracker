@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { LucideCheck, LucideChevronRight } from '@lucide/angular';
-import type { TrackedGame } from '../../../../api/_lib/models.js';
+import { cardArt, type TrackedGame } from '../../../../api/_lib/models.js';
 import { BackdropService, BLUR_MAX, BRIGHTNESS_MAX, BRIGHTNESS_MIN } from '../../core/backdrop';
 import { coverUrl, IgdbService } from '../../core/igdb';
 import { LibraryService } from '../../core/library.service';
@@ -109,7 +109,13 @@ type Pictures = { state: 'loading' } | { state: 'ready'; ids: string[] } | { sta
             [attr.aria-expanded]="open"
             (click)="toggle(game)"
           >
-            <app-cover class="w-10 shrink-0 rounded-[5px]!" [coverId]="game.coverId" [name]="''" />
+            @let art = cardArt(game);
+            <app-cover
+              class="w-10 shrink-0 rounded-[5px]!"
+              [coverId]="art.id"
+              [artwork]="art.artwork"
+              [name]="''"
+            />
             <span class="min-w-0 flex-1 truncate">{{ game.name }}</span>
             @if (backdrop.current()?.gameId === game.igdbId) {
               <svg lucideCheck [size]="20" [strokeWidth]="2.5" class="shrink-0 text-accent"></svg>
@@ -199,6 +205,7 @@ type Pictures = { state: 'loading' } | { state: 'ready'; ids: string[] } | { sta
   `,
 })
 export class ArtPage {
+  protected readonly cardArt = cardArt;
   protected readonly backdrop = inject(BackdropService);
   protected readonly library = inject(LibraryService);
   private readonly igdb = inject(IgdbService);

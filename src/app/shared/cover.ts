@@ -43,8 +43,15 @@ export class Cover {
   readonly dim = input(false);
   readonly size = input<ImageSize>('cover_big');
   readonly eager = input(false);
+  /**
+   * coverId is an artwork (mostly wide key art, which you picked for the card): loaded at a
+   * screenshot size, big enough to stay sharp once cropped to the card.
+   */
+  readonly artwork = input(false);
   protected readonly src = computed(() => {
     const id = this.coverId();
-    return id ? coverUrl(id, this.size()) : null;
+    if (!id) return null;
+    if (!this.artwork()) return coverUrl(id, this.size());
+    return coverUrl(id, this.size() === 'cover_small' ? 'screenshot_med' : 'screenshot_big');
   });
 }

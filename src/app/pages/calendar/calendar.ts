@@ -9,7 +9,7 @@ import {
   LucideLayoutGrid,
   LucidePlus,
 } from '@lucide/angular';
-import type { GamingEvent, TrackedGame } from '../../../../api/_lib/models.js';
+import { cardArt, type GamingEvent, type TrackedGame } from '../../../../api/_lib/models.js';
 import { countdown, today } from '../../core/dates';
 import { BrowseService } from '../../core/browse';
 import { EventsService } from '../../core/events.service';
@@ -81,6 +81,8 @@ const MONTH_ONLY = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: '
   templateUrl: './calendar.html',
 })
 export class CalendarPage {
+  /** A game's card art: the artwork you picked, else IGDB's cover. */
+  protected readonly cardArt = cardArt;
   protected readonly library = inject(LibraryService);
   private readonly browse = inject(BrowseService);
   private readonly router = inject(Router);

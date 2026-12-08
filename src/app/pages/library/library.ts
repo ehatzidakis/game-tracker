@@ -19,6 +19,7 @@ import {
   LucideTrophy,
 } from '@lucide/angular';
 import {
+  cardArt,
   copyLabel,
   copyOf,
   type CopyType,
@@ -531,6 +532,8 @@ export class LibraryPage {
       .join(', ');
   }
   protected readonly isDlc = isDlc;
+  /** The card's art: the artwork you picked, else IGDB's cover. */
+  protected readonly cardArt = cardArt;
   protected readonly copyOf = copyOf;
   protected copyLabel(copy: CopyType): string {
     return copyLabel(copy);

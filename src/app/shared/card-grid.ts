@@ -10,7 +10,12 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideChevronDown, LucideChevronRight, LucideTrophy } from '@lucide/angular';
-import { statusLabel, type EventKind, type TrackedGame } from '../../../api/_lib/models.js';
+import {
+  cardArt,
+  statusLabel,
+  type EventKind,
+  type TrackedGame,
+} from '../../../api/_lib/models.js';
 import { NamesService } from '../core/names';
 import { moreCount } from '../core/show-more';
 import { SheetPicker } from './sheet-picker';
@@ -23,8 +28,10 @@ export interface GridCard {
   id: string | number;
   link: (string | number)[];
   name: string;
-  /** A game's cover. */
+  /** A game's cover (or the artwork you picked for it). */
   coverId?: string | null;
+  /** coverId is an artwork you picked: loaded big enough to crop to the card. */
+  artwork?: boolean;
   /** An event: its logo, or its host's icon when it has none. */
   event?: { logoId: string | null; kind: EventKind };
   /** Under the card: "2019", "Dec 2024", "Cancelled". */
@@ -62,11 +69,16 @@ export function eventDateLine(ms: number, now = new Date()): string {
 }
 
 /** Your status and Platinum for a game card, from your copy of the game (if you have one). */
-export function gameMarks(game: TrackedGame | undefined): Pick<GridCard, 'status' | 'platinum'> {
+export function gameMarks(
+  game: TrackedGame | undefined,
+): Pick<GridCard, 'status' | 'platinum' | 'coverId' | 'artwork'> {
   if (!game) return {};
+  // The artwork you picked replaces IGDB's cover (the card spreads these after its own).
+  const art = cardArt(game);
   return {
     status: statusLabel(game.status),
     platinum: game.status === 'completed' && game.completion === 'platinum',
+    ...(art.artwork ? { coverId: art.id, artwork: true } : {}),
   };
 }
 
@@ -177,7 +189,12 @@ export function gameMarks(game: TrackedGame | undefined): Pick<GridCard, 'status
                   [iconSize]="28"
                 />
               } @else {
-                <app-cover [coverId]="card.coverId" [name]="card.name" [class.dimmed]="card.dim" />
+                <app-cover
+                  [coverId]="card.coverId"
+                  [artwork]="!!card.artwork"
+                  [name]="card.name"
+                  [class.dimmed]="card.dim"
+                />
               }
               <!-- Outside the art, so a greyed-out card's text isn't faded with it. -->
               <div class="cover-bottom" aria-hidden="true">

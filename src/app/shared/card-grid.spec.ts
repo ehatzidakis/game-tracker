@@ -185,4 +185,10 @@ describe('gameMarks', () => {
     expect(gameMarks(dlc('backlog')).status).toBe('Backlog');
     expect(gameMarks(dlc('shelved')).status).toBe('Shelved');
   });
+
+  it('carries the artwork you picked, else leaves IGDB’s cover', () => {
+    const mine = { igdbId: 2, name: 'Game', status: 'backlog', coverId: 'c1' } as TrackedGame;
+    expect(gameMarks({ ...mine, artworkId: 'a9' })).toMatchObject({ coverId: 'a9', artwork: true });
+    expect(gameMarks(mine)).not.toHaveProperty('coverId');
+  });
 });

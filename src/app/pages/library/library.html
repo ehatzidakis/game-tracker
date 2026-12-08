@@ -376,8 +376,10 @@
                subscription's pass) or a handshake (rented from a friend), once you've said
                which; a puzzle piece on every DLC, Wishlist too (its copy is always DLC). Sold: still in its list, in full colour, coins in the disc's place (only a
                physical copy can be sold) and "Sold" under it. -->
+          @let art = cardArt(game);
           <app-cover
-            [coverId]="game.coverId"
+            [coverId]="art.id"
+            [artwork]="art.artwork"
             [name]="game.name"
             [class.playing-cover]="game.playing && game.status === 'backlog'"
             [dim]="!!meta?.dim"
@@ -577,7 +579,7 @@
                 </div>
               }
             </div>
-            @if (!names.shown() && game.coverId) {
+            @if (!names.shown() && art.id) {
               <span class="sr-only">{{ game.name }}</span>
             }
           </app-cover>

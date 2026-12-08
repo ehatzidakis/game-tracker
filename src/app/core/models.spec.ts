@@ -1,6 +1,7 @@
 import {
   COMPLETIONS,
   COPY_TYPES,
+  cardArt,
   completedOn,
   copyLabel,
   copyOf,
@@ -28,6 +29,15 @@ describe('where a game was bought', () => {
     expect(storeOf({ parentId: 1, boughtFrom: 'Amazon' })).toBe('PlayStation Store');
     expect(storeOf({ boughtFrom: 'Amazon' })).toBe('Amazon');
     expect(storeOf({})).toBeNull();
+  });
+});
+
+describe('a card’s art', () => {
+  it('is your pick of IGDB’s artworks, else IGDB’s cover', () => {
+    expect(cardArt({ coverId: 'c1' })).toEqual({ id: 'c1', artwork: false });
+    expect(cardArt({ coverId: 'c1', artworkId: 'a9' })).toEqual({ id: 'a9', artwork: true });
+    // Back on the cover: IGDB's, whatever it is now.
+    expect(cardArt({ coverId: 'c2', artworkId: null })).toEqual({ id: 'c2', artwork: false });
   });
 });
 

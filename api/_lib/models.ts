@@ -72,6 +72,16 @@ export function storeOf(game: {
   return game.parentId != null ? 'PlayStation Store' : (game.boughtFrom ?? null);
 }
 
+/** What a game's card shows: the artwork you picked, else IGDB's cover. */
+export function cardArt(game: Pick<TrackedGame, 'coverId' | 'artworkId'>): {
+  id: string | null;
+  artwork: boolean;
+} {
+  return game.artworkId
+    ? { id: game.artworkId, artwork: true }
+    : { id: game.coverId ?? null, artwork: false };
+}
+
 /** Copies you didn't buy: no price, store or date, and never on a pre-order. */
 export function notBought(copy: CopyType | null): boolean {
   return copy === 'subscription' || copy === 'rent';
@@ -124,6 +134,11 @@ export interface TrackedGame {
   name: string;
   slug: string | null;
   coverId: string | null;
+  /**
+   * The card's art you picked from IGDB's artworks (an image id); null or missing: IGDB's cover.
+   * Yours: the daily job and the sync never write it. Read it with cardArt().
+   */
+  artworkId?: string | null;
   genres: string[];
   developer: string | null;
   /** IGDB platform IDs the game is on. */

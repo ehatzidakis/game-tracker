@@ -242,6 +242,42 @@ describe('DetailsSheetOutlet', () => {
     expect(preorder.button('Digital')).toBeDefined();
   });
 
+  describe('the card’s artwork', () => {
+    const artworks = (current: string | null) => ({
+      artworks: { cover: 'c1', choices: ['a1', 'a2'], current },
+    });
+    const choices = (el: HTMLElement) =>
+      [...el.querySelectorAll('button[aria-label^="Artwork"]')] as HTMLButtonElement[];
+
+    it('picks the card’s artwork: the cover or one of the artworks', async () => {
+      const { el, click, save, result } = await open({ completion: 'main' }, {}, artworks(null));
+      expect(choices(el).map((b) => b.getAttribute('aria-pressed'))).toEqual([
+        'true',
+        'false',
+        'false',
+      ]);
+      click(choices(el)[1]);
+      save();
+      await Promise.resolve();
+      expect(result()).toMatchObject({ artworkId: 'a1' });
+    });
+
+    it('goes back to IGDB’s cover, and saves nothing when untouched', async () => {
+      const back = await open({ completion: 'main' }, {}, artworks('a1'));
+      expect(choices(back.el)[1].getAttribute('aria-pressed')).toBe('true');
+      back.click(choices(back.el)[0]);
+      back.save();
+      await Promise.resolve();
+      expect(back.result()).toMatchObject({ artworkId: null });
+      TestBed.resetTestingModule();
+
+      const untouched = await open({ completion: 'main' }, {}, artworks('a1'));
+      untouched.save();
+      await Promise.resolve();
+      expect(untouched.result()).not.toHaveProperty('artworkId');
+    });
+  });
+
   describe('a DLC', () => {
     const owned = { status: 'backlog' as const, released: true, hoursFromPsn: false };
     const bought = {
