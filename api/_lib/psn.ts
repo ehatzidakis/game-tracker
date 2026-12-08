@@ -11,8 +11,10 @@ import {
   exchangeNpssoForAccessCode,
   exchangeRefreshTokenForAuthTokens,
   getProfileFromUserName,
+  getTitleTrophyGroups,
   getUserPlayedGames,
   getUserTitles,
+  getUserTrophyGroupEarningsForTitle,
   getUserTrophiesEarnedForTitle,
   getUserTrophiesForSpecificTitle,
   type AuthTokensResponse,
@@ -25,7 +27,9 @@ import {
   type PsnSyncState,
   type TrackedGame,
   type TrophyCounts,
+  type TrophyGroupData,
 } from './models.js';
+import { groupsFrom, listsToRead } from './psn-groups.js';
 import { sendToUser } from './jobs.js';
 import {
   isPart,
@@ -341,6 +345,14 @@ export async function syncPsnUser(
   try {
     const read = await refreshPsnGames(db, uid, now);
     if (!read) return null;
+    const groupsByList = await readTrophyGroups(
+      db,
+      read.link.accountId,
+      read.library,
+      read.listsByGame,
+      read.snapshot.lists,
+      now,
+    );
     const updates = psnUpdates(
       read.library,
       read.snapshot.games,
@@ -348,6 +360,7 @@ export async function syncPsnUser(
       read.snapshot.lists,
       read.listsByGame,
       now,
+      groupsByList,
     );
     // A new Platinum completes its game, dated the day it was earned.
     const moves = platinumMoves(read.library, read.snapshot.lists, read.listsByGame);
@@ -415,6 +428,49 @@ export async function syncPsnUser(
   await userRef.set({ psnSync: state }, { merge: true });
   return state;
 }
+
+/**
+ * The trophy groups of the lists that need them (listsToRead: Completed games and main games of
+ * DLC you own, only when they have new trophies), by list id: one request per list for your
+ * earnings, and one for the groups' names when they aren't known yet. A list PlayStation won't
+ * answer for is left out (its game keeps the groups it had).
+ */
+async function readTrophyGroups(
+  db: Firestore,
+  accountId: string,
+  library: readonly TrackedGame[],
+  listsByGame: ReadonlyMap<number, readonly string[]>,
+  lists: readonly PsnTrophyList[],
+  now: number,
+): Promise<Map<string, TrophyGroupData[]>> {
+  const reads = listsToRead(library, listsByGame, lists);
+  const groups = new Map<string, TrophyGroupData[]>();
+  if (!reads.length) return groups;
+  const auth = { accessToken: (await psnAccessToken(db, now)).accessToken };
+  const byId = new Map(library.map((g) => [g.igdbId, g]));
+  for (const read of reads) {
+    try {
+      const options = { npServiceName: read.serviceName, headerOverrides: ENGLISH } as const;
+      const earnings = await getUserTrophyGroupEarningsForTitle(auth, accountId, read.listId, {
+        npServiceName: read.serviceName,
+      });
+      const named = read.names
+        ? (await getTitleTrophyGroups(auth, read.listId, options)).trophyGroups
+        : (byId.get(read.igdbId)?.playstation?.groups ?? []).map((g) => ({
+            trophyGroupId: g.id,
+            trophyGroupName: g.name,
+            definedTrophies: g.defined,
+          }));
+      groups.set(read.listId, groupsFrom(earnings.trophyGroups, named));
+    } catch (error) {
+      console.error(`PSN trophy groups for ${read.listId} failed`, error);
+    }
+  }
+  return groups;
+}
+
+/** Group names in English, as the Trophies page asks for them. */
+const ENGLISH = { 'Accept-Language': 'en-GB' };
 
 /**
  * When the Platinum of a game was earned (ms): asks PlayStation for its trophy list. Falls back

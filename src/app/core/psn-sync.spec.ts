@@ -277,3 +277,115 @@ describe('the date of a game added straight to Completed', () => {
     expect(update.get(1)?.completedAt).toBeUndefined();
   });
 });
+
+describe('trophy groups and dates', () => {
+  const day = (d: string) => Date.parse(`${d}T20:00:00Z`);
+  const group = (id: string, name: string, earned: number, at: string | null) => ({
+    id,
+    name,
+    earned: counts(earned, 0, 0, 0),
+    defined: counts(10, 0, 0, 0),
+    progress: earned * 10,
+    lastEarnedAt: at ? day(at) : null,
+  });
+  const base = group('default', 'DOOM: The Dark Ages', 9, '2026-02-01');
+  const update = group('002', 'New Game+', 2, '2026-03-10');
+  const revelations = group('001', 'DOOM: The Dark Ages | Revelations', 3, '2026-07-13');
+  const doom = (extra: Partial<TrackedGame> = {}) =>
+    game(1, { name: 'DOOM: The Dark Ages', status: 'completed', completedAt: 5, ...extra });
+  const dlc = (extra: Partial<TrackedGame> = {}) =>
+    game(2, {
+      name: 'Revelations',
+      parentId: 1,
+      parentName: 'DOOM: The Dark Ages',
+      status: 'completed',
+      completedAt: 5,
+      ...extra,
+    });
+  const sync = (library: TrackedGame[], groups: ReturnType<typeof group>[]) =>
+    psnUpdates(
+      library,
+      [psnGame(100, 30)],
+      [match(100, 1)],
+      [list('L1', 'PS5', 60)],
+      new Map([[1, ['L1']]]),
+      now,
+      new Map([['L1', groups]]),
+    );
+
+  it('dates a Completed game by its last trophy, an update’s included, and keeps the groups', () => {
+    const updates = sync([doom()], [base, update]);
+    expect(updates.get(1)?.completedAt).toBe(day('2026-03-10'));
+    expect(updates.get(1)?.playstation?.groups).toEqual([base, update]);
+    expect(updates.get(1)?.playstation?.groupsReadFor).toBe('2026-11-01T21:00:00Z');
+  });
+
+  it('never moves a date you set', () => {
+    expect(sync([doom({ completedAtManual: true })], [base, update]).get(1)?.completedAt).toBe(
+      undefined,
+    );
+  });
+
+  it('gives a DLC its main game’s time and its own group, and dates each by its own', () => {
+    const updates = sync([doom(), dlc()], [base, revelations, update]);
+    const mine = updates.get(2)!;
+    expect(mine.playstation?.playSeconds).toBe(30 * 3600);
+    expect(mine.hoursPlayed).toBe(30);
+    expect(mine.playstation?.trophies?.groupId).toBe('001');
+    expect(mine.playstation?.trophies?.earned.bronze).toBe(3);
+    expect(mine.completedAt).toBe(day('2026-07-13'));
+    expect(updates.get(1)?.completedAt).toBe(day('2026-03-10'));
+  });
+
+  it('gives a DLC that isn’t Completed its time and progress, and no date', () => {
+    const updates = sync(
+      [
+        doom({ status: 'backlog', completedAt: null }),
+        dlc({ status: 'backlog', completedAt: null }),
+      ],
+      [base, revelations],
+    );
+    expect(updates.get(2)?.playstation?.playSeconds).toBe(30 * 3600);
+    expect(updates.get(2)?.playstation?.trophies?.groupId).toBe('001');
+    expect(updates.get(2)?.completedAt).toBeUndefined();
+  });
+
+  it('gives a DLC nothing from PlayStation when its main game isn’t in the library', () => {
+    const updates = sync([dlc()], [base, revelations]);
+    expect(updates.get(2)?.playstation).toBeUndefined();
+    expect(updates.get(2)?.completedAt).toBeUndefined();
+  });
+
+  it('uses the groups read before when the list has nothing new', () => {
+    const stored = doom({
+      playstation: {
+        playSeconds: 30 * 3600,
+        firstPlayedAt: null,
+        lastPlayedAt: null,
+        trophies: null,
+        groups: [base, update],
+        groupsReadFor: '2026-11-01T21:00:00Z',
+        syncedAt: 0,
+      },
+    });
+    const updates = psnUpdates(
+      [stored],
+      [psnGame(100, 30)],
+      [match(100, 1)],
+      [list('L1', 'PS5', 60)],
+      new Map([[1, ['L1']]]),
+      now,
+    );
+    expect(updates.get(1)?.completedAt).toBe(day('2026-03-10'));
+  });
+
+  it('a Platinum never dates a game whose date you set', () => {
+    const yours = game(1, {
+      status: 'completed',
+      completion: 'main',
+      completedAt: null,
+      completedAtManual: true,
+    });
+    expect(platinumUpdate(yours, now - 1, now).completedAt).toBeUndefined();
+  });
+});

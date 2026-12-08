@@ -4,8 +4,21 @@
 //   0). The hours you typed in are kept in hoursPlayedManual the first time they're replaced.
 // - A game that's no longer matched loses its PlayStation block, never its hours.
 // - Nothing changes when nothing changed (no writes, no "updated" churn).
-import type { PlaystationData, TrackedGame, TrophyCounts, TrophyProgress } from './models.js';
+import type {
+  PlaystationData,
+  TrackedGame,
+  TrophyCounts,
+  TrophyGroupData,
+  TrophyProgress,
+} from './models.js';
 import type { PsnGame, PsnMatch } from './psn-match.js';
+import {
+  baseFinishedAt,
+  dlcTrophies,
+  groupFinishedAt,
+  groupOwners,
+  trophyCompletedAt,
+} from './psn-groups.js';
 
 /** A trophy list as psn-api returns it (the parts the sync uses). */
 export interface TrophyListData {
@@ -63,10 +76,30 @@ const content = (data: PlaystationData | null | undefined) =>
 
 export type PsnGameUpdate = Partial<TrackedGame>;
 
+/** Your PlayStation time as hours, onto `update`, when it changed (games and DLC alike). */
+function hoursUpdate(game: TrackedGame, data: PlaystationData, update: PsnGameUpdate): void {
+  if (data.playSeconds <= 0) return;
+  // Whole minutes, rounded down, as PlayStation itself shows it ("113h 9m" for 113:09:33).
+  const hours = Math.floor(data.playSeconds / 60) / 60;
+  const had = game.hoursPlayed ?? null;
+  if (had === null || Math.abs(had - hours) >= SAME_HOURS) {
+    update.hoursPlayed = hours;
+    // The first time PlayStation replaces hours you typed in, keep yours.
+    if (had !== null && game.hoursPlayedManual == null && !game.playstation?.playSeconds) {
+      update.hoursPlayedManual = had;
+    }
+  }
+}
+
 /**
  * The updates for each library game (by IGDB id), only for games where something changed.
  * `matches` are the PlayStation games' library games; `listsByGame` each library game's trophy
- * lists (ids, looked up in `lists`).
+ * lists (ids, looked up in `lists`); `groupsByList` the trophy groups just read, by list id (a
+ * game whose list wasn't read keeps the groups it has).
+ *
+ * A DLC that PlayStation doesn't know on its own gets its main game's time and its own trophy
+ * group (rules in psn-groups.ts), when its main game is in the library with PlayStation data.
+ * Completed games and DLC are dated by their trophies, unless you set the date.
  */
 export function psnUpdates(
   library: readonly TrackedGame[],
@@ -75,10 +108,15 @@ export function psnUpdates(
   lists: readonly TrophyListData[],
   listsByGame: ReadonlyMap<number, readonly string[]>,
   now: number,
+  groupsByList: ReadonlyMap<string, TrophyGroupData[]> = new Map(),
 ): Map<number, PsnGameUpdate> {
   const gameByConcept = new Map(games.map((g) => [g.conceptId, g]));
   const listById = new Map(lists.map((l) => [l.npCommunicationId, l]));
   const updates = new Map<number, PsnGameUpdate>();
+  /** Each game's PlayStation data as it is after this sync, for its DLC. */
+  const dataOf = new Map<number, PlaystationData>();
+  const dlcOf = (id: number) => library.filter((g) => g.parentId === id);
+  const onItsOwn: TrackedGame[] = [];
 
   for (const game of library) {
     const played = matches
@@ -90,6 +128,11 @@ export function psnUpdates(
       .filter((l) => l !== undefined);
 
     if (!played.length && !gameLists.length) {
+      // A DLC PlayStation doesn't know on its own: from its main game, below.
+      if (game.parentId != null) {
+        onItsOwn.push(game);
+        continue;
+      }
       // No longer on your PlayStation (unmatched): drop the block, keep the hours.
       if (game.playstation) updates.set(game.igdbId, { playstation: null });
       continue;
@@ -97,19 +140,34 @@ export function psnUpdates(
 
     const firsts = played.map((g) => g.firstPlayedAt).filter((t) => t !== null);
     const lasts = played.map((g) => g.lastPlayedAt).filter((t) => t !== null);
+    const shown = pickTrophyList(gameLists, game.myPlatform);
+    const fresh = shown ? groupsByList.get(shown.npCommunicationId) : undefined;
+    const groups = fresh ?? game.playstation?.groups;
+    const readFor = fresh ? shown?.lastUpdatedDateTime : game.playstation?.groupsReadFor;
     const data: PlaystationData = {
       playSeconds: played.reduce((sum, g) => sum + g.playSeconds, 0),
       firstPlayedAt: firsts.length ? Math.min(...firsts) : null,
       lastPlayedAt: lasts.length ? Math.max(...lasts) : null,
-      trophies: trophiesOf(pickTrophyList(gameLists, game.myPlatform)),
+      trophies: trophiesOf(shown),
+      ...(groups ? { groups } : {}),
+      ...(groups && readFor ? { groupsReadFor: readFor } : {}),
       syncedAt: now,
     };
+    dataOf.set(game.igdbId, data);
 
     const update: PsnGameUpdate = {};
     if (content(data) !== content(game.playstation)) update.playstation = data;
+    // Dated by its last trophy (its own groups, not its DLC's), unless you set the date.
+    const byTrophies = groups
+      ? baseFinishedAt(groups, groupOwners(groups, dlcOf(game.igdbId)))
+      : null;
+    const trophyDate = trophyCompletedAt(game, byTrophies);
+    if (trophyDate !== null) update.completedAt = trophyDate;
     // Added straight to Completed, before PlayStation was read: it got the day it was added.
     // Now that PlayStation says when it was last played, that's its date.
     if (
+      byTrophies === null &&
+      !game.completedAtManual &&
       game.status === 'completed' &&
       game.completedAt != null &&
       game.completedAt === game.addedAt &&
@@ -118,18 +176,33 @@ export function psnUpdates(
     ) {
       update.completedAt = data.lastPlayedAt;
     }
-    if (data.playSeconds > 0) {
-      // Whole minutes, rounded down, as PlayStation itself shows it ("113h 9m" for 113:09:33).
-      const hours = Math.floor(data.playSeconds / 60) / 60;
-      const had = game.hoursPlayed ?? null;
-      if (had === null || Math.abs(had - hours) >= SAME_HOURS) {
-        update.hoursPlayed = hours;
-        // The first time PlayStation replaces hours you typed in, keep yours.
-        if (had !== null && game.hoursPlayedManual == null && !game.playstation?.playSeconds) {
-          update.hoursPlayedManual = had;
-        }
-      }
+    hoursUpdate(game, data, update);
+    if (Object.keys(update).length) updates.set(game.igdbId, update);
+  }
+
+  // DLC: its main game's time, and its own trophy group. None while it's only wishlisted, or
+  // when its main game isn't in the library with PlayStation data.
+  for (const game of onItsOwn) {
+    const main = dataOf.get(game.parentId!);
+    if (!main || game.status === 'wishlist') {
+      if (game.playstation) updates.set(game.igdbId, { playstation: null });
+      continue;
     }
+    const groups = main.groups ?? [];
+    const owners = groupOwners(groups, dlcOf(game.parentId!));
+    const mine = groups.find((g) => owners.get(g.id) === game.igdbId);
+    const data: PlaystationData = {
+      playSeconds: main.playSeconds,
+      firstPlayedAt: main.firstPlayedAt,
+      lastPlayedAt: main.lastPlayedAt,
+      trophies: mine && main.trophies ? dlcTrophies(mine, main.trophies) : null,
+      syncedAt: now,
+    };
+    const update: PsnGameUpdate = {};
+    if (content(data) !== content(game.playstation)) update.playstation = data;
+    const trophyDate = trophyCompletedAt(game, mine ? groupFinishedAt(mine) : null);
+    if (trophyDate !== null) update.completedAt = trophyDate;
+    hoursUpdate(game, data, update);
     if (Object.keys(update).length) updates.set(game.igdbId, update);
   }
   return updates;
@@ -191,7 +264,7 @@ export function platinumUpdate(game: TrackedGame, platinumAt: number, now: numbe
   if (game.status === 'completed') {
     return {
       completion: 'platinum',
-      ...(game.completedAt == null
+      ...(game.completedAt == null && !game.completedAtManual
         ? { completedAt: platinumAt, purchasedAt: game.purchasedAt ?? platinumAt }
         : {}),
       updatedAt: now,
