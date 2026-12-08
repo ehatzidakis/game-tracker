@@ -106,8 +106,8 @@
   @if (cardView() && groups().length) {
     <!-- Cards like the Library's, three or four a row, all in one grid in calendar order (no
          month headers: each date says its month, and its year when it isn't this one). A game:
-         pre-ordered top left; top right, how long until it's out (blue for the next one) with its
-         release alert under it; under the card, its name, then the date and Owned / Playing / DLC. An
+         top right, how long until it's out (blue for the next one) with its pre-order and release
+         alert icons under it; under the card, its name, then the date and Owned / Playing / DLC. An
          event: its logo and how long until it starts; under it, its name, day and time. With names
          hidden (Settings), what's under a card is on its foot instead. -->
     @let dense = columns() === '4';
@@ -187,20 +187,13 @@
                 [name]="game.name"
                 [class.playing-cover]="game.playing && game.status === 'backlog'"
               >
-                @if (game.preordered) {
-                  <span
-                    class="absolute top-1.5 left-1.5 grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
-                    [class]="dense ? 'size-6' : 'size-7'"
-                    aria-hidden="true"
-                  >
-                    <app-preorder-icon [size]="dense ? 13 : 15" />
-                  </span>
-                }
                 <!-- Top right, in the same spot on every card: how long until it's out, then
-                     the release-alert bell under it (alone in the corner without a countdown).
-                     Beside each other they don't fit a 4-a-row card at 360px. -->
+                     the pre-order and release-alert icons in a row under it (in the corner
+                     without a countdown). The owner asked for the bell beside the days, but a
+                     4-a-row card at 360px is about 76px wide: the pre-order icon top left and
+                     "120 days" top right already overlap there. -->
                 @let c = countdown(game);
-                @if (c || game.notify) {
+                @if (c || game.preordered || game.notify) {
                   <div
                     class="absolute top-1.5 right-1.5 flex flex-col items-end gap-1"
                     aria-hidden="true"
@@ -212,13 +205,25 @@
                         >{{ badge(c) }}</span
                       >
                     }
-                    @if (game.notify) {
-                      <span
-                        class="grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
-                        [class]="dense ? 'size-6' : 'size-7'"
-                      >
-                        <svg lucideBell [size]="dense ? 13 : 15" [strokeWidth]="2"></svg>
-                      </span>
+                    @if (game.preordered || game.notify) {
+                      <div class="flex gap-1">
+                        @if (game.preordered) {
+                          <span
+                            class="grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
+                            [class]="dense ? 'size-6' : 'size-7'"
+                          >
+                            <app-preorder-icon [size]="dense ? 13 : 15" />
+                          </span>
+                        }
+                        @if (game.notify) {
+                          <span
+                            class="grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
+                            [class]="dense ? 'size-6' : 'size-7'"
+                          >
+                            <svg lucideBell [size]="dense ? 13 : 15" [strokeWidth]="2"></svg>
+                          </span>
+                        }
+                      </div>
                     }
                   </div>
                 }
