@@ -149,7 +149,8 @@
     <!-- Trophies from PlayStation: earned of all with a bar, then each grade (icons, no words).
          Opens the game's Trophies page (pages/trophies). -->
     @if (trophies(); as tr) {
-      <!-- A DLC's trophies are its group in its main game's list: that game's Trophies page. -->
+      <!-- A DLC you own shows its main game's full trophies; its own group's progress is in the
+           Trophies row under. Its Trophies page shows its main game's lists, its group first. -->
       <a
         [routerLink]="trophiesLink()"
         class="grouped block px-4 py-3 active:bg-pressed"
@@ -190,8 +191,8 @@
         </p>
       </a>
     }
-    <!-- A DLC you own: which trophy group of its main game's list is its (picked by name until
-         you choose), or why it gets nothing from PlayStation. -->
+    <!-- A DLC you own: which trophy group of its main game's lists is its (picked by name until
+         you choose) and how far you got in it, or why it gets nothing from PlayStation. -->
     @if (dlcGroups(); as groups) {
       <button
         type="button"

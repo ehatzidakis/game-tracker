@@ -39,7 +39,7 @@ import {
 } from '../../../../api/_lib/models.js';
 import { PLATFORMS, platformIgdbId, type PlatformKey } from '../../../../api/_lib/platforms.js';
 import { daysBetween, pickRelease } from '../../../../api/_lib/release.js';
-import { trophyDateOf } from '../../../../api/_lib/psn-groups.js';
+import { storedGroups, trophiesFromMain, trophyDateOf } from '../../../../api/_lib/psn-groups.js';
 import { countdown, isReleased, today } from '../../core/dates';
 import { formatPlaytime } from '../../core/playtime';
 import {
@@ -394,7 +394,10 @@ export class GamePage {
    * only when the game has one). Null without a trophy list.
    */
   protected readonly trophies = computed(() => {
-    const t = this.tracked()?.playstation?.trophies;
+    const game = this.tracked();
+    // A DLC you own shows its main game's full trophies (its own group's are in the row under).
+    const fromMain = !!game && game.status !== 'wishlist' && trophiesFromMain(game);
+    const t = (fromMain ? this.mainGame() : game)?.playstation?.trophies;
     if (!t) return null;
     const sum = (c: TrophyCounts) => c.bronze + c.silver + c.gold + c.platinum;
     const grades = (['platinum', 'gold', 'silver', 'bronze'] as const)
@@ -433,23 +436,33 @@ export class GamePage {
     const id = this.tracked()?.parentId;
     return id != null ? (this.library.byId().get(id) ?? null) : null;
   });
-  /** The Trophies card opens the Trophies page: a DLC's is its main game's. */
-  protected readonly trophiesLink = computed(() => {
-    const t = this.tracked();
-    return ['/game', t?.parentId ?? this.id(), 'trophies'];
-  });
-  /** A DLC you own: its main game's add-on trophy groups, to pick which is its. */
+  /** The Trophies card opens this game's Trophies page (a DLC's shows its main game's lists). */
+  protected readonly trophiesLink = computed(() => ['/game', this.id(), 'trophies']);
+  /**
+   * A DLC you own: its main game's add-on trophy groups, to pick which is its, from the list its
+   * group is on (PS5 for a DLC played there), else the list shown.
+   */
   protected readonly dlcGroups = computed(() => {
     const t = this.tracked();
     if (!t || t.parentId == null || t.status === 'wishlist') return null;
-    const groups = (this.mainGame()?.playstation?.groups ?? []).filter((g) => g.id !== 'default');
+    const main = this.mainGame()?.playstation;
+    const listId = t.playstation?.trophies?.listId;
+    const all = (listId ? storedGroups(main, listId).groups : undefined) ?? main?.groups ?? [];
+    const groups = all.filter((g) => g.id !== 'default');
     return groups.length ? groups : null;
   });
-  /** The group it has now: picked, else matched by the sync; "None" without one. */
+  /**
+   * The group it has now (picked, else matched by the sync) with its progress ("Lazarus · 3/10");
+   * "None" without one.
+   */
   protected readonly dlcGroupName = computed(() => {
     const t = this.tracked();
     const id = t?.trophyGroupBy === 'manual' ? t.trophyGroupId : t?.playstation?.trophies?.groupId;
-    return this.dlcGroups()?.find((g) => g.id === id)?.name ?? 'None';
+    const name = this.dlcGroups()?.find((g) => g.id === id)?.name;
+    if (!name) return 'None';
+    const own = t?.playstation?.trophies;
+    const sum = (c: TrophyCounts) => c.bronze + c.silver + c.gold + c.platinum;
+    return own && own.groupId === id ? `${name} · ${sum(own.earned)}/${sum(own.defined)}` : name;
   });
   /**
    * A DLC you own whose main game isn't in your library, while PlayStation is linked: the main

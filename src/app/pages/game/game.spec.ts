@@ -84,7 +84,14 @@ const mainGame = () =>
       playSeconds: 3600,
       firstPlayedAt: null,
       lastPlayedAt: null,
-      trophies: null,
+      trophies: {
+        earned: { bronze: 33, silver: 0, gold: 0, platinum: 0 },
+        defined: { bronze: 40, silver: 0, gold: 0, platinum: 0 },
+        progress: 82,
+        lastEarnedAt: 5,
+        platform: 'PS5',
+        listId: 'L1',
+      },
       groups: [
         {
           id: 'default',
@@ -640,7 +647,7 @@ describe('GamePage', () => {
     expect(sheet2.request()?.statusEdit).toMatchObject({ dlc: true });
   });
 
-  it('shows a DLC its own trophy group, and lets you pick which group is its', async () => {
+  it('shows a DLC the full trophies of its main game, its own group in the row', async () => {
     const { el, edits, sheet } = await render(
       ownedDlc({
         playstation: {
@@ -664,12 +671,12 @@ describe('GamePage', () => {
       [mainGame()],
     );
     const card = el.querySelector('a[aria-label=Trophies]')!;
-    expect(card.textContent!.replace(/\s+/g, '')).toContain('3/10');
-    // Its trophies are its main game's Trophies page.
-    expect(card.getAttribute('href')).toBe('/game/1/trophies');
+    expect(card.textContent!.replace(/\s+/g, '')).toContain('33/40');
+    // Its own Trophies page: its main game's lists, its group first.
+    expect(card.getAttribute('href')).toBe('/game/7/trophies');
 
     const row = el.querySelector('button[aria-label="Trophy group"]') as HTMLButtonElement;
-    expect(row.textContent).toContain('Test Game | Lazarus');
+    expect(row.textContent!.replace(/\s+/g, ' ')).toContain('Test Game | Lazarus · 3/10');
     row.click();
     expect(sheet.request()!.choices.map((c) => [c.key, c.label])).toEqual([
       ['001', 'Test Game | Lazarus'],
@@ -679,6 +686,55 @@ describe('GamePage', () => {
     sheet.finish('002');
     await Promise.resolve();
     expect(edits).toEqual([{ trophyGroupId: '002', trophyGroupBy: 'manual' }]);
+  });
+
+  it('shows the main game’s trophies before a DLC’s group is matched', async () => {
+    const { el } = await render(ownedDlc({}), dlcDetails, NO_OPENCRITIC, [mainGame()]);
+    const card = el.querySelector('a[aria-label=Trophies]')!;
+    expect(card.textContent!.replace(/\s+/g, '')).toContain('33/40');
+  });
+
+  it('names a DLC’s group from the list it’s on', async () => {
+    const main = mainGame();
+    const ps5Groups = main.playstation!.groups!.map((g) =>
+      g.id === '001' ? { ...g, name: 'Shadows of Rose' } : g,
+    );
+    const withPs5 = {
+      ...main,
+      playstation: {
+        ...main.playstation!,
+        otherLists: [
+          {
+            trophies: { ...main.playstation!.trophies!, listId: 'P5' },
+            groups: ps5Groups,
+          },
+        ],
+      },
+    };
+    const { el } = await render(
+      ownedDlc({
+        playstation: {
+          playSeconds: 3600,
+          firstPlayedAt: null,
+          lastPlayedAt: null,
+          trophies: {
+            earned: { bronze: 10, silver: 0, gold: 0, platinum: 0 },
+            defined: { bronze: 10, silver: 0, gold: 0, platinum: 0 },
+            progress: 100,
+            lastEarnedAt: 5,
+            platform: 'PS5',
+            listId: 'P5',
+            groupId: '001',
+          },
+          syncedAt: 0,
+        },
+      }),
+      dlcDetails,
+      NO_OPENCRITIC,
+      [withPs5],
+    );
+    const row = el.querySelector('button[aria-label="Trophy group"]')!;
+    expect(row.textContent!.replace(/\s+/g, ' ')).toContain('Shadows of Rose · 10/10');
   });
 
   it('says a DLC was bought on the PlayStation Store', async () => {
