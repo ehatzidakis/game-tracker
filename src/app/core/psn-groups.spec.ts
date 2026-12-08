@@ -8,6 +8,7 @@ import {
   listsToRead,
   matchesDlc,
   storedGroups,
+  trophiesFromMain,
   trophyCompletedAt,
   trophyDateOf,
 } from '../../../api/_lib/psn-groups.js';
@@ -238,6 +239,33 @@ describe('a game with two trophy lists (PS4 and PS5)', () => {
     expect(storedGroups(village(), 'P4')).toEqual({ groups: village().groups, readFor: 'r4' });
     expect(storedGroups(village(), 'X')).toEqual({});
     expect(storedGroups(undefined, 'P4')).toEqual({});
+  });
+});
+
+describe('trophiesFromMain', () => {
+  it('knows when a DLC’s trophies are its main game’s', () => {
+    const trophies = {
+      earned: counts(1),
+      defined: counts(10),
+      progress: 10,
+      lastEarnedAt: 1,
+      platform: 'PS5',
+    };
+    const ps = (t: TrophyProgress) =>
+      ({
+        playSeconds: 0,
+        firstPlayedAt: null,
+        lastPlayedAt: null,
+        trophies: t,
+        syncedAt: 0,
+      }) as PlaystationData;
+    expect(trophiesFromMain({ parentId: 1 })).toBe(true);
+    expect(
+      trophiesFromMain({ parentId: 1, playstation: ps({ ...trophies, groupId: '001' }) }),
+    ).toBe(true);
+    // A DLC PlayStation knows on its own (a standalone expansion).
+    expect(trophiesFromMain({ parentId: 1, playstation: ps(trophies) })).toBe(false);
+    expect(trophiesFromMain({ parentId: undefined })).toBe(false);
   });
 });
 

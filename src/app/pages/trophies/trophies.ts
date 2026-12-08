@@ -1,7 +1,12 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { LucideCircleCheck, LucideEyeOff, LucideTrophy } from '@lucide/angular';
 import type { TrophyCounts } from '../../../../api/_lib/models.js';
-import type { TrophyItem, TrophyListView } from '../../../../api/_lib/psn-trophies.js';
+import { trophiesFromMain } from '../../../../api/_lib/psn-groups.js';
+import {
+  orderTrophyLists,
+  type TrophyItem,
+  type TrophyListView,
+} from '../../../../api/_lib/psn-trophies.js';
 import { LibraryService } from '../../core/library.service';
 import { PsnService } from '../../core/psn.service';
 
@@ -17,7 +22,10 @@ export function sortTrophies(trophies: readonly TrophyItem[]): TrophyItem[] {
   );
 }
 
-export function filterTrophies(trophies: readonly TrophyItem[], filter: TrophyFilter): TrophyItem[] {
+export function filterTrophies(
+  trophies: readonly TrophyItem[],
+  filter: TrophyFilter,
+): TrophyItem[] {
   if (filter === 'all') return [...trophies];
   return trophies.filter((t) => t.earned === (filter === 'earned'));
 }
@@ -32,6 +40,8 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
  * A game's trophies (game/:id/trophies, from the Trophies card on its page): the totals as on
  * the card, a filter, then every trophy by part of the game (the game itself, then each add-on),
  * with its description, when you earned it or how far along you are, its grade and how rare it is.
+ * A game with more than one trophy list (PS4 and PS5) shows each under its platform, the one shown
+ * first. A DLC's page shows its main game's lists, its own list and group first.
  * Read from PlayStation each time it opens (api/psn-trophies.ts).
  */
 @Component({
@@ -73,7 +83,7 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
       </section>
     }
 
-    @if (list(); as l) {
+    @if (lists()) {
       <div class="segmented mt-4" role="radiogroup" aria-label="Show">
         @for (f of filters(); track f.key) {
           <button
@@ -88,9 +98,15 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
         }
       </div>
 
-      @for (group of groups(); track group.id) {
+      @for (group of groups(); track group.key) {
+        <!-- A game with more than one list (PS4 and PS5): each under its platform. -->
+        @if (group.list; as head) {
+          <h2 class="num mt-7 flex justify-between gap-3 px-4 text-[20px] leading-6 font-semibold">
+            {{ head.platform }} · {{ head.earned }}/{{ head.total }}
+          </h2>
+        }
         <section [attr.aria-label]="group.name">
-          @if (l.groups.length > 1) {
+          @if (groups().length > 1) {
             <h2 class="group-header flex justify-between gap-3">
               <span class="min-w-0 truncate">{{ group.name }}</span>
               <span class="num shrink-0">{{ group.earned }}/{{ group.total }}</span>
@@ -100,7 +116,7 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
           }
           <ul class="grouped" style="--sep-inset: 76px">
             @for (t of group.trophies; track t.id) {
-              @let secret = t.hidden && !t.earned && !revealed().has(t.id);
+              @let secret = t.hidden && !t.earned && !revealed().has(group.listId + '/' + t.id);
               <li class="row items-start">
                 <!-- The trophy's art; faded and grey until it's earned. -->
                 @if (secret || !t.icon) {
@@ -131,7 +147,7 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
                     <button
                       type="button"
                       class="text-[15px] leading-5 text-accent active:opacity-60"
-                      (click)="reveal(t.id)"
+                      (click)="reveal(group.listId + '/' + t.id)"
                     >
                       Show what it is
                     </button>
@@ -143,7 +159,12 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
                         <span
                           class="ml-1 inline-flex translate-y-[-1px] items-center gap-1 rounded-full bg-fill px-1.5 py-px align-middle text-[11px] leading-4 font-semibold text-muted"
                         >
-                          <svg lucideEyeOff [size]="11" [strokeWidth]="2.5" aria-hidden="true"></svg>
+                          <svg
+                            lucideEyeOff
+                            [size]="11"
+                            [strokeWidth]="2.5"
+                            aria-hidden="true"
+                          ></svg>
                           Hidden
                         </span>
                       }
@@ -155,7 +176,7 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
                       <button
                         type="button"
                         class="mt-0.5 text-[15px] leading-5 text-accent active:opacity-60"
-                        (click)="hide(t.id)"
+                        (click)="hide(group.listId + '/' + t.id)"
                       >
                         Hide again
                       </button>
@@ -163,7 +184,9 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
                   }
                   @if (t.earned && t.earnedAt) {
                     <!-- A status line, not more description: a blue check, then the date. -->
-                    <p class="num mt-1.5 flex items-center gap-1 text-[13px] leading-4.5 font-medium">
+                    <p
+                      class="num mt-1.5 flex items-center gap-1 text-[13px] leading-4.5 font-medium"
+                    >
                       <svg
                         lucideCircleCheck
                         [size]="14"
@@ -248,15 +271,33 @@ export class TrophiesPage {
   protected readonly game = computed(() =>
     this.library.games().find((g) => g.igdbId === Number(this.id())),
   );
-  protected readonly list = signal<TrophyListView | null>(null);
+  /** The game's trophy lists, the one shown first (a PS4 and a PS5 one, say). */
+  protected readonly lists = signal<TrophyListView[] | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly filter = signal<TrophyFilter>('all');
-  /** Hidden trophies you've tapped to see (not kept). */
-  protected readonly revealed = signal<ReadonlySet<number>>(new Set());
+  /** Hidden trophies you've tapped to see, by list and id: ids repeat across lists (not kept). */
+  protected readonly revealed = signal<ReadonlySet<string>>(new Set());
 
-  /** The card's totals, from the library (so they show before PlayStation answers). */
-  protected readonly summary = computed(() => {
+  /** A DLC whose trophies are its main game's: its list and its group first. */
+  private readonly fromMain = computed(() => {
+    const g = this.game();
+    return !!g && trophiesFromMain(g);
+  });
+  private readonly shownLists = computed(() => {
+    const lists = this.lists();
+    if (!lists || !this.fromMain()) return lists;
     const t = this.game()?.playstation?.trophies;
+    return orderTrophyLists(lists, { listId: t?.listId, groupId: t?.groupId });
+  });
+
+  /**
+   * The card's totals, from the library (so they show before PlayStation answers): the list
+   * shown's; a DLC's main game's.
+   */
+  protected readonly summary = computed(() => {
+    const g = this.game();
+    const from = g && this.fromMain() ? this.library.byId().get(g.parentId!) : g;
+    const t = from?.playstation?.trophies;
     if (!t) return null;
     const sum = (c: TrophyCounts) => c.bronze + c.silver + c.gold + c.platinum;
     const grades = (['platinum', 'gold', 'silver', 'bronze'] as const)
@@ -265,7 +306,10 @@ export class TrophiesPage {
     return { earned: sum(t.earned), of: sum(t.defined), progress: t.progress, grades };
   });
 
-  private readonly all = computed(() => this.list()?.groups.flatMap((g) => g.trophies) ?? []);
+  /** Every list's trophies: each list is its own set on PlayStation, so both count. */
+  private readonly all = computed(
+    () => this.shownLists()?.flatMap((l) => l.groups.flatMap((g) => g.trophies)) ?? [],
+  );
   protected readonly filters = computed(() => {
     const all = this.all();
     const earned = all.filter((t) => t.earned).length;
@@ -276,19 +320,44 @@ export class TrophiesPage {
     ];
   });
 
-  /** Each part of the game with the trophies the filter leaves, sorted; empty parts left out. */
+  /**
+   * Each part of the game with the trophies the filter leaves, sorted; empty parts left out. With
+   * more than one list, the first part of each carries the list's platform and totals.
+   */
   protected readonly groups = computed(() => {
-    const list = this.list();
-    if (!list) return [];
-    return list.groups
-      .map((g) => ({
-        id: g.id,
-        name: g.name,
-        earned: g.trophies.filter((t) => t.earned).length,
-        total: g.trophies.length,
-        trophies: sortTrophies(filterTrophies(g.trophies, this.filter())),
-      }))
-      .filter((g, i, all) => g.trophies.length || all.every((x) => !x.trophies.length) && i === 0);
+    const lists = this.shownLists();
+    if (!lists) return [];
+    const sections = lists
+      .flatMap((l) =>
+        l.groups.map((g) => ({
+          key: `${l.listId}/${g.id}`,
+          listId: l.listId,
+          name: g.name,
+          earned: g.trophies.filter((t) => t.earned).length,
+          total: g.trophies.length,
+          trophies: sortTrophies(filterTrophies(g.trophies, this.filter())),
+        })),
+      )
+      .filter(
+        (g, i, all) => g.trophies.length || (all.every((x) => !x.trophies.length) && i === 0),
+      );
+    const heads = new Map(
+      lists.map((l) => {
+        const all = l.groups.flatMap((g) => g.trophies);
+        return [
+          l.listId,
+          {
+            platform: l.platform.split(',')[0],
+            earned: all.filter((t) => t.earned).length,
+            total: all.length,
+          },
+        ];
+      }),
+    );
+    return sections.map((g, i) => ({
+      ...g,
+      list: lists.length > 1 && g.listId !== sections[i - 1]?.listId ? heads.get(g.listId)! : null,
+    }));
   });
 
   constructor() {
@@ -301,18 +370,19 @@ export class TrophiesPage {
   protected async load(): Promise<void> {
     this.error.set(null);
     try {
-      this.list.set(await this.psn.trophies(Number(this.id())));
+      // A DLC's id: the API answers with its main game's lists.
+      this.lists.set(await this.psn.trophies(Number(this.id())));
     } catch (error) {
       this.error.set((error as Error).message);
     }
   }
 
-  protected reveal(id: number): void {
-    this.revealed.set(new Set([...this.revealed(), id]));
+  protected reveal(key: string): void {
+    this.revealed.set(new Set([...this.revealed(), key]));
   }
 
-  protected hide(id: number): void {
-    this.revealed.set(new Set([...this.revealed()].filter((x) => x !== id)));
+  protected hide(key: string): void {
+    this.revealed.set(new Set([...this.revealed()].filter((x) => x !== key)));
   }
 
   protected date(ms: number): string {

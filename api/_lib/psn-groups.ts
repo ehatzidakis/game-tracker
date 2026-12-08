@@ -129,6 +129,16 @@ export function storedGroups(
   };
 }
 
+/**
+ * A DLC whose trophies are its main game's: none yet, or a group of its main game's list. Not a
+ * game, nor a DLC PlayStation knows on its own (a standalone expansion with its own list).
+ */
+export function trophiesFromMain(game: Pick<TrackedGame, 'parentId' | 'playstation'>): boolean {
+  if (game.parentId == null) return false;
+  const trophies = game.playstation?.trophies;
+  return !trophies || trophies.groupId != null;
+}
+
 /** When a trophy in this group was last earned; null when none is. */
 export function groupFinishedAt(group: TrophyGroupData): number | null {
   return total(group.earned) > 0 ? group.lastEarnedAt : null;

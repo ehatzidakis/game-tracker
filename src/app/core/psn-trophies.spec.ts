@@ -3,7 +3,9 @@ import type { TrophyProgress } from '../../../api/_lib/models.js';
 import {
   buildTrophyList,
   findTrophyList,
+  orderTrophyLists,
   type ProfileTrophyList,
+  type TrophyListView,
 } from '../../../api/_lib/psn-trophies.js';
 
 const counts = (bronze: number, silver: number, gold: number, platinum: number) => ({
@@ -13,21 +15,85 @@ const counts = (bronze: number, silver: number, gold: number, platinum: number) 
   platinum,
 });
 
+describe('orderTrophyLists', () => {
+  const view = (listId: string): TrophyListView => ({
+    listId,
+    platform: listId === 'P4' ? 'PS4' : 'PS5',
+    groups: ['default', '001', '002'].map((id) => ({ id, name: id, trophies: [] })),
+  });
+  const shape = (lists: TrophyListView[]) =>
+    lists.map((l) => [l.listId, l.groups.map((g) => g.id)]);
+
+  it('puts a DLC’s list first and its group first in that list', () => {
+    expect(
+      shape(orderTrophyLists([view('P4'), view('P5')], { listId: 'P5', groupId: '001' })),
+    ).toEqual([
+      ['P5', ['001', 'default', '002']],
+      ['P4', ['default', '001', '002']],
+    ]);
+  });
+
+  it('leaves the order alone before the DLC’s group is known', () => {
+    const lists = [view('P4'), view('P5')];
+    for (const first of [{}, { listId: null, groupId: null }, { listId: 'X', groupId: '009' }]) {
+      expect(shape(orderTrophyLists(lists, first))).toEqual(shape(lists));
+    }
+  });
+});
+
 describe('buildTrophyList', () => {
   it('puts your progress on each trophy and groups them, the game first', () => {
     const list = buildTrophyList(
       'NPWR1',
       'PS5',
       [
-        { trophyId: 0, trophyHidden: false, trophyType: 'platinum', trophyName: 'All of it', trophyDetail: 'Every trophy', trophyIconUrl: 'p.png', trophyGroupId: 'default' },
-        { trophyId: 1, trophyHidden: true, trophyType: 'gold', trophyName: ' The end ', trophyGroupId: 'default' },
-        { trophyId: 2, trophyHidden: false, trophyType: 'bronze', trophyName: 'Collector', trophyGroupId: 'default', trophyProgressTargetValue: '10' },
-        { trophyId: 3, trophyHidden: false, trophyType: 'silver', trophyName: 'DLC boss', trophyGroupId: '001' },
+        {
+          trophyId: 0,
+          trophyHidden: false,
+          trophyType: 'platinum',
+          trophyName: 'All of it',
+          trophyDetail: 'Every trophy',
+          trophyIconUrl: 'p.png',
+          trophyGroupId: 'default',
+        },
+        {
+          trophyId: 1,
+          trophyHidden: true,
+          trophyType: 'gold',
+          trophyName: ' The end ',
+          trophyGroupId: 'default',
+        },
+        {
+          trophyId: 2,
+          trophyHidden: false,
+          trophyType: 'bronze',
+          trophyName: 'Collector',
+          trophyGroupId: 'default',
+          trophyProgressTargetValue: '10',
+        },
+        {
+          trophyId: 3,
+          trophyHidden: false,
+          trophyType: 'silver',
+          trophyName: 'DLC boss',
+          trophyGroupId: '001',
+        },
       ],
       [
         { trophyId: 0, earned: false, trophyEarnedRate: '2.5' },
-        { trophyId: 1, earned: true, earnedDateTime: '2026-11-01T20:00:00Z', trophyEarnedRate: '30.1' },
-        { trophyId: 2, earned: false, trophyEarnedRate: '12', progress: '7', trophyProgressTargetValue: '10' },
+        {
+          trophyId: 1,
+          earned: true,
+          earnedDateTime: '2026-11-01T20:00:00Z',
+          trophyEarnedRate: '30.1',
+        },
+        {
+          trophyId: 2,
+          earned: false,
+          trophyEarnedRate: '12',
+          progress: '7',
+          trophyProgressTargetValue: '10',
+        },
         { trophyId: 3, earned: false },
       ],
       [
@@ -40,8 +106,20 @@ describe('buildTrophyList', () => {
       ['001', 'Winter Wonder', 1],
     ]);
     const [platinum, end, collector] = list.groups[0].trophies;
-    expect(platinum).toMatchObject({ grade: 'platinum', earned: false, rate: 2.5, progress: null, icon: 'p.png' });
-    expect(end).toMatchObject({ name: 'The end', hidden: true, earned: true, earnedAt: Date.parse('2026-11-01T20:00:00Z'), rate: 30.1 });
+    expect(platinum).toMatchObject({
+      grade: 'platinum',
+      earned: false,
+      rate: 2.5,
+      progress: null,
+      icon: 'p.png',
+    });
+    expect(end).toMatchObject({
+      name: 'The end',
+      hidden: true,
+      earned: true,
+      earnedAt: Date.parse('2026-11-01T20:00:00Z'),
+      rate: 30.1,
+    });
     expect(collector.progress).toEqual({ value: 7, target: 10 });
     expect(list.groups[1].trophies[0]).toMatchObject({ earned: false, rate: null, earnedAt: null });
   });

@@ -1,16 +1,25 @@
 // A game's trophies, for its Trophies page: GET /api/psn-trophies?game=<igdbId> with the Firebase
-// ID token. Reads the game's trophy list and your progress in it from PlayStation (three requests)
-// and answers with a TrophyListView (api/_lib/psn-trophies.ts). Games synced before the list's id
-// was kept find it by their counts on your profile, and keep it.
-import { getTitleTrophies, getTitleTrophyGroups, getUserTitles, getUserTrophiesEarnedForTitle } from 'psn-api';
+// ID token. Reads each of the game's trophy lists (the one shown, then its others: a PS4 and a
+// PS5 one, say) and your progress in them from PlayStation (three requests a list, the lists at
+// once) and answers with a TrophyListView per list (api/_lib/psn-trophies.ts). A DLC whose
+// trophies are its main game's gets its main game's lists. Games synced before the list's id was
+// kept find it by their counts on your profile, and keep it.
+import {
+  getTitleTrophies,
+  getTitleTrophyGroups,
+  getUserTitles,
+  getUserTrophiesEarnedForTitle,
+} from 'psn-api';
 import { adminDb } from './_lib/admin.js';
 import { json, verifyUser } from './_lib/auth.js';
-import type { PsnLink, TrackedGame } from './_lib/models.js';
+import type { PsnLink, TrackedGame, TrophyProgress } from './_lib/models.js';
 import { psnAccessToken, PsnAuthError } from './_lib/psn.js';
+import { trophiesFromMain } from './_lib/psn-groups.js';
 import {
   buildTrophyList,
   findTrophyList,
   type ProfileTrophyList,
+  type TrophyListView,
   type UserTrophyData,
 } from './_lib/psn-trophies.js';
 
@@ -24,12 +33,19 @@ export async function GET(request: Request): Promise<Response> {
 
   const db = adminDb();
   const userRef = db.collection('users').doc(uid);
-  const gameRef = userRef.collection('games').doc(String(igdbId));
+  let gameRef = userRef.collection('games').doc(String(igdbId));
   const [user, gameSnap] = await Promise.all([userRef.get(), gameRef.get()]);
   const link = user.data()?.['psn'] as PsnLink | undefined;
-  const trophies = (gameSnap.data() as TrackedGame | undefined)?.playstation?.trophies;
+  let game = gameSnap.data() as TrackedGame | undefined;
   if (!link) return json({ error: 'PlayStation isn’t connected.' }, 404);
+  // A DLC's trophies are in its main game's lists.
+  if (game && trophiesFromMain(game)) {
+    gameRef = userRef.collection('games').doc(String(game.parentId));
+    game = (await gameRef.get()).data() as TrackedGame | undefined;
+  }
+  const trophies = game?.playstation?.trophies;
   if (!trophies) return json({ error: 'PlayStation has no trophies for this game.' }, 404);
+  const others = (game?.playstation?.otherLists ?? []).map((o) => o.trophies);
 
   try {
     const auth = { accessToken: (await psnAccessToken(db)).accessToken };
@@ -46,27 +62,41 @@ export async function GET(request: Request): Promise<Response> {
       if (!found) return json({ error: 'Couldn’t find this game’s trophies on PlayStation.' }, 404);
       listId = found.npCommunicationId;
       serviceName = found.npServiceName;
+      // On the document the trophies were read from (the main game's, for a DLC).
       await gameRef.update({
         'playstation.trophies.listId': listId,
         'playstation.trophies.serviceName': serviceName,
       });
     }
-    const service = serviceName ?? (trophies.platform.toUpperCase().includes('PS5') ? 'trophy2' : 'trophy');
-    const options = { npServiceName: service, headerOverrides: ENGLISH } as const;
-    const [title, mine, groups] = await Promise.all([
-      getTitleTrophies(auth, listId, 'all', options),
-      getUserTrophiesEarnedForTitle(auth, link.accountId, listId, 'all', options),
-      getTitleTrophyGroups(auth, listId, options),
-    ]);
-    return json(
-      buildTrophyList(
-        listId,
-        trophies.platform,
+    const read = async (list: TrophyProgress & { listId: string }): Promise<TrophyListView> => {
+      const service =
+        list.serviceName ?? (list.platform.toUpperCase().includes('PS5') ? 'trophy2' : 'trophy');
+      const options = { npServiceName: service, headerOverrides: ENGLISH } as const;
+      const [title, mine, groups] = await Promise.all([
+        getTitleTrophies(auth, list.listId, 'all', options),
+        getUserTrophiesEarnedForTitle(auth, link.accountId, list.listId, 'all', options),
+        getTitleTrophyGroups(auth, list.listId, options),
+      ]);
+      return buildTrophyList(
+        list.listId,
+        list.platform,
         title.trophies,
         mine.trophies as UserTrophyData[],
         groups.trophyGroups,
-      ),
-    );
+      );
+    };
+    const [shown, ...rest] = await Promise.allSettled([
+      read({ ...trophies, listId, serviceName }),
+      ...others.filter((o) => o.listId).map((o) => read(o as TrophyProgress & { listId: string })),
+    ]);
+    // The list shown failing is the page's error; another one is left out.
+    if (shown.status === 'rejected') throw shown.reason;
+    const lists = [shown.value];
+    for (const other of rest) {
+      if (other.status === 'fulfilled') lists.push(other.value);
+      else console.error(`Another trophy list of game ${igdbId} failed`, other.reason);
+    }
+    return json(lists);
   } catch (error) {
     console.error(`Trophies for game ${igdbId} failed`, error);
     if (error instanceof PsnAuthError) {

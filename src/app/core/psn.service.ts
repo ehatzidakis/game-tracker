@@ -63,11 +63,12 @@ export class PsnService {
   }
 
   /** A game's trophies with your progress (api/psn-trophies.ts). Throws with a message to show. */
-  async trophies(igdbId: number): Promise<TrophyListView> {
+  /** A game's trophy lists (the one shown first); a DLC's are its main game's. */
+  async trophies(igdbId: number): Promise<TrophyListView[]> {
     const res = await fetch(`/api/psn-trophies?game=${Math.trunc(igdbId)}`, {
       headers: { Authorization: `Bearer ${await this.auth.idToken()}` },
     });
-    const body = (await res.json().catch(() => ({}))) as TrophyListView & { error?: string };
+    const body = (await res.json().catch(() => ({}))) as TrophyListView[] & { error?: string };
     if (!res.ok) throw new Error(body.error ?? 'PlayStation didn’t answer. Try again in a moment.');
     return body;
   }

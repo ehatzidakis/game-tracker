@@ -35,6 +35,24 @@ export interface TrophyListView {
   groups: TrophyGroupView[];
 }
 
+/**
+ * A DLC's Trophies page: the list its group is on first, and its group first in that list (ids
+ * can mean other add-ons on another list). Unknown or missing ids change nothing.
+ */
+export function orderTrophyLists(
+  lists: readonly TrophyListView[],
+  first: { listId?: string | null; groupId?: string | null },
+): TrophyListView[] {
+  const at = lists.findIndex((l) => l.listId === first.listId);
+  if (at < 0) return [...lists];
+  const list = lists[at];
+  const group = list.groups.find((g) => g.id === first.groupId);
+  const moved = group
+    ? { ...list, groups: [group, ...list.groups.filter((g) => g !== group)] }
+    : list;
+  return [moved, ...lists.filter((_, i) => i !== at)];
+}
+
 /** One trophy as PlayStation lists it for the game (psn-api's getTitleTrophies). */
 export interface TitleTrophyData {
   trophyId: number;
