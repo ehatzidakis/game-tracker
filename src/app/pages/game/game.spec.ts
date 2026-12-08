@@ -691,6 +691,11 @@ describe('GamePage', () => {
     ]);
   });
 
+  it('says release dates and trophies follow My platform', async () => {
+    const { el } = await render(tracked({}));
+    expect(el.textContent).toContain('Release dates and trophies follow this platform.');
+  });
+
   it('offers a DLC the groups of every list, under their platforms', async () => {
     const main = mainGame();
     const ps4Groups = main.playstation!.groups!.map((g) =>

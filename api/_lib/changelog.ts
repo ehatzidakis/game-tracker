@@ -20,6 +20,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-08-platform-trophies',
+    date: '2026-12-08',
+    title: 'Your platform picks your trophies',
+    summary: 'For a game on PS4 and PS5, My platform now decides which trophy list you see.',
+    items: [
+      'Set a game’s My platform to PS4 or PS5 and its trophies switch to that list at once.',
+      'The Trophies page shows that list first, with the other one under it.',
+      'Picking a DLC’s trophies shows each list’s under its platform, and your pick stays on that list.',
+    ],
+  },
+  {
     id: '2026-12-08-owned-dlc',
     date: '2026-12-08',
     title: 'DLC you own is a game of its own',
