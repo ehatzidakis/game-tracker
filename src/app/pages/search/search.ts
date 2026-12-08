@@ -67,6 +67,7 @@ import {
   type SearchKind,
 } from './search-state';
 import { moreStatus } from './search-status';
+import { chooseList } from './search-add';
 import {
   alsoFoundText,
   characterRow,
@@ -635,17 +636,14 @@ export class SearchPage {
   }
 
   protected async add(game: GameSearchResult): Promise<void> {
-    // DLC goes straight to the wishlist; mark it owned on its page or its main game's page.
-    const choice = game.dlcOf
-      ? { status: 'wishlist' as const, completion: null }
-      : await this.sheet.addTo(game.name, game.upcoming ? 'wishlist' : 'backlog');
+    const choice = await chooseList(this.sheet, game);
     if (!choice) return;
 
     this.adding.update((ids) => new Set(ids).add(game.id));
     try {
       const details = await this.igdb.game(game.id);
       if (!details) throw new Error(`IGDB has no game ${game.id}`);
-      this.library.add(details, choice.status, choice.completion, game.dlcOf);
+      this.library.add(details, choice.status, choice.completion, choice.parent);
     } catch (error) {
       this.toast.error(`Couldn't add ${game.name}. Check your connection and try again.`, error);
     } finally {

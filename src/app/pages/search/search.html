@@ -331,7 +331,7 @@
                 <button
                   type="button"
                   class="grid size-11 shrink-0 place-items-center text-accent active:opacity-60"
-                  [attr.aria-label]="(game.dlcOf ? 'Add to Wishlist: ' : 'Add ') + game.name"
+                  [attr.aria-label]="'Add ' + game.name"
                   (click)="add(game)"
                 >
                   <svg lucideCirclePlus [size]="26" [strokeWidth]="1.75"></svg>
