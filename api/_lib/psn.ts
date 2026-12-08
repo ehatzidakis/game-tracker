@@ -29,7 +29,7 @@ import {
   type TrophyCounts,
   type TrophyGroupData,
 } from './models.js';
-import { groupsFrom, listsToRead } from './psn-groups.js';
+import { groupsFrom, listsToRead, storedGroups } from './psn-groups.js';
 import { sendToUser } from './jobs.js';
 import {
   isPart,
@@ -456,7 +456,7 @@ async function readTrophyGroups(
       });
       const named = read.names
         ? (await getTitleTrophyGroups(auth, read.listId, options)).trophyGroups
-        : (byId.get(read.igdbId)?.playstation?.groups ?? []).map((g) => ({
+        : (storedGroups(byId.get(read.igdbId)?.playstation, read.listId).groups ?? []).map((g) => ({
             trophyGroupId: g.id,
             trophyGroupName: g.name,
             definedTrophies: g.defined,

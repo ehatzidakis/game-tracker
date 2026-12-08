@@ -409,7 +409,20 @@ export interface PlaystationData {
   groups?: TrophyGroupData[];
   /** That list's "last updated" when its groups were read: read again only when it moves. */
   groupsReadFor?: string;
+  /**
+   * The game's other trophy lists (a PS5 one beside the PS4 one shown), in the order the list
+   * shown is picked by: for the Trophies page, and for DLC played on another list. Left out when
+   * the game has one list.
+   */
+  otherLists?: OtherTrophyList[];
   syncedAt: number;
+}
+
+/** One of a game's other trophy lists, with its groups when the sync read them. */
+export interface OtherTrophyList {
+  trophies: TrophyProgress;
+  groups?: TrophyGroupData[];
+  groupsReadFor?: string;
 }
 
 /** One trophy group of a list (the base game's, an add-on's or an update's), as you have it. */

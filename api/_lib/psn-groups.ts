@@ -6,11 +6,19 @@
 // - A Completed base game is dated by the latest "last earned" of its own groups, a Completed
 //   DLC by its group's. Kept in step by the sync, never when you set the date yourself.
 // - The groups are read only for lists with new trophies, of Completed games and of main games of
-//   DLC you own.
+//   DLC you own (every list of those: a PS4 and a PS5 one, say).
+// - A game with more than one list keeps the others (PlaystationData.otherLists). A DLC takes its
+//   group from whichever list it got furthest on (its main game done on PS4, the DLC on PS5).
 // No network or database here, so it's easy to test.
-import type { TrackedGame, TrophyCounts, TrophyGroupData, TrophyProgress } from './models.js';
+import type {
+  PlaystationData,
+  TrackedGame,
+  TrophyCounts,
+  TrophyGroupData,
+  TrophyProgress,
+} from './models.js';
 import { comparableName } from './psn-match.js';
-import { pickTrophyList, type TrophyListData } from './psn-sync.js';
+import { rankTrophyLists, type TrophyListData } from './psn-sync.js';
 
 const BASE = 'default';
 
@@ -82,6 +90,45 @@ export function groupOwners(
 
 const total = (c: TrophyCounts) => c.bronze + c.silver + c.gold + c.platinum;
 
+/**
+ * A DLC's trophy group and the list it's in: of its main game's lists (the one shown, then the
+ * others), the one where its group (groupOwners, so your pick by id on every list) has the most
+ * earned; on a tie the earlier one, so the list shown wins. Null without one.
+ */
+export function dlcGroupIn(
+  main: PlaystationData,
+  dlcId: number,
+  dlcs: readonly Claimant[],
+): { group: TrophyGroupData; list: TrophyProgress } | null {
+  const lists = [{ trophies: main.trophies, groups: main.groups }, ...(main.otherLists ?? [])];
+  let best: { group: TrophyGroupData; list: TrophyProgress } | null = null;
+  for (const list of lists) {
+    if (!list.trophies || !list.groups?.length) continue;
+    const owners = groupOwners(list.groups, dlcs);
+    const group = list.groups.find((g) => owners.get(g.id) === dlcId);
+    if (group && (!best || total(group.earned) > total(best.group.earned))) {
+      best = { group, list: list.trophies };
+    }
+  }
+  return best;
+}
+
+/** The groups stored for one of a game's lists (the one shown or another), and when read. */
+export function storedGroups(
+  data: PlaystationData | null | undefined,
+  listId: string,
+): { groups?: TrophyGroupData[]; readFor?: string } {
+  const list =
+    data?.trophies?.listId === listId
+      ? { groups: data.groups, groupsReadFor: data.groupsReadFor }
+      : data?.otherLists?.find((o) => o.trophies.listId === listId);
+  if (!list) return {};
+  return {
+    ...(list.groups ? { groups: list.groups } : {}),
+    ...(list.groupsReadFor ? { readFor: list.groupsReadFor } : {}),
+  };
+}
+
 /** When a trophy in this group was last earned; null when none is. */
 export function groupFinishedAt(group: TrophyGroupData): number | null {
   return total(group.earned) > 0 ? group.lastEarnedAt : null;
@@ -134,17 +181,20 @@ export function trophyCompletedAt(
  */
 export function trophyDateOf(game: TrackedGame, library: readonly TrackedGame[]): number | null {
   const own = game.playstation?.groups;
-  const mainId = own ? game.igdbId : game.parentId;
-  if (mainId == null) return null;
-  const groups = own ?? library.find((g) => g.igdbId === mainId)?.playstation?.groups;
-  if (!groups?.length) return null;
-  const owners = groupOwners(
-    groups,
-    library.filter((g) => g.parentId === mainId),
-  );
-  if (own) return baseFinishedAt(groups, owners);
-  const mine = groups.find((g) => owners.get(g.id) === game.igdbId);
-  return mine ? groupFinishedAt(mine) : null;
+  if (own?.length) {
+    return baseFinishedAt(
+      own,
+      groupOwners(
+        own,
+        library.filter((g) => g.parentId === game.igdbId),
+      ),
+    );
+  }
+  if (game.parentId == null) return null;
+  const main = library.find((g) => g.igdbId === game.parentId)?.playstation;
+  const dlcs = library.filter((g) => g.parentId === game.parentId);
+  const found = main ? dlcGroupIn(main, game.igdbId, dlcs) : null;
+  return found ? groupFinishedAt(found.group) : null;
 }
 
 /** A trophy list whose groups the sync asks PlayStation for; `names` when they're asked too. */
@@ -162,10 +212,10 @@ export interface GroupRead {
 export const MAX_GROUP_READS = 40;
 
 /**
- * The lists to read groups for: the list shown (pickTrophyList) of each Completed game and each
- * main game of a DLC you own, when it has new trophies since it was last read (or the list shown
- * changed). Names again only when the trophy count changed (an update added a group). At most
- * `max`, the latest trophies first; the others are read by a later sync.
+ * The lists to read groups for: the list shown (pickTrophyList) of each Completed game, and every
+ * list of each main game of a DLC you own, when it has new trophies since its groups were last
+ * read (storedGroups). Names again only when its trophy count changed (an update added a group).
+ * At most `max`, the latest trophies first; the others are read by a later sync.
  */
 export function listsToRead(
   library: readonly TrackedGame[],
@@ -183,21 +233,21 @@ export function listsToRead(
     const gameLists = (listsByGame.get(game.igdbId) ?? [])
       .map((id) => listById.get(id))
       .filter((l) => l !== undefined);
-    const list = pickTrophyList(gameLists, game.myPlatform);
-    if (!list) continue;
-    const ps = game.playstation;
-    const sameList = ps?.trophies?.listId === list.npCommunicationId;
-    if (sameList && ps?.groupsReadFor === list.lastUpdatedDateTime) continue;
-    const storedDefined = (ps?.groups ?? []).reduce((sum, g) => sum + total(g.defined), 0);
-    reads.push({
-      igdbId: game.igdbId,
-      listId: list.npCommunicationId,
-      serviceName:
-        list.npServiceName ??
-        (list.trophyTitlePlatform.toUpperCase().includes('PS5') ? 'trophy2' : 'trophy'),
-      names: !sameList || !ps?.groups?.length || storedDefined !== total(list.definedTrophies),
-      updated: list.lastUpdatedDateTime ?? '',
-    });
+    const ranked = rankTrophyLists(gameLists, game.myPlatform);
+    for (const list of ownedDlcOf.has(game.igdbId) ? ranked : ranked.slice(0, 1)) {
+      const stored = storedGroups(game.playstation, list.npCommunicationId);
+      if (stored.groups && stored.readFor === list.lastUpdatedDateTime) continue;
+      const storedDefined = (stored.groups ?? []).reduce((sum, g) => sum + total(g.defined), 0);
+      reads.push({
+        igdbId: game.igdbId,
+        listId: list.npCommunicationId,
+        serviceName:
+          list.npServiceName ??
+          (list.trophyTitlePlatform.toUpperCase().includes('PS5') ? 'trophy2' : 'trophy'),
+        names: !stored.groups?.length || storedDefined !== total(list.definedTrophies),
+        updated: list.lastUpdatedDateTime ?? '',
+      });
+    }
   }
   return reads
     .sort((a, b) => b.updated.localeCompare(a.updated))

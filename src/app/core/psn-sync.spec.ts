@@ -362,7 +362,14 @@ describe('trophy groups and dates', () => {
         playSeconds: 30 * 3600,
         firstPlayedAt: null,
         lastPlayedAt: null,
-        trophies: null,
+        trophies: {
+          earned: counts(30, 6, 1, 0),
+          defined: counts(40, 10, 3, 1),
+          progress: 60,
+          lastEarnedAt: null,
+          platform: 'PS5',
+          listId: 'L1',
+        },
         groups: [base, update],
         groupsReadFor: '2026-11-01T21:00:00Z',
         syncedAt: 0,
@@ -377,6 +384,98 @@ describe('trophy groups and dates', () => {
       now,
     );
     expect(updates.get(1)?.completedAt).toBe(day('2026-03-10'));
+  });
+
+  describe('a game with a PS4 and a PS5 list', () => {
+    const ps4 = { ...list('P4', 'PS4', 46), lastUpdatedDateTime: '2021-05-13T20:00:00Z' };
+    const ps5 = { ...list('P5', 'PS5', 23), lastUpdatedDateTime: '2022-10-31T20:00:00Z' };
+    const village = (extra: Partial<TrackedGame> = {}) =>
+      game(1, { name: 'Resident Evil Village', myPlatform: 'ps4', status: 'completed', ...extra });
+    const shadows = game(2, {
+      name: 'Shadows of Rose',
+      parentId: 1,
+      parentName: 'Resident Evil Village',
+      status: 'completed',
+      completedAt: 1,
+    });
+    const onPs4 = [
+      group('default', 'Game', 26, '2021-05-13'),
+      group('001', 'Shadows of Rose', 0, null),
+    ];
+    const onPs5 = [
+      group('default', 'Game', 0, null),
+      group('001', 'Shadows of Rose', 10, '2022-10-31'),
+    ];
+
+    it('keeps a game’s other trophy list, and dates its DLC by it', () => {
+      const updates = psnUpdates(
+        [village(), shadows],
+        [psnGame(100, 30)],
+        [match(100, 1)],
+        [ps4, ps5],
+        new Map([[1, ['P4', 'P5']]]),
+        now,
+        new Map([
+          ['P4', onPs4],
+          ['P5', onPs5],
+        ]),
+      );
+      const others = updates.get(1)?.playstation?.otherLists;
+      expect(others?.map((o) => o.trophies.listId)).toEqual(['P5']);
+      expect(others?.[0].groups).toEqual(onPs5);
+      expect(updates.get(1)?.playstation?.trophies?.listId).toBe('P4');
+      const dlcTrophies = updates.get(2)?.playstation?.trophies;
+      expect(dlcTrophies?.listId).toBe('P5');
+      expect(dlcTrophies?.earned.bronze).toBe(10);
+      expect(updates.get(2)?.completedAt).toBe(day('2022-10-31'));
+    });
+
+    it('stores the groups of the list shown, not the last list’s, when the list shown changes', () => {
+      // Read on the PS5 list; now it's a PS4 game, whose groups weren't read.
+      const before = village({
+        playstation: {
+          playSeconds: 30 * 3600,
+          firstPlayedAt: null,
+          lastPlayedAt: null,
+          trophies: {
+            ...{ earned: counts(0, 0, 0, 0), defined: counts(40, 10, 3, 1) },
+            progress: 23,
+            lastEarnedAt: null,
+            platform: 'PS5',
+            listId: 'P5',
+          },
+          groups: onPs5,
+          groupsReadFor: 'r5',
+          syncedAt: 0,
+        },
+      });
+      const data = psnUpdates(
+        [before],
+        [psnGame(100, 30)],
+        [match(100, 1)],
+        [ps4, ps5],
+        new Map([[1, ['P4', 'P5']]]),
+        now,
+      ).get(1)?.playstation;
+      expect(data?.trophies?.listId).toBe('P4');
+      expect(data?.groups).toBeUndefined();
+      expect(data?.otherLists?.[0].groups).toEqual(onPs5);
+      expect(data?.otherLists?.[0].groupsReadFor).toBe('r5');
+    });
+  });
+
+  it('writes nothing new for a game with one list', () => {
+    const first = sync([doom()], [base, update]).get(1)!;
+    expect('otherLists' in first.playstation!).toBe(false);
+    const again = psnUpdates(
+      [doom({ ...first, completedAt: first.completedAt })],
+      [psnGame(100, 30)],
+      [match(100, 1)],
+      [list('L1', 'PS5', 60)],
+      new Map([[1, ['L1']]]),
+      now,
+    );
+    expect(again.get(1)).toBeUndefined();
   });
 
   it('a Platinum never dates a game whose date you set', () => {

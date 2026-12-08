@@ -5,6 +5,7 @@
 // - A game that's no longer matched loses its PlayStation block, never its hours.
 // - Nothing changes when nothing changed (no writes, no "updated" churn).
 import type {
+  OtherTrophyList,
   PlaystationData,
   TrackedGame,
   TrophyCounts,
@@ -14,9 +15,11 @@ import type {
 import type { PsnGame, PsnMatch } from './psn-match.js';
 import {
   baseFinishedAt,
+  dlcGroupIn,
   dlcTrophies,
   groupFinishedAt,
   groupOwners,
+  storedGroups,
   trophyCompletedAt,
 } from './psn-groups.js';
 
@@ -43,17 +46,24 @@ export function pickTrophyList(
   lists: readonly TrophyListData[],
   myPlatform: string,
 ): TrophyListData | null {
+  return rankTrophyLists(lists, myPlatform)[0] ?? null;
+}
+
+/** A game's trophy lists in the order the one shown is picked by: it first, then the others. */
+export function rankTrophyLists(
+  lists: readonly TrophyListData[],
+  myPlatform: string,
+): TrophyListData[] {
   // Whole names: "PS5,PSPC" is a PS5 list (PSPC is Sony's own PC port, not "pc").
   const mine = myPlatform.toUpperCase();
   const forMine = (list: TrophyListData) =>
     Number(list.trophyTitlePlatform.toUpperCase().split(',').includes(mine));
-  const ranked = [...lists].sort(
+  return [...lists].sort(
     (a, b) =>
       forMine(b) - forMine(a) ||
       b.progress - a.progress ||
       (b.lastUpdatedDateTime ?? '').localeCompare(a.lastUpdatedDateTime ?? ''),
   );
-  return ranked[0] ?? null;
 }
 
 function trophiesOf(list: TrophyListData | null): TrophyProgress | null {
@@ -140,10 +150,23 @@ export function psnUpdates(
 
     const firsts = played.map((g) => g.firstPlayedAt).filter((t) => t !== null);
     const lasts = played.map((g) => g.lastPlayedAt).filter((t) => t !== null);
-    const shown = pickTrophyList(gameLists, game.myPlatform);
-    const fresh = shown ? groupsByList.get(shown.npCommunicationId) : undefined;
-    const groups = fresh ?? game.playstation?.groups;
-    const readFor = fresh ? shown?.lastUpdatedDateTime : game.playstation?.groupsReadFor;
+    const [shown = null, ...others] = rankTrophyLists(gameLists, game.myPlatform);
+    // Each list's groups: just read, else stored for that very list (never another list's).
+    const groupsOf = (list: TrophyListData) => {
+      const fresh = groupsByList.get(list.npCommunicationId);
+      return fresh
+        ? { groups: fresh, readFor: list.lastUpdatedDateTime }
+        : storedGroups(game.playstation, list.npCommunicationId);
+    };
+    const { groups, readFor } = shown ? groupsOf(shown) : {};
+    const otherLists: OtherTrophyList[] = others.map((list) => {
+      const other = groupsOf(list);
+      return {
+        trophies: trophiesOf(list)!,
+        ...(other.groups ? { groups: other.groups } : {}),
+        ...(other.groups && other.readFor ? { groupsReadFor: other.readFor } : {}),
+      };
+    });
     const data: PlaystationData = {
       playSeconds: played.reduce((sum, g) => sum + g.playSeconds, 0),
       firstPlayedAt: firsts.length ? Math.min(...firsts) : null,
@@ -151,6 +174,7 @@ export function psnUpdates(
       trophies: trophiesOf(shown),
       ...(groups ? { groups } : {}),
       ...(groups && readFor ? { groupsReadFor: readFor } : {}),
+      ...(otherLists.length ? { otherLists } : {}),
       syncedAt: now,
     };
     dataOf.set(game.igdbId, data);
@@ -188,19 +212,18 @@ export function psnUpdates(
       if (game.playstation) updates.set(game.igdbId, { playstation: null });
       continue;
     }
-    const groups = main.groups ?? [];
-    const owners = groupOwners(groups, dlcOf(game.parentId!));
-    const mine = groups.find((g) => owners.get(g.id) === game.igdbId);
+    // Its group, on whichever of its main game's lists it got furthest.
+    const mine = dlcGroupIn(main, game.igdbId, dlcOf(game.parentId!));
     const data: PlaystationData = {
       playSeconds: main.playSeconds,
       firstPlayedAt: main.firstPlayedAt,
       lastPlayedAt: main.lastPlayedAt,
-      trophies: mine && main.trophies ? dlcTrophies(mine, main.trophies) : null,
+      trophies: mine ? dlcTrophies(mine.group, mine.list) : null,
       syncedAt: now,
     };
     const update: PsnGameUpdate = {};
     if (content(data) !== content(game.playstation)) update.playstation = data;
-    const trophyDate = trophyCompletedAt(game, mine ? groupFinishedAt(mine) : null);
+    const trophyDate = trophyCompletedAt(game, mine ? groupFinishedAt(mine.group) : null);
     if (trophyDate !== null) update.completedAt = trophyDate;
     hoursUpdate(game, data, update);
     if (Object.keys(update).length) updates.set(game.igdbId, update);

@@ -1,16 +1,19 @@
 import {
   baseFinishedAt,
+  dlcGroupIn,
   dlcTrophies,
   groupFinishedAt,
   groupOwners,
   groupsFrom,
   listsToRead,
   matchesDlc,
+  storedGroups,
   trophyCompletedAt,
   trophyDateOf,
 } from '../../../api/_lib/psn-groups.js';
 import type { TrophyListData } from '../../../api/_lib/psn-sync.js';
 import type {
+  PlaystationData,
   TrackedGame,
   TrophyCounts,
   TrophyGroupData,
@@ -113,7 +116,14 @@ describe('the dates trophy groups give', () => {
         playSeconds: 0,
         firstPlayedAt: null,
         lastPlayedAt: null,
-        trophies: null,
+        trophies: {
+          earned: counts(35),
+          defined: counts(30),
+          progress: 100,
+          lastEarnedAt: 300,
+          platform: 'PS5',
+          listId: 'L1',
+        },
         groups: [
           group('default', 'DOOM: The Dark Ages', 30, 100),
           group('001', 'DOOM: The Dark Ages | Revelations', 3, 300),
@@ -158,6 +168,76 @@ describe('the dates trophy groups give', () => {
       serviceName: 'trophy2',
       groupId: '001',
     });
+  });
+});
+
+describe('a game with two trophy lists (PS4 and PS5)', () => {
+  const progress = (listId: string, platform: string): TrophyProgress => ({
+    earned: counts(20),
+    defined: counts(57),
+    progress: 40,
+    lastEarnedAt: 1,
+    platform,
+    listId,
+  });
+  /** Resident Evil Village: the game done on PS4, its DLC on PS5. */
+  const village = (dlcOnPs4 = 0, dlcOnPs5 = 13): PlaystationData => ({
+    playSeconds: 0,
+    firstPlayedAt: null,
+    lastPlayedAt: null,
+    trophies: progress('P4', 'PS4'),
+    groups: [group('default', 'Game', 26, 100), group('001', 'Shadows of Rose', dlcOnPs4, 500)],
+    groupsReadFor: 'r4',
+    otherLists: [
+      {
+        trophies: progress('P5', 'PS5'),
+        groups: [group('default', 'Game', 0, null), group('001', 'Shadows of Rose', dlcOnPs5, 900)],
+        groupsReadFor: 'r5',
+      },
+    ],
+    syncedAt: 0,
+  });
+  const shadows = { igdbId: 10, name: 'Shadows of Rose', parentName: 'Resident Evil Village' };
+
+  it('takes a DLC’s group from the list where it got furthest', () => {
+    const found = dlcGroupIn(village(), 10, [shadows]);
+    expect(found?.group.earned.bronze).toBe(13);
+    expect(found?.list.listId).toBe('P5');
+  });
+
+  it('keeps a DLC on the list shown when both are as far along', () => {
+    expect(dlcGroupIn(village(0, 0), 10, [shadows])?.list.listId).toBe('P4');
+    expect(dlcGroupIn(village(10, 10), 10, [shadows])?.list.listId).toBe('P4');
+  });
+
+  it('applies a DLC’s own pick on every list', () => {
+    const picked = {
+      ...shadows,
+      name: 'Nothing alike',
+      trophyGroupId: '001',
+      trophyGroupBy: 'manual' as const,
+    };
+    expect(dlcGroupIn(village(), 10, [picked])?.list.listId).toBe('P5');
+  });
+
+  it('dates the DLC by the list it’s on', () => {
+    const main = {
+      igdbId: 1,
+      name: 'Resident Evil Village',
+      playstation: village(),
+    } as TrackedGame;
+    const dlc = { ...shadows, parentId: 1, status: 'completed' } as TrackedGame;
+    expect(trophyDateOf(dlc, [main, dlc])).toBe(900);
+  });
+
+  it('finds the groups stored for a list, shown or not', () => {
+    expect(storedGroups(village(), 'P5')).toEqual({
+      groups: village().otherLists![0].groups,
+      readFor: 'r5',
+    });
+    expect(storedGroups(village(), 'P4')).toEqual({ groups: village().groups, readFor: 'r4' });
+    expect(storedGroups(village(), 'X')).toEqual({});
+    expect(storedGroups(undefined, 'P4')).toEqual({});
   });
 });
 
@@ -237,6 +317,39 @@ describe('which trophy lists the sync reads groups for', () => {
     const library = [tracked(1, {}), tracked(2, {}), tracked(3, {})];
     expect(listsToRead(library, byGame, lists, 2).map((r) => r.listId)).toEqual(['L2', 'L3']);
     expect(listsToRead(library, byGame, lists).length).toBe(3);
+  });
+
+  it('reads the other lists of a main game of owned DLC, each when it moved', () => {
+    const ps4 = {
+      ...list('L1', '2026-12-01'),
+      trophyTitlePlatform: 'PS4',
+      npServiceName: 'trophy' as const,
+    };
+    const ps5 = list('L2', '2026-12-02');
+    const byGame = new Map([[1, ['L1', 'L2']]]);
+    const owned = tracked(2, { status: 'backlog', parentId: 1 });
+    const main = tracked(1, { myPlatform: 'ps4' });
+    expect(
+      listsToRead([main, owned], byGame, [ps4, ps5])
+        .map((r) => r.listId)
+        .sort(),
+    ).toEqual(['L1', 'L2']);
+    const read = tracked(1, {
+      myPlatform: 'ps4',
+      playstation: {
+        ...stored('L1', '2026-12-01').playstation,
+        otherLists: [
+          {
+            trophies: { ...stored('L2', '').playstation.trophies, listId: 'L2' },
+            groups: stored('L2', '').playstation.groups,
+            groupsReadFor: '2026-12-02',
+          },
+        ],
+      },
+    });
+    expect(listsToRead([read, owned], byGame, [ps4, ps5])).toEqual([]);
+    // A Completed game without owned DLC: only the list shown.
+    expect(listsToRead([main], byGame, [ps4, ps5]).map((r) => r.listId)).toEqual(['L1']);
   });
 });
 
