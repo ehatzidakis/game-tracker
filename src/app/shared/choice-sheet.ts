@@ -45,6 +45,7 @@ export class ChoiceSheet {
     choices: readonly Choice<T>[],
     suggested: T | null = null,
     message?: string,
+    current?: T | null,
   ): Promise<T | null> {
     this.request()?.resolve(null);
     return new Promise<T | null>((resolve) =>
@@ -53,6 +54,7 @@ export class ChoiceSheet {
         message,
         choices,
         suggested,
+        ...(current != null ? { current } : {}),
         resolve: resolve as (key: string | null) => void,
       }),
     );

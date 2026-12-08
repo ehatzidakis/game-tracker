@@ -40,7 +40,7 @@ import {
 } from '../../../../api/_lib/models.js';
 import { PLATFORMS, platformIgdbId, type PlatformKey } from '../../../../api/_lib/platforms.js';
 import { daysBetween, pickRelease } from '../../../../api/_lib/release.js';
-import { storedGroups, trophiesFromMain, trophyDateOf } from '../../../../api/_lib/psn-groups.js';
+import { trophiesFromMain, trophyDateOf } from '../../../../api/_lib/psn-groups.js';
 import { countdown, isReleased, today } from '../../core/dates';
 import { formatPlaytime } from '../../core/playtime';
 import {
@@ -443,30 +443,64 @@ export class GamePage {
   /** The Trophies card opens this game's Trophies page (a DLC's shows its main game's lists). */
   protected readonly trophiesLink = computed(() => ['/game', this.id(), 'trophies']);
   /**
-   * A DLC you own: its main game's add-on trophy groups, to pick which is its, from the list its
-   * group is on (PS5 for a DLC played there), else the list shown.
+   * A DLC you own: its main game's add-on trophy groups, to pick which is its, from every list
+   * whose groups were read (the list shown first; a PS4 and a PS5 one, say). Null without any.
    */
-  protected readonly dlcGroups = computed(() => {
+  protected readonly dlcGroups = computed((): DlcGroupChoice[] | null => {
     const t = this.tracked();
     if (!t || t.parentId == null || t.status === 'wishlist') return null;
     const main = this.mainGame()?.playstation;
-    const listId = t.playstation?.trophies?.listId;
-    const all = (listId ? storedGroups(main, listId).groups : undefined) ?? main?.groups ?? [];
-    const groups = all.filter((g) => g.id !== 'default');
-    return groups.length ? groups : null;
+    const lists = [{ trophies: main?.trophies, groups: main?.groups }, ...(main?.otherLists ?? [])];
+    const choices = lists.flatMap(({ trophies, groups }) =>
+      trophies?.listId
+        ? (groups ?? [])
+            .filter((g) => g.id !== 'default')
+            .map((g) => ({
+              listId: trophies.listId!,
+              platform: trophies.platform.split(',')[0],
+              id: g.id,
+              name: g.name,
+            }))
+        : [],
+    );
+    return choices.length ? choices : null;
   });
   /**
-   * The group it has now (picked, else matched by the sync) with its progress ("Lazarus · 3/10");
-   * "None" without one.
+   * The group it has now, as list and group: picked (on a list, or by id on the one its trophies
+   * are on for a pick from before lists were kept), else matched by the sync. Null for None.
+   */
+  private readonly dlcGroupNow = computed((): { listId?: string; id: string } | null => {
+    const t = this.tracked();
+    const own = t?.playstation?.trophies;
+    if (t?.trophyGroupBy === 'manual') {
+      if (!t.trophyGroupId) return null;
+      return { listId: t.trophyGroupList ?? own?.listId, id: t.trophyGroupId };
+    }
+    return own?.groupId ? { listId: own.listId, id: own.groupId } : null;
+  });
+  /** The current group's choice in the picker. */
+  private readonly dlcGroupChoice = computed(() => {
+    const now = this.dlcGroupNow();
+    const groups = this.dlcGroups();
+    if (!now || !groups) return null;
+    return (
+      groups.find((g) => g.listId === now.listId && g.id === now.id) ??
+      groups.find((g) => g.id === now.id) ??
+      null
+    );
+  });
+  /**
+   * The group it has now with its progress when its trophies are that group's
+   * ("Lazarus · 3/10"); "None" without one.
    */
   protected readonly dlcGroupName = computed(() => {
-    const t = this.tracked();
-    const id = t?.trophyGroupBy === 'manual' ? t.trophyGroupId : t?.playstation?.trophies?.groupId;
-    const name = this.dlcGroups()?.find((g) => g.id === id)?.name;
-    if (!name) return 'None';
-    const own = t?.playstation?.trophies;
+    const choice = this.dlcGroupChoice();
+    if (!choice) return 'None';
+    const own = this.tracked()?.playstation?.trophies;
     const sum = (c: TrophyCounts) => c.bronze + c.silver + c.gold + c.platinum;
-    return own && own.groupId === id ? `${name} · ${sum(own.earned)}/${sum(own.defined)}` : name;
+    return own && own.groupId === choice.id && own.listId === choice.listId
+      ? `${choice.name} · ${sum(own.earned)}/${sum(own.defined)}`
+      : choice.name;
   });
   /**
    * A DLC you own whose main game isn't in your library, while PlayStation is linked: the main
@@ -484,17 +518,35 @@ export class GamePage {
     return t ? trophyDateOf(t, this.library.games()) : null;
   });
 
-  /** Which of its main game's trophy groups a DLC is (or None): yours from then on. */
-  protected async pickTrophyGroup(groups: readonly { id: string; name: string }[]): Promise<void> {
+  /**
+   * Which of its main game's trophy groups a DLC is (or None): yours from then on, on the list
+   * it was picked from. Each list's groups under its platform when there's more than one.
+   */
+  protected async pickTrophyGroup(groups: readonly DlcGroupChoice[]): Promise<void> {
     const t = this.tracked();
     if (!t) return;
+    const several = new Set(groups.map((g) => g.listId)).size > 1;
+    const keyOf = (g: DlcGroupChoice) => `${g.listId}/${g.id}`;
+    const current = this.dlcGroupChoice();
     const picked = await this.sheet.choose(
       ['Which trophies are ', t.name, '’s?'],
-      [...groups.map((g) => ({ key: g.id, label: g.name })), { key: 'none', label: 'None' }],
+      [
+        ...groups.map((g) => ({
+          key: keyOf(g),
+          label: g.name,
+          ...(several ? { group: g.platform } : {}),
+        })),
+        { key: 'none', label: 'None' },
+      ],
+      null,
+      undefined,
+      current ? keyOf(current) : 'none',
     );
     if (!picked) return;
+    const group = groups.find((g) => keyOf(g) === picked);
     this.library.edit(t, {
-      trophyGroupId: picked === 'none' ? null : picked,
+      trophyGroupId: group?.id ?? null,
+      trophyGroupList: group?.listId ?? null,
       trophyGroupBy: 'manual',
     });
   }
@@ -982,6 +1034,14 @@ export class GamePage {
     if (!t || !confirm(`Remove ${t.name} from your library?`)) return;
     this.library.remove(t);
   }
+}
+
+/** One of a DLC's trophy groups to pick from: the list it's on and that list's platform. */
+interface DlcGroupChoice {
+  listId: string;
+  platform: string;
+  id: string;
+  name: string;
 }
 
 /** The artwork across the top of a game's page. Screenshots first: IGDB "artworks" are often logos or text. */

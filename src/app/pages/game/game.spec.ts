@@ -678,14 +678,60 @@ describe('GamePage', () => {
     const row = el.querySelector('button[aria-label="Trophy group"]') as HTMLButtonElement;
     expect(row.textContent!.replace(/\s+/g, ' ')).toContain('Test Game | Lazarus · 3/10');
     row.click();
-    expect(sheet.request()!.choices.map((c) => [c.key, c.label])).toEqual([
-      ['001', 'Test Game | Lazarus'],
-      ['002', 'New Game+'],
-      ['none', 'None'],
+    expect(sheet.request()!.choices.map((c) => [c.key, c.label, c.group])).toEqual([
+      ['L1/001', 'Test Game | Lazarus', undefined],
+      ['L1/002', 'New Game+', undefined],
+      ['none', 'None', undefined],
     ]);
-    sheet.finish('002');
+    expect(sheet.request()!.current).toBe('L1/001');
+    sheet.finish('L1/002');
     await Promise.resolve();
-    expect(edits).toEqual([{ trophyGroupId: '002', trophyGroupBy: 'manual' }]);
+    expect(edits).toEqual([
+      { trophyGroupId: '002', trophyGroupList: 'L1', trophyGroupBy: 'manual' },
+    ]);
+  });
+
+  it('offers a DLC the groups of every list, under their platforms', async () => {
+    const main = mainGame();
+    const ps4Groups = main.playstation!.groups!.map((g) =>
+      g.id === '001' ? { ...g, name: 'Shadows of Rose' } : g,
+    );
+    const withPs4 = {
+      ...main,
+      playstation: {
+        ...main.playstation!,
+        otherLists: [
+          {
+            trophies: { ...main.playstation!.trophies!, listId: 'P4', platform: 'PS4' },
+            groups: ps4Groups,
+          },
+          // A list whose groups weren't read: nothing to pick from it.
+          { trophies: { ...main.playstation!.trophies!, listId: 'X', platform: 'PS3' } },
+        ],
+      },
+    };
+    const { el, edits, sheet } = await render(
+      ownedDlc({ trophyGroupId: '001', trophyGroupList: 'P4', trophyGroupBy: 'manual' }),
+      dlcDetails,
+      NO_OPENCRITIC,
+      [withPs4],
+    );
+    const row = el.querySelector('button[aria-label="Trophy group"]') as HTMLButtonElement;
+    expect(row.textContent!.replace(/\s+/g, ' ')).toContain('Shadows of Rose');
+    row.click();
+    expect(sheet.request()!.choices.map((c) => [c.key, c.label, c.group])).toEqual([
+      ['L1/001', 'Test Game | Lazarus', 'PS5'],
+      ['L1/002', 'New Game+', 'PS5'],
+      ['P4/001', 'Shadows of Rose', 'PS4'],
+      ['P4/002', 'New Game+', 'PS4'],
+      ['none', 'None', undefined],
+    ]);
+    expect(sheet.request()!.current).toBe('P4/001');
+    sheet.finish('none');
+    await Promise.resolve();
+    expect(edits).toEqual([
+      { trophyGroupId: null, trophyGroupList: null, trophyGroupBy: 'manual' },
+    ]);
   });
 
   it('shows the main game’s trophies before a DLC’s group is matched', async () => {
