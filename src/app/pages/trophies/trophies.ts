@@ -106,7 +106,7 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
           </h2>
         }
         <section [attr.aria-label]="group.name">
-          @if (groups().length > 1) {
+          @if (parts()) {
             <h2 class="group-header flex justify-between gap-3">
               <span class="min-w-0 truncate">{{ group.name }}</span>
               <span class="num shrink-0">{{ group.earned }}/{{ group.total }}</span>
@@ -318,6 +318,12 @@ export class TrophiesPage {
       { key: 'earned' as const, label: 'Earned', count: earned },
       { key: 'left' as const, label: 'Not earned', count: all.length - earned },
     ];
+  });
+
+  /** More than one part of the game (add-ons, or another list): each says which, whatever the filter. */
+  protected readonly parts = computed(() => {
+    const lists = this.shownLists() ?? [];
+    return lists.length > 1 || lists.some((l) => l.groups.length > 1);
   });
 
   /**

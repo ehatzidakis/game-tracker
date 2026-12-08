@@ -80,7 +80,7 @@ const dlc = {
   },
 } as unknown as TrackedGame;
 
-async function render(id: number) {
+async function render(id: number, lists: TrophyListView[] = LISTS) {
   const games = signal([main, dlc]);
   const asked: number[] = [];
   TestBed.configureTestingModule({
@@ -94,7 +94,7 @@ async function render(id: number) {
         useValue: {
           trophies: async (igdbId: number) => {
             asked.push(igdbId);
-            return LISTS;
+            return lists;
           },
         },
       },
@@ -115,6 +115,17 @@ const sections = (el: HTMLElement) =>
     .filter((label) => label !== 'Trophies earned');
 
 describe('TrophiesPage', () => {
+  it('keeps group headers when a filter leaves one part of a one-list game', async () => {
+    const { el, fixture } = await render(1, [list('P4', 'PS4', false)]);
+    (fixture.componentInstance as unknown as { filter: { set(f: string): void } }).filter.set(
+      'earned',
+    );
+    fixture.detectChanges();
+    expect(sections(el)).toEqual(['Resident Evil Village']);
+    const header = el.querySelector('section[aria-label="Resident Evil Village"] h2');
+    expect(header?.textContent!.replace(/\s+/g, '')).toBe('ResidentEvilVillage1/1');
+  });
+
   it('shows each list under its platform', async () => {
     const { el } = await render(1);
     const headings = [...el.querySelectorAll('h2')].map((h) =>
