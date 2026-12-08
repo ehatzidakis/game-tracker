@@ -145,9 +145,7 @@ export class LibraryService {
       ...(parent ? { parentId: parent.id, parentName: parent.name } : {}),
       ...statusStamps({ status: 'wishlist' } as TrackedGame, status, now),
     };
-    // Owned DLC lives on its main game's page, so say where it went.
-    const where = parent && status !== 'wishlist' ? parent.name : statusLabel(status);
-    this.write(setDoc(this.gameDoc(game.id), tracked), `Added to ${where}`);
+    this.write(setDoc(this.gameDoc(game.id), tracked), addedTo(status));
   }
 
   /** For Completed, pass how far you got. Leaving the Backlog stops Playing. */
@@ -289,6 +287,11 @@ export class LibraryService {
   }
 }
 
+/** The toast when a game is added: the list it went to (owned DLC too, since 2026-12-08). */
+export function addedTo(status: Status): string {
+  return `Added to ${statusLabel(status)}`;
+}
+
 /** Dates stamped when a game moves to a new status. Earlier stamps are kept. */
 const NOT_PREORDERED = {
   preordered: false,
@@ -311,7 +314,12 @@ export function statusStamps(
       return { shelvedAt: now };
     case 'completed': {
       const completedAt = completedOn(game, now);
-      return { completedAt, purchasedAt: game.purchasedAt ?? completedAt };
+      // Completed again: a date you set the last time isn't this one's.
+      return {
+        completedAt,
+        completedAtManual: false,
+        purchasedAt: game.purchasedAt ?? completedAt,
+      };
     }
     default:
       return {};

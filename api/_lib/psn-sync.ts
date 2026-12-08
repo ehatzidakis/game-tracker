@@ -275,6 +275,8 @@ export function platinumUpdate(game: TrackedGame, platinumAt: number, now: numbe
     completion: 'platinum',
     completedAt: platinumAt,
     purchasedAt: game.purchasedAt ?? platinumAt,
+    // A date you set when it was Completed before isn't this completion's.
+    ...(game.completedAtManual ? { completedAtManual: false } : {}),
     ...(game.playing ? { playing: false } : {}),
     updatedAt: now,
   };

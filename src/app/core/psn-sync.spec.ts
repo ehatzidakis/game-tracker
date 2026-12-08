@@ -388,4 +388,12 @@ describe('trophy groups and dates', () => {
     });
     expect(platinumUpdate(yours, now - 1, now).completedAt).toBeUndefined();
   });
+
+  it('dates a game a Platinum completes again by the Platinum, not by a date you set before', () => {
+    const replayed = game(1, { status: 'backlog', completedAt: 5, completedAtManual: true });
+    expect(platinumUpdate(replayed, now - 1, now)).toMatchObject({
+      completedAt: now - 1,
+      completedAtManual: false,
+    });
+  });
 });

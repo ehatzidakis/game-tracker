@@ -38,6 +38,7 @@ import {
 } from '../../../../api/_lib/models.js';
 import { PLATFORMS, platformIgdbId, type PlatformKey } from '../../../../api/_lib/platforms.js';
 import { daysBetween, pickRelease } from '../../../../api/_lib/release.js';
+import { trophyDateOf } from '../../../../api/_lib/psn-groups.js';
 import { countdown, isReleased, today } from '../../core/dates';
 import { formatPlaytime } from '../../core/playtime';
 import {
@@ -448,13 +449,19 @@ export class GamePage {
     return this.dlcGroups()?.find((g) => g.id === id)?.name ?? 'None';
   });
   /**
-   * A DLC you own whose main game isn't in your library with PlayStation data: the main game's
-   * name, to say why it gets no PlayStation time or trophies. Null otherwise.
+   * A DLC you own whose main game isn't in your library, while PlayStation is linked: the main
+   * game's name, to say why it gets no PlayStation time or trophies. Null otherwise.
    */
   protected readonly dlcWithoutPsn = computed(() => {
     const t = this.tracked();
     if (!t || t.parentId == null || t.status === 'wishlist') return null;
-    return this.mainGame()?.playstation ? null : (t.parentName ?? this.parent()?.name ?? null);
+    if (!this.library.settings().psn || this.mainGame()) return null;
+    return t.parentName ?? this.parent()?.name ?? null;
+  });
+  /** The Completed date its trophies give, as the sync works it out; null when they give none. */
+  private readonly trophyDate = computed(() => {
+    const t = this.tracked();
+    return t ? trophyDateOf(t, this.library.games()) : null;
   });
 
   /** Which of its main game's trophy groups a DLC is (or None): yours from then on. */
@@ -839,7 +846,7 @@ export class GamePage {
         preordered: !!t.preordered,
         dlc: t.parentId != null,
         completedAtManual: !!t.completedAtManual,
-        trophyDated: t.playstation?.trophies?.lastEarnedAt != null,
+        trophyDated: this.trophyDate() != null,
       },
       {
         scores: { own: this.ownScores(), shown: this.shownScores() },
@@ -854,6 +861,9 @@ export class GamePage {
     const now = this.tracked();
     if (!data || !now) return;
     const { status, scores, ...edits } = data;
+    // "Use PlayStation's date": the date shows now, not after the next sync.
+    const trophyDate = this.trophyDate();
+    if (edits.completedAtManual === false && trophyDate != null) edits.completedAt = trophyDate;
     if (scores) void this.saveScores(now.igdbId, scores);
     if (status && status !== now.status) {
       // Completing dates it from PlayStation's last played day (or today); leaving Backlog stops

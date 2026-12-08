@@ -125,6 +125,7 @@ async function render(
   openCriticExtra: object = {},
 ) {
   const games = signal(game ? [game, ...others] : others);
+  const settings = signal(DEFAULT_SETTINGS);
   const edits: unknown[] = [];
   TestBed.configureTestingModule({
     providers: [
@@ -152,7 +153,7 @@ async function render(
           games,
           byId: computed(() => new Map(games().map((g) => [g.igdbId, g]))),
           stores: computed(() => ['PlayStation Store', 'Amazon']),
-          settings: signal(DEFAULT_SETTINGS),
+          settings,
           refresh: () => undefined,
           edit: (_: TrackedGame, e: unknown) => edits.push(e),
           setPreordered: (_: TrackedGame, preordered: boolean) => edits.push({ preordered }),
@@ -175,6 +176,7 @@ async function render(
     el: fixture.nativeElement as HTMLElement,
     edits,
     fixture,
+    settings,
     sheet: TestBed.inject(ChoiceSheet),
     sheet2: TestBed.inject(DetailsSheet),
   };
@@ -680,34 +682,80 @@ describe('GamePage', () => {
   });
 
   it('tells you to add the main game when a DLC you own can’t get PlayStation data', async () => {
+    const note = 'Add Test Game to your Library to get its PlayStation time and trophies.';
+    const linked = async (others: TrackedGame[]) => {
+      const r = await render(ownedDlc({}), dlcDetails, NO_OPENCRITIC, others);
+      r.settings.set({
+        ...DEFAULT_SETTINGS,
+        psn: { onlineId: 'Tester', accountId: '1', games: true, trophies: true },
+      } as typeof DEFAULT_SETTINGS);
+      r.fixture.detectChanges();
+      return r.el;
+    };
+    expect((await linked([])).textContent).toContain(note);
+    TestBed.resetTestingModule();
+    // Its main game is in your library already (not on PlayStation): adding it again won't help.
+    const unlinkedMain = tracked({ igdbId: 1, status: 'completed', releaseDate: '2019-01-01' });
+    expect((await linked([unlinkedMain])).textContent).not.toContain(note);
+    TestBed.resetTestingModule();
+    // No PlayStation account linked: nothing to say about PlayStation.
     const { el } = await render(ownedDlc({}), dlcDetails);
-    expect(el.textContent).toContain(
-      'Add Test Game to your Library to get its PlayStation time and trophies.',
-    );
+    expect(el.textContent).not.toContain(note);
+  });
+
+  /** A Completed game whose trophy groups give it a date (300), or none when nothing's earned. */
+  const trophyDated = (extra: Partial<TrackedGame>, earned = 1) =>
+    tracked({
+      status: 'completed',
+      completion: 'main',
+      releaseDate: '2020-01-01',
+      completedAt: 100,
+      playstation: {
+        playSeconds: 0,
+        firstPlayedAt: null,
+        lastPlayedAt: null,
+        trophies: {
+          earned: { bronze: earned, silver: 0, gold: 0, platinum: 0 },
+          defined: { bronze: 2, silver: 0, gold: 0, platinum: 0 },
+          progress: 50 * earned,
+          lastEarnedAt: 300,
+          platform: 'PS5',
+        },
+        groups: [
+          {
+            id: 'default',
+            name: 'Test Game',
+            earned: { bronze: earned, silver: 0, gold: 0, platinum: 0 },
+            defined: { bronze: 2, silver: 0, gold: 0, platinum: 0 },
+            progress: 50 * earned,
+            lastEarnedAt: 300,
+          },
+        ],
+        syncedAt: 0,
+      },
+      ...extra,
+    });
+
+  it('puts back PlayStation’s date at once when you ask for it', async () => {
+    const { el, edits, sheet2 } = await render(trophyDated({ completedAtManual: true }));
+    pencil(el).click();
+    expect(sheet2.request()?.statusEdit).toMatchObject({
+      completedAtManual: true,
+      trophyDated: true,
+    });
+    sheet2.finish({ completedAtManual: false });
+    await new Promise((r) => setTimeout(r));
+    expect(edits).toEqual([{ completedAtManual: false, completedAt: 300 }]);
+  });
+
+  it('doesn’t say a date is from PlayStation when its trophies give none', async () => {
+    const { el, sheet2 } = await render(trophyDated({}, 0));
+    pencil(el).click();
+    expect(sheet2.request()?.statusEdit).toMatchObject({ trophyDated: false });
   });
 
   it('opens Edit my data with where the Completed date came from, and saves yours', async () => {
-    const { el, edits, sheet2 } = await render(
-      tracked({
-        status: 'completed',
-        completion: 'main',
-        releaseDate: '2020-01-01',
-        completedAt: 100,
-        playstation: {
-          playSeconds: 0,
-          firstPlayedAt: null,
-          lastPlayedAt: null,
-          trophies: {
-            earned: { bronze: 1, silver: 0, gold: 0, platinum: 0 },
-            defined: { bronze: 2, silver: 0, gold: 0, platinum: 0 },
-            progress: 50,
-            lastEarnedAt: 100,
-            platform: 'PS5',
-          },
-          syncedAt: 0,
-        },
-      }),
-    );
+    const { el, edits, sheet2 } = await render(trophyDated({}));
     pencil(el).click();
     expect(sheet2.request()?.statusEdit).toMatchObject({
       dlc: false,

@@ -127,6 +127,26 @@ export function trophyCompletedAt(
   return at === game.completedAt ? null : at;
 }
 
+/**
+ * The date trophies give a game, worked out as the sync does it (for the page, before a sync):
+ * a game with groups of its own by them, a DLC by its group of its main game's. Null when they
+ * give none (no groups read, nothing earned).
+ */
+export function trophyDateOf(game: TrackedGame, library: readonly TrackedGame[]): number | null {
+  const own = game.playstation?.groups;
+  const mainId = own ? game.igdbId : game.parentId;
+  if (mainId == null) return null;
+  const groups = own ?? library.find((g) => g.igdbId === mainId)?.playstation?.groups;
+  if (!groups?.length) return null;
+  const owners = groupOwners(
+    groups,
+    library.filter((g) => g.parentId === mainId),
+  );
+  if (own) return baseFinishedAt(groups, owners);
+  const mine = groups.find((g) => owners.get(g.id) === game.igdbId);
+  return mine ? groupFinishedAt(mine) : null;
+}
+
 /** A trophy list whose groups the sync asks PlayStation for; `names` when they're asked too. */
 export interface GroupRead {
   igdbId: number;
@@ -136,20 +156,28 @@ export interface GroupRead {
 }
 
 /**
+ * Lists read for groups in one sync, at most: the first sync reads a whole Completed tab, so it's
+ * spread over several syncs (2 requests a list) rather than one run that may never finish.
+ */
+export const MAX_GROUP_READS = 40;
+
+/**
  * The lists to read groups for: the list shown (pickTrophyList) of each Completed game and each
  * main game of a DLC you own, when it has new trophies since it was last read (or the list shown
- * changed). Names again only when the trophy count changed (an update added a group).
+ * changed). Names again only when the trophy count changed (an update added a group). At most
+ * `max`, the latest trophies first; the others are read by a later sync.
  */
 export function listsToRead(
   library: readonly TrackedGame[],
   listsByGame: ReadonlyMap<number, readonly string[]>,
   lists: readonly TrophyListData[],
+  max = MAX_GROUP_READS,
 ): GroupRead[] {
   const listById = new Map(lists.map((l) => [l.npCommunicationId, l]));
   const ownedDlcOf = new Set(
     library.filter((g) => g.parentId != null && g.status !== 'wishlist').map((g) => g.parentId!),
   );
-  const reads: GroupRead[] = [];
+  const reads: (GroupRead & { updated: string })[] = [];
   for (const game of library) {
     if (game.status !== 'completed' && !ownedDlcOf.has(game.igdbId)) continue;
     const gameLists = (listsByGame.get(game.igdbId) ?? [])
@@ -168,9 +196,13 @@ export function listsToRead(
         list.npServiceName ??
         (list.trophyTitlePlatform.toUpperCase().includes('PS5') ? 'trophy2' : 'trophy'),
       names: !sameList || !ps?.groups?.length || storedDefined !== total(list.definedTrophies),
+      updated: list.lastUpdatedDateTime ?? '',
     });
   }
-  return reads;
+  return reads
+    .sort((a, b) => b.updated.localeCompare(a.updated))
+    .slice(0, max)
+    .map(({ updated: _, ...read }) => read);
 }
 
 /**

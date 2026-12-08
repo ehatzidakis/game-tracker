@@ -7,6 +7,7 @@ import {
   listsToRead,
   matchesDlc,
   trophyCompletedAt,
+  trophyDateOf,
 } from '../../../api/_lib/psn-groups.js';
 import type { TrophyListData } from '../../../api/_lib/psn-sync.js';
 import type {
@@ -103,6 +104,40 @@ describe('the dates trophy groups give', () => {
     expect(trophyCompletedAt(completed, null)).toBeNull();
   });
 
+  it('gives the page the date the sync gives: a game its own groups’, a DLC its group’s', () => {
+    const main = {
+      igdbId: 1,
+      name: 'DOOM: The Dark Ages',
+      status: 'completed',
+      playstation: {
+        playSeconds: 0,
+        firstPlayedAt: null,
+        lastPlayedAt: null,
+        trophies: null,
+        groups: [
+          group('default', 'DOOM: The Dark Ages', 30, 100),
+          group('001', 'DOOM: The Dark Ages | Revelations', 3, 300),
+          group('002', 'New Game+', 2, 200),
+        ],
+        syncedAt: 0,
+      },
+    } as unknown as TrackedGame;
+    const dlc = { igdbId: 10, name: 'Revelations', ...doom, parentId: 1 } as TrackedGame;
+    expect(trophyDateOf(main, [main, dlc])).toBe(200);
+    expect(trophyDateOf(dlc, [main, dlc])).toBe(300);
+    // No DLC tracked: every group is the game's.
+    expect(trophyDateOf(main, [main])).toBe(300);
+    // Without groups read, or its main game, trophies give no date.
+    expect(trophyDateOf(dlc, [dlc])).toBeNull();
+    expect(trophyDateOf({ ...main, playstation: undefined } as TrackedGame, [])).toBeNull();
+    // Groups with nothing earned give none either.
+    const nothing = {
+      ...main,
+      playstation: { ...main.playstation!, groups: [group('default', 'Game', 0, 100)] },
+    } as TrackedGame;
+    expect(trophyDateOf(nothing, [nothing])).toBeNull();
+  });
+
   it('shows a DLC its own group of its main game’s list', () => {
     const list: TrophyProgress = {
       earned: counts(33),
@@ -190,6 +225,18 @@ describe('which trophy lists the sync reads groups for', () => {
     expect(listsToRead([main, owned], byGame, lists).map((r) => r.igdbId)).toEqual([1]);
     expect(listsToRead([main], byGame, lists)).toEqual([]);
     expect(listsToRead([main, wished], byGame, lists)).toEqual([]);
+  });
+
+  it('reads at most so many lists a sync, the latest trophies first; the rest wait for the next', () => {
+    const lists = [list('L1', '2026-10-01'), list('L2', '2026-12-01'), list('L3', '2026-11-01')];
+    const byGame = new Map([
+      [1, ['L1']],
+      [2, ['L2']],
+      [3, ['L3']],
+    ]);
+    const library = [tracked(1, {}), tracked(2, {}), tracked(3, {})];
+    expect(listsToRead(library, byGame, lists, 2).map((r) => r.listId)).toEqual(['L2', 'L3']);
+    expect(listsToRead(library, byGame, lists).length).toBe(3);
   });
 });
 
