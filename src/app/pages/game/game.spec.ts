@@ -58,6 +58,64 @@ function tracked(overrides: Partial<TrackedGame>): TrackedGame {
 
 const NO_OPENCRITIC: OpenCriticScore = { status: 'none' };
 
+/** A DLC on IGDB: Test Game's (id 1), out already. */
+const dlcDetails: GameDetails = {
+  ...details,
+  game_type: 1,
+  parent_game: { id: 1, name: 'Test Game' },
+  release_dates: [{ platform: 167, date: Date.parse('2020-03-01') / 1000, date_format: 0 }],
+};
+/** That DLC in your library, owned. */
+const ownedDlc = (extra: Partial<TrackedGame>) =>
+  tracked({
+    status: 'backlog',
+    releaseDate: '2020-03-01',
+    parentId: 1,
+    parentName: 'Test Game',
+    ...extra,
+  });
+/** Its main game, with PlayStation's trophy groups. */
+const mainGame = () =>
+  tracked({
+    igdbId: 1,
+    status: 'completed',
+    releaseDate: '2019-01-01',
+    playstation: {
+      playSeconds: 3600,
+      firstPlayedAt: null,
+      lastPlayedAt: null,
+      trophies: null,
+      groups: [
+        {
+          id: 'default',
+          name: 'Test Game',
+          earned: zero,
+          defined: zero,
+          progress: 0,
+          lastEarnedAt: null,
+        },
+        {
+          id: '001',
+          name: 'Test Game | Lazarus',
+          earned: zero,
+          defined: zero,
+          progress: 0,
+          lastEarnedAt: null,
+        },
+        {
+          id: '002',
+          name: 'New Game+',
+          earned: zero,
+          defined: zero,
+          progress: 0,
+          lastEarnedAt: null,
+        },
+      ],
+      syncedAt: 0,
+    },
+  });
+const zero = { bronze: 0, silver: 0, gold: 0, platinum: 0 };
+
 async function render(
   game: TrackedGame | null,
   igdb: GameDetails = details,
@@ -347,6 +405,9 @@ describe('GamePage', () => {
       released: true,
       hoursFromPsn: false,
       preordered: false,
+      dlc: false,
+      completedAtManual: false,
+      trophyDated: false,
     });
     sheet2.finish({ status: 'completed', completion: 'main_sides', rating: 8 });
     await Promise.resolve();
@@ -544,7 +605,7 @@ describe('GamePage', () => {
     expect(stats(el, 'Progress')).toEqual(['Wishlist / Status']);
     expect(stats(el, 'Purchase')).toEqual(['€80.00 / Paid', 'Digital / Copy']);
   });
-  it('lists DLC on the main game and shows owned / completed switches on a DLC', async () => {
+  it('lists DLC on the main game, and adds a DLC like a game, with its main game', async () => {
     const main = await render(null, {
       ...details,
       dlcs: [{ id: 99, name: 'Test Game: Lazarus', first_release_date: 4_000_000_000 }],
@@ -553,18 +614,109 @@ describe('GamePage', () => {
     expect(main.el.textContent).toContain('Test Game: Lazarus');
     TestBed.resetTestingModule();
 
-    const dlc = await render(null, {
-      ...details,
-      id: 7,
-      game_type: 1,
-      parent_game: { id: 1, name: 'Test Game' },
-    });
+    const dlc = await render(null, { ...dlcDetails, release_dates: [] });
     expect(dlc.el.textContent).toContain('DLC for Test Game');
-    expect(dlc.el.textContent).not.toContain('Status');
-    (
-      dlc.el.querySelector('button[aria-labelledby=dlc-wishlist-label]') as HTMLButtonElement
-    ).click();
-    expect(dlc.edits).toEqual([{ add: 'wishlist', parent: { id: 1, name: 'Test Game' } }]);
+    expect(dlc.el.querySelector('button[aria-labelledby=dlc-owned-label]')).toBeNull();
+    const add = [...dlc.el.querySelectorAll('button')].find((b) =>
+      b.textContent!.includes('Add to Library'),
+    )!;
+    add.click();
+    dlc.sheet.finish('completed');
+    await Promise.resolve();
+    // How far you got in a DLC: no Platinum.
+    expect(dlc.sheet.request()!.choices.map((c) => c.key)).toEqual(['main', 'main_sides']);
+    dlc.sheet.finish('main');
+    await new Promise((r) => setTimeout(r));
+    expect(dlc.edits).toEqual([{ add: 'completed', parent: { id: 1, name: 'Test Game' } }]);
+  });
+
+  it('gives a DLC you own the game’s controls: your data, Playing, Edit my data', async () => {
+    const { el, sheet2 } = await render(ownedDlc({}), dlcDetails, NO_OPENCRITIC, [mainGame()]);
+    expect(el.querySelector('button[aria-labelledby=playing-label]')).not.toBeNull();
+    expect(el.querySelector('button[aria-labelledby=dlc-owned-label]')).toBeNull();
+    pencil(el).click();
+    expect(sheet2.request()?.statusEdit).toMatchObject({ dlc: true });
+  });
+
+  it('shows a DLC its own trophy group, and lets you pick which group is its', async () => {
+    const { el, edits, sheet } = await render(
+      ownedDlc({
+        playstation: {
+          playSeconds: 3600,
+          firstPlayedAt: null,
+          lastPlayedAt: null,
+          trophies: {
+            earned: { bronze: 3, silver: 0, gold: 0, platinum: 0 },
+            defined: { bronze: 10, silver: 0, gold: 0, platinum: 0 },
+            progress: 30,
+            lastEarnedAt: 5,
+            platform: 'PS5',
+            listId: 'L1',
+            groupId: '001',
+          },
+          syncedAt: 0,
+        },
+      }),
+      dlcDetails,
+      NO_OPENCRITIC,
+      [mainGame()],
+    );
+    const card = el.querySelector('a[aria-label=Trophies]')!;
+    expect(card.textContent!.replace(/\s+/g, '')).toContain('3/10');
+    // Its trophies are its main game's Trophies page.
+    expect(card.getAttribute('href')).toBe('/game/1/trophies');
+
+    const row = el.querySelector('button[aria-label="Trophy group"]') as HTMLButtonElement;
+    expect(row.textContent).toContain('Test Game | Lazarus');
+    row.click();
+    expect(sheet.request()!.choices.map((c) => [c.key, c.label])).toEqual([
+      ['001', 'Test Game | Lazarus'],
+      ['002', 'New Game+'],
+      ['none', 'None'],
+    ]);
+    sheet.finish('002');
+    await Promise.resolve();
+    expect(edits).toEqual([{ trophyGroupId: '002', trophyGroupBy: 'manual' }]);
+  });
+
+  it('tells you to add the main game when a DLC you own can’t get PlayStation data', async () => {
+    const { el } = await render(ownedDlc({}), dlcDetails);
+    expect(el.textContent).toContain(
+      'Add Test Game to your Library to get its PlayStation time and trophies.',
+    );
+  });
+
+  it('opens Edit my data with where the Completed date came from, and saves yours', async () => {
+    const { el, edits, sheet2 } = await render(
+      tracked({
+        status: 'completed',
+        completion: 'main',
+        releaseDate: '2020-01-01',
+        completedAt: 100,
+        playstation: {
+          playSeconds: 0,
+          firstPlayedAt: null,
+          lastPlayedAt: null,
+          trophies: {
+            earned: { bronze: 1, silver: 0, gold: 0, platinum: 0 },
+            defined: { bronze: 2, silver: 0, gold: 0, platinum: 0 },
+            progress: 50,
+            lastEarnedAt: 100,
+            platform: 'PS5',
+          },
+          syncedAt: 0,
+        },
+      }),
+    );
+    pencil(el).click();
+    expect(sheet2.request()?.statusEdit).toMatchObject({
+      dlc: false,
+      completedAtManual: false,
+      trophyDated: true,
+    });
+    sheet2.finish({ completedAt: 200, completedAtManual: true });
+    await new Promise((r) => setTimeout(r));
+    expect(edits).toEqual([{ completedAt: 200, completedAtManual: true }]);
   });
 
   it('shows OpenCritic, the players’ score and yours in one card, HowLongToBeat under it, then details and links', async () => {

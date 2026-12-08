@@ -104,7 +104,7 @@
        at and the rest are a scroll away): your progress, your trophies, the scores (critics,
        players, yours) with HowLongToBeat, and your purchase. Big values, small captions; only
        what there is. Edited from the pencil by the "My data" title. -->
-  @if (tracked() && !isDlcPage()) {
+  @if (tracked()) {
     <div class="mt-6 flex items-center gap-3">
       <h2 class="min-w-0 flex-1 text-[20px] leading-6 font-semibold">My data</h2>
       <!-- 44px to tap; the negative margins keep it to the title's line. -->
@@ -118,8 +118,8 @@
       </button>
     </div>
   }
-  <div class="flex flex-col gap-2.5" [class]="tracked() && !isDlcPage() ? 'mt-3' : 'mt-5'">
-    @if (!isDlcPage() && progress().length) {
+  <div class="flex flex-col gap-2.5" [class]="tracked() ? 'mt-3' : 'mt-5'">
+    @if (progress().length) {
       <section class="grouped px-4 py-3" aria-label="Progress">
         <div class="grid grid-cols-3 gap-3">
           @for (s of progress(); track s.caption) {
@@ -148,9 +148,10 @@
 
     <!-- Trophies from PlayStation: earned of all with a bar, then each grade (icons, no words).
          Opens the game's Trophies page (pages/trophies). -->
-    @if (!isDlcPage() && trophies(); as tr) {
+    @if (trophies(); as tr) {
+      <!-- A DLC's trophies are its group in its main game's list: that game's Trophies page. -->
       <a
-        [routerLink]="['/game', id(), 'trophies']"
+        [routerLink]="trophiesLink()"
         class="grouped block px-4 py-3 active:bg-pressed"
         aria-label="Trophies"
       >
@@ -188,6 +189,24 @@
           }
         </p>
       </a>
+    }
+    <!-- A DLC you own: which trophy group of its main game's list is its (picked by name until
+         you choose), or why it gets nothing from PlayStation. -->
+    @if (dlcGroups(); as groups) {
+      <button
+        type="button"
+        class="grouped row w-full text-left active:bg-pressed"
+        aria-label="Trophy group"
+        (click)="pickTrophyGroup(groups)"
+      >
+        <span class="flex-1">Trophies</span>
+        <span class="min-w-0 truncate text-muted">{{ dlcGroupName() }}</span>
+        <svg lucideChevronRight [size]="16" [strokeWidth]="2.25" class="shrink-0 text-faint"></svg>
+      </button>
+    } @else if (dlcWithoutPsn(); as main) {
+      <p class="px-4 text-[13px] leading-4.5 text-muted">
+        Add {{ main }} to your Library to get its PlayStation time and trophies.
+      </p>
     }
 
     <!-- The scores: OpenCritic's Top Critic Average (its ring, opening the reviews), the players'
@@ -281,7 +300,7 @@
       </section>
     }
 
-    @if (!isDlcPage() && purchase().length) {
+    @if (purchase().length) {
       <section class="grouped px-4 py-3" aria-label="Purchase">
         <div class="grid grid-cols-2 gap-x-3 gap-y-3">
           @for (s of purchase(); track s.caption) {
@@ -312,107 +331,7 @@
     </p>
   }
 
-  @if (isDlcPage()) {
-    <!-- DLC: wishlist it, or mark it owned, then completed. Owned DLC lists only here and on its
-         main game's page, never as its own Library entry. -->
-    @let t = tracked();
-    <section aria-label="Your copy">
-      <h2 class="group-header">Your copy</h2>
-      <div class="grouped">
-        @if (!dlcOwned()) {
-          <div class="row">
-            <p id="dlc-wishlist-label" class="flex-1">On wishlist</p>
-            <button
-              type="button"
-              role="switch"
-              class="switch"
-              aria-labelledby="dlc-wishlist-label"
-              [attr.aria-checked]="t?.status === 'wishlist'"
-              [disabled]="!details.data() && !t"
-              (click)="toggleDlcWishlist()"
-            >
-              <span></span>
-            </button>
-          </div>
-        }
-        <div class="row">
-          <p id="dlc-owned-label" class="flex-1">Owned</p>
-          <button
-            type="button"
-            role="switch"
-            class="switch"
-            aria-labelledby="dlc-owned-label"
-            [attr.aria-checked]="dlcOwned()"
-            [disabled]="!details.data() && !t"
-            (click)="toggleDlcOwned()"
-          >
-            <span></span>
-          </button>
-        </div>
-        @if (t && dlcOwned()) {
-          <div class="row">
-            <p id="dlc-completed-label" class="flex-1">Completed</p>
-            <button
-              type="button"
-              role="switch"
-              class="switch"
-              aria-labelledby="dlc-completed-label"
-              [attr.aria-checked]="t.status === 'completed'"
-              (click)="toggleDlcCompleted()"
-            >
-              <span></span>
-            </button>
-          </div>
-
-          <!-- 17px inputs: 16px or more stops iOS zooming in on focus. -->
-          <label class="row">
-            <span class="flex-1">Price</span>
-            <span class="flex items-baseline gap-0.5 text-muted">
-              €
-              <input
-                appFitWidth
-                type="text"
-                inputmode="decimal"
-                placeholder="0.00"
-                autocomplete="off"
-                class="num bg-transparent text-right text-[17px] outline-none"
-                [value]="t.pricePaid != null ? t.pricePaid.toFixed(2) : ''"
-                (change)="setPrice($event)"
-              />
-            </span>
-          </label>
-        }
-        @if (t && !released() && !cancelled()) {
-          <div class="row">
-            <div class="min-w-0 flex-1">
-              <p id="alert-label">Release alert</p>
-              <p class="text-[13px] leading-4.5 text-muted">
-                @if (t.releasePrecision !== 'day') {
-                  Sent once there’s an exact date.
-                } @else {
-                  {{ alertWhen() }}
-                }
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              class="switch"
-              aria-labelledby="alert-label"
-              [attr.aria-checked]="t.notify"
-              (click)="toggleNotify()"
-            >
-              <span></span>
-            </button>
-          </div>
-        }
-      </div>
-      <p class="group-footer">
-        On your wishlist it shows in Wishlist and the Calendar. Once owned, it shows only here and
-        on {{ parent()?.name ?? 'its main game' }}'s page.
-      </p>
-    </section>
-  } @else if (tracked(); as t) {
+  @if (tracked(); as t) {
     <section aria-label="Your progress">
       @if (t.status === 'backlog') {
         <!-- Your status shows by the name and changes in "Edit my data"; Playing stays a switch. -->
@@ -727,34 +646,32 @@
   }
 
   @if (tracked(); as t) {
-    @if (!isDlcPage()) {
-      <h2 class="group-header">My platform</h2>
-      <div class="segmented" role="radiogroup" aria-label="My platform">
-        @for (p of ourPlatforms(); track p.key) {
-          <button
-            type="button"
-            role="radio"
-            class="text-[12.5px]!"
-            [attr.aria-checked]="t.myPlatform === p.key"
-            (click)="setPlatform(p.key)"
-          >
-            {{ p.label }}
-          </button>
-        }
-      </div>
-      <p class="group-footer">Release dates follow this platform.</p>
+    <h2 class="group-header">My platform</h2>
+    <div class="segmented" role="radiogroup" aria-label="My platform">
+      @for (p of ourPlatforms(); track p.key) {
+        <button
+          type="button"
+          role="radio"
+          class="text-[12.5px]!"
+          [attr.aria-checked]="t.myPlatform === p.key"
+          (click)="setPlatform(p.key)"
+        >
+          {{ p.label }}
+        </button>
+      }
+    </div>
+    <p class="group-footer">Release dates follow this platform.</p>
 
-      <h2 class="group-header">Notes</h2>
-      <!-- One line when empty; grows with what you write. -->
-      <textarea
-        appGrow
-        placeholder="Add a note"
-        aria-label="Notes"
-        class="grouped block w-full resize-none overflow-hidden px-4 py-3 text-[17px] leading-5.5 outline-none"
-        [value]="t.notes"
-        (change)="setNotes($event)"
-      ></textarea>
-    }
+    <h2 class="group-header">Notes</h2>
+    <!-- One line when empty; grows with what you write. -->
+    <textarea
+      appGrow
+      placeholder="Add a note"
+      aria-label="Notes"
+      class="grouped block w-full resize-none overflow-hidden px-4 py-3 text-[17px] leading-5.5 outline-none"
+      [value]="t.notes"
+      (change)="setNotes($event)"
+    ></textarea>
 
     <div class="grouped mt-8">
       <button type="button" class="row justify-center text-danger" (click)="remove()">

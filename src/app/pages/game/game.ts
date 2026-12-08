@@ -408,7 +408,10 @@ export class GamePage {
   /** Stores you've bought from before, then common ones, as suggestions. */
   protected readonly stores = this.library.stores;
 
-  /** A DLC or expansion: it gets owned / completed switches instead of the full game controls. */
+  /**
+   * A DLC or expansion: it links to its main game and lists no DLC or series of its own. Once in
+   * your library it has a game's controls (since 2026-12-08).
+   */
   protected readonly isDlcPage = computed(
     () =>
       this.tracked()?.parentId != null ||
@@ -421,10 +424,53 @@ export class GamePage {
     const t = this.tracked();
     return t?.parentId ? { id: t.parentId, name: t.parentName ?? '' } : null;
   });
-  protected readonly dlcOwned = computed(() => {
-    const t = this.tracked();
-    return !!t && t.status !== 'wishlist';
+  /** For DLC: its main game, when it's in your library. */
+  private readonly mainGame = computed(() => {
+    const id = this.tracked()?.parentId;
+    return id != null ? (this.library.byId().get(id) ?? null) : null;
   });
+  /** The Trophies card opens the Trophies page: a DLC's is its main game's. */
+  protected readonly trophiesLink = computed(() => {
+    const t = this.tracked();
+    return ['/game', t?.parentId ?? this.id(), 'trophies'];
+  });
+  /** A DLC you own: its main game's add-on trophy groups, to pick which is its. */
+  protected readonly dlcGroups = computed(() => {
+    const t = this.tracked();
+    if (!t || t.parentId == null || t.status === 'wishlist') return null;
+    const groups = (this.mainGame()?.playstation?.groups ?? []).filter((g) => g.id !== 'default');
+    return groups.length ? groups : null;
+  });
+  /** The group it has now: picked, else matched by the sync; "None" without one. */
+  protected readonly dlcGroupName = computed(() => {
+    const t = this.tracked();
+    const id = t?.trophyGroupBy === 'manual' ? t.trophyGroupId : t?.playstation?.trophies?.groupId;
+    return this.dlcGroups()?.find((g) => g.id === id)?.name ?? 'None';
+  });
+  /**
+   * A DLC you own whose main game isn't in your library with PlayStation data: the main game's
+   * name, to say why it gets no PlayStation time or trophies. Null otherwise.
+   */
+  protected readonly dlcWithoutPsn = computed(() => {
+    const t = this.tracked();
+    if (!t || t.parentId == null || t.status === 'wishlist') return null;
+    return this.mainGame()?.playstation ? null : (t.parentName ?? this.parent()?.name ?? null);
+  });
+
+  /** Which of its main game's trophy groups a DLC is (or None): yours from then on. */
+  protected async pickTrophyGroup(groups: readonly { id: string; name: string }[]): Promise<void> {
+    const t = this.tracked();
+    if (!t) return;
+    const picked = await this.sheet.choose(
+      ['Which trophies are ', t.name, '’s?'],
+      [...groups.map((g) => ({ key: g.id, label: g.name })), { key: 'none', label: 'None' }],
+    );
+    if (!picked) return;
+    this.library.edit(t, {
+      trophyGroupId: picked === 'none' ? null : picked,
+      trophyGroupBy: 'manual',
+    });
+  }
 
   /** For main games: their DLC and expansions, expansions first, as cards. */
   protected readonly dlcs = computed((): GridCard[] => {
@@ -732,8 +778,9 @@ export class GamePage {
   protected async add(): Promise<void> {
     const d = this.details.data();
     if (!d) return;
-    const choice = await this.sheet.addTo(d.name, this.released() ? 'backlog' : 'wishlist');
-    if (choice) this.library.add(d, choice.status, choice.completion);
+    const dlc = this.isDlcPage();
+    const choice = await this.sheet.addTo(d.name, this.released() ? 'backlog' : 'wishlist', dlc);
+    if (choice) this.library.add(d, choice.status, choice.completion, dlc ? this.parent() : null);
   }
 
   /**
@@ -771,60 +818,13 @@ export class GamePage {
     if (details && now) this.library.edit(now, details);
   }
 
-  protected setPrice(event: Event): void {
-    const t = this.tracked();
-    const input = event.target as HTMLInputElement;
-    if (!t) return;
-    const price = parsePrice(input.value);
-    if (price === undefined) {
-      input.value = t.pricePaid != null ? t.pricePaid.toFixed(2) : '';
-      this.toast.error('Price should be a number, like 69.99.');
-      return;
-    }
-    input.value = price != null ? price.toFixed(2) : '';
-    if (price !== (t.pricePaid ?? null)) this.library.edit(t, { pricePaid: price });
-  }
-
-  protected toggleDlcWishlist(): void {
-    const t = this.tracked();
-    if (t) {
-      this.library.remove(t);
-      return;
-    }
-    const d = this.details.data();
-    if (d) this.library.add(d, 'wishlist', null, this.parent());
-  }
-
-  protected toggleDlcOwned(): void {
-    const t = this.tracked();
-    if (t && t.status !== 'wishlist') {
-      this.remove();
-    } else if (t) {
-      this.library.setStatus(t, 'backlog');
-    } else {
-      const d = this.details.data();
-      if (d) this.library.add(d, 'backlog', null, this.parent());
-    }
-  }
-
-  protected toggleDlcCompleted(): void {
-    const t = this.tracked();
-    if (!t) return;
-    if (t.status === 'completed') {
-      this.library.setStatus(t, 'backlog');
-      this.library.edit(t, { completedAt: null });
-    } else {
-      this.library.setStatus(t, 'completed');
-    }
-  }
-
   /**
    * "Edit my data" (the pencil by the name): status, rating, hours, how far you got and purchase
    * details in a sheet. The status and rating are only changed here.
    */
   protected async editMyData(): Promise<void> {
     const t = this.tracked();
-    if (!t || this.isDlcPage()) return;
+    if (!t) return;
     const fields = this.editableFields() ?? { hours: false, completed: false, purchase: false };
     const data = await this.detailsSheet.edit(
       t,
@@ -837,6 +837,9 @@ export class GamePage {
         released: this.released(),
         hoursFromPsn: this.hoursFromPsn(),
         preordered: !!t.preordered,
+        dlc: t.parentId != null,
+        completedAtManual: !!t.completedAtManual,
+        trophyDated: t.playstation?.trophies?.lastEarnedAt != null,
       },
       {
         scores: { own: this.ownScores(), shown: this.shownScores() },
