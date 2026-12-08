@@ -49,21 +49,63 @@ export function pickTrophyList(
   return rankTrophyLists(lists, myPlatform)[0] ?? null;
 }
 
+/** 1 when a list ("PS5", "PS5,PSPC"…) is for your platform, else 0. */
+function forPlatform(listPlatform: string, myPlatform: string): number {
+  // Whole names: "PS5,PSPC" is a PS5 list (PSPC is Sony's own PC port, not "pc").
+  return Number(listPlatform.toUpperCase().split(',').includes(myPlatform.toUpperCase()));
+}
+
 /** A game's trophy lists in the order the one shown is picked by: it first, then the others. */
 export function rankTrophyLists(
   lists: readonly TrophyListData[],
   myPlatform: string,
 ): TrophyListData[] {
-  // Whole names: "PS5,PSPC" is a PS5 list (PSPC is Sony's own PC port, not "pc").
-  const mine = myPlatform.toUpperCase();
-  const forMine = (list: TrophyListData) =>
-    Number(list.trophyTitlePlatform.toUpperCase().split(',').includes(mine));
+  const forMine = (list: TrophyListData) => forPlatform(list.trophyTitlePlatform, myPlatform);
   return [...lists].sort(
     (a, b) =>
       forMine(b) - forMine(a) ||
       b.progress - a.progress ||
       (b.lastUpdatedDateTime ?? '').localeCompare(a.lastUpdatedDateTime ?? ''),
   );
+}
+
+/**
+ * A game's stored lists put in the order the sync would for this platform (rankTrophyLists), so
+ * changing My platform shows its list at once. Null when it has one list, or the order stands.
+ */
+export function listsForPlatform(
+  data: PlaystationData | null | undefined,
+  myPlatform: string,
+): PlaystationData | null {
+  if (!data?.trophies || !data.otherLists?.length) return null;
+  const lists: OtherTrophyList[] = [
+    {
+      trophies: data.trophies,
+      ...(data.groups ? { groups: data.groups } : {}),
+      ...(data.groupsReadFor ? { groupsReadFor: data.groupsReadFor } : {}),
+    },
+    ...data.otherLists,
+  ];
+  const forMine = (l: OtherTrophyList) => forPlatform(l.trophies.platform, myPlatform);
+  const ranked = [...lists].sort(
+    (a, b) =>
+      forMine(b) - forMine(a) ||
+      b.trophies.progress - a.trophies.progress ||
+      (b.trophies.lastEarnedAt ?? -Infinity) - (a.trophies.lastEarnedAt ?? -Infinity),
+  );
+  if (ranked[0] === lists[0]) return null;
+  const [shown, ...others] = ranked;
+  // In the order psnUpdates writes it, so the next sync sees no change.
+  return {
+    playSeconds: data.playSeconds,
+    firstPlayedAt: data.firstPlayedAt,
+    lastPlayedAt: data.lastPlayedAt,
+    trophies: shown.trophies,
+    ...(shown.groups ? { groups: shown.groups } : {}),
+    ...(shown.groups && shown.groupsReadFor ? { groupsReadFor: shown.groupsReadFor } : {}),
+    otherLists: others,
+    syncedAt: data.syncedAt,
+  };
 }
 
 function trophiesOf(list: TrophyListData | null): TrophyProgress | null {

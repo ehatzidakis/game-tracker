@@ -1,6 +1,7 @@
-import type { TrackedGame } from '../../../api/_lib/models.js';
+import type { PlaystationData, TrackedGame } from '../../../api/_lib/models.js';
 import type { PsnGame, PsnMatch } from '../../../api/_lib/psn-match.js';
 import {
+  listsForPlatform,
   pickTrophyList,
   platinumMoves,
   platinumUpdate,
@@ -494,5 +495,99 @@ describe('trophy groups and dates', () => {
       completedAt: now - 1,
       completedAtManual: false,
     });
+  });
+});
+
+describe('listsForPlatform', () => {
+  const list = (listId: string, platform: string, earned: number, progress: number) => ({
+    earned: counts(earned, 0, 0, 0),
+    defined: counts(57, 0, 0, 0),
+    progress,
+    lastEarnedAt: 5,
+    platform,
+    listId,
+  });
+  const g5 = [
+    {
+      id: 'default',
+      name: 'Game',
+      earned: counts(13, 0, 0, 0),
+      defined: counts(57, 0, 0, 0),
+      progress: 20,
+      lastEarnedAt: 5,
+    },
+  ];
+  const g4 = [
+    {
+      id: 'default',
+      name: 'Game',
+      earned: counts(26, 0, 0, 0),
+      defined: counts(57, 0, 0, 0),
+      progress: 40,
+      lastEarnedAt: 4,
+    },
+  ];
+  // Resident Evil Village: the PS5 list shown, the PS4 one (further along) kept beside it.
+  const village = (): PlaystationData => ({
+    playSeconds: 3600,
+    firstPlayedAt: 1,
+    lastPlayedAt: 2,
+    trophies: list('P5', 'PS5', 13, 20),
+    groups: g5,
+    groupsReadFor: 'r5',
+    otherLists: [{ trophies: list('P4', 'PS4', 26, 40), groups: g4, groupsReadFor: 'r4' }],
+    syncedAt: 9,
+  });
+
+  it('shows the PS4 list when My platform is PS4', () => {
+    expect(listsForPlatform(village(), 'ps4')).toEqual({
+      playSeconds: 3600,
+      firstPlayedAt: 1,
+      lastPlayedAt: 2,
+      trophies: list('P4', 'PS4', 26, 40),
+      groups: g4,
+      groupsReadFor: 'r4',
+      otherLists: [{ trophies: list('P5', 'PS5', 13, 20), groups: g5, groupsReadFor: 'r5' }],
+      syncedAt: 9,
+    });
+  });
+
+  it('leaves the order alone when it already fits', () => {
+    expect(listsForPlatform(village(), 'ps5')).toBeNull();
+  });
+
+  it('shows the furthest along when no list is for that platform', () => {
+    expect(listsForPlatform(village(), 'xbox')?.trophies?.listId).toBe('P4');
+  });
+
+  it('counts a PS5,PSPC list as a PS5 one', () => {
+    const data = { ...village(), trophies: list('P5', 'PS5,PSPC', 13, 20) };
+    expect(listsForPlatform(data, 'ps5')).toBeNull();
+    expect(listsForPlatform(data, 'pc')?.trophies?.listId).toBe('P4');
+  });
+
+  it('does nothing for one list', () => {
+    const { otherLists: _, ...one } = village();
+    expect(listsForPlatform(one, 'ps4')).toBeNull();
+    expect(listsForPlatform(null, 'ps4')).toBeNull();
+    expect(listsForPlatform(undefined, 'ps4')).toBeNull();
+  });
+
+  it('gives the order back when switched back', () => {
+    const ps4 = listsForPlatform(village(), 'ps4')!;
+    expect(listsForPlatform(ps4, 'ps5')).toEqual(village());
+  });
+
+  it('leaves out groups a list never had', () => {
+    const data: PlaystationData = {
+      ...village(),
+      otherLists: [{ trophies: list('P4', 'PS4', 26, 40) }],
+    };
+    const shown = listsForPlatform(data, 'ps4')!;
+    expect('groups' in shown).toBe(false);
+    expect('groupsReadFor' in shown).toBe(false);
+    expect(shown.otherLists).toEqual([
+      { trophies: list('P5', 'PS5', 13, 20), groups: g5, groupsReadFor: 'r5' },
+    ]);
   });
 });

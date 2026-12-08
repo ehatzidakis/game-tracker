@@ -27,6 +27,7 @@ import {
   type UserSettings,
 } from '../../../api/_lib/models.js';
 import { PLATFORMS, type PlatformKey } from '../../../api/_lib/platforms.js';
+import { listsForPlatform } from '../../../api/_lib/psn-sync.js';
 import { AuthService } from './auth.service';
 import { today } from './dates';
 import { db } from './db';
@@ -59,6 +60,25 @@ export type GameEdits = Partial<
 >;
 
 /** Your games and settings, kept live from Firestore (and its on-device cache). */
+/**
+ * A new platform for a game: its release date re-picked for it, and its trophy list for it shown
+ * (a PS4 and a PS5 one, say) without waiting for the next PlayStation sync.
+ */
+export function platformEdits(
+  game: TrackedGame,
+  details: IgdbSyncGame,
+  myPlatform: PlatformKey,
+  now: number,
+): Partial<TrackedGame> {
+  const playstation = listsForPlatform(game.playstation, myPlatform);
+  return {
+    ...syncedFields(details, myPlatform, now),
+    myPlatform,
+    ...(playstation ? { playstation } : {}),
+    updatedAt: now,
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class LibraryService {
   private readonly auth = inject(AuthService);
@@ -199,17 +219,12 @@ export class LibraryService {
   }
 
   /**
-   * Changes your platform and re-picks the release date for it. (Not a delay, so nothing is added
-   * to the game's date history.)
+   * Changes your platform and re-picks the release date and trophy list for it (platformEdits).
+   * (Not a delay, so nothing is added to the game's date history.)
    */
   setPlatform(game: TrackedGame, details: IgdbSyncGame, myPlatform: PlatformKey): void {
-    const now = Date.now();
     this.write(
-      updateDoc(this.gameDoc(game.igdbId), {
-        ...syncedFields(details, myPlatform, now),
-        myPlatform,
-        updatedAt: now,
-      }),
+      updateDoc(this.gameDoc(game.igdbId), platformEdits(game, details, myPlatform, Date.now())),
     );
   }
 
