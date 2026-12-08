@@ -547,7 +547,7 @@
                       <span>{{ clock }}</span>
                     }
                   </span>
-                } @else if (isDlc(game)) {
+                } @else if (isDlc(game) && game.status === 'wishlist') {
                   <span
                     class="absolute bottom-1.5 left-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
                   >
