@@ -29,6 +29,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       'The Trophies page shows that list first, with the other one under it.',
       'Picking a DLC’s trophies shows each list’s under its platform, and your pick stays on that list.',
     ],
+    silent: true,
   },
   {
     id: '2026-12-08-owned-dlc',
