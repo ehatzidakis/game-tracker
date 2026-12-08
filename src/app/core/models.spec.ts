@@ -4,6 +4,7 @@ import {
   completedOn,
   copyLabel,
   copyOf,
+  storeOf,
   completionsFor,
   normalizeGame,
   preorderArrived,
@@ -19,6 +20,14 @@ describe('a game’s copy', () => {
     expect(copyLabel('dlc')).toBe('DLC');
     expect(copyLabel('rent')).toBe('Rent');
     expect(COPY_TYPES.map((c) => c.key)).not.toContain('dlc');
+  });
+});
+
+describe('where a game was bought', () => {
+  it('is the PlayStation Store for every DLC, whatever was typed', () => {
+    expect(storeOf({ parentId: 1, boughtFrom: 'Amazon' })).toBe('PlayStation Store');
+    expect(storeOf({ boughtFrom: 'Amazon' })).toBe('Amazon');
+    expect(storeOf({})).toBeNull();
   });
 });
 

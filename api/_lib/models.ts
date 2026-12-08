@@ -64,6 +64,14 @@ export function copyLabel(copy: CopyType): string {
   return copy === 'dlc' ? 'DLC' : (COPY_TYPES.find((c) => c.key === copy)?.label ?? '');
 }
 
+/** Where a game was bought: what you typed; every DLC is bought on the PlayStation Store. */
+export function storeOf(game: {
+  parentId?: number | null;
+  boughtFrom?: string | null;
+}): string | null {
+  return game.parentId != null ? 'PlayStation Store' : (game.boughtFrom ?? null);
+}
+
 /** Copies you didn't buy: no price, store or date, and never on a pre-order. */
 export function notBought(copy: CopyType | null): boolean {
   return copy === 'subscription' || copy === 'rent';

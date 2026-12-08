@@ -681,6 +681,11 @@ describe('GamePage', () => {
     expect(edits).toEqual([{ trophyGroupId: '002', trophyGroupBy: 'manual' }]);
   });
 
+  it('says a DLC was bought on the PlayStation Store', async () => {
+    const { el } = await render(ownedDlc({ boughtFrom: 'Amazon', pricePaid: 9.99 }), dlcDetails);
+    expect(stats(el, 'Purchase')).toContain('PlayStation Store / Store');
+  });
+
   it('shows a DLC’s copy as DLC', async () => {
     const { el } = await render(ownedDlc({ pricePaid: 9.99 }), dlcDetails);
     expect(stats(el, 'Purchase')).toContain('DLC / Copy');

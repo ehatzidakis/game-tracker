@@ -3,6 +3,7 @@ import type { TrackedGame } from '../../../api/_lib/models.js';
 import {
   DetailsSheet,
   DetailsSheetOutlet,
+  type EditExtras,
   type SheetResult,
   type StatusEdit,
 } from './details-sheet';
@@ -19,7 +20,11 @@ const game = {
 } as unknown as TrackedGame;
 
 /** The "Edit my data" sheet, open on a game, with Completed picked. */
-async function open(initial: Partial<TrackedGame> = {}, edit: Partial<StatusEdit> = {}) {
+async function open(
+  initial: Partial<TrackedGame> = {},
+  edit: Partial<StatusEdit> = {},
+  extras?: EditExtras,
+) {
   // jsdom has no modal dialogs or scrolling.
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.setAttribute('open', '');
@@ -46,6 +51,7 @@ async function open(initial: Partial<TrackedGame> = {}, edit: Partial<StatusEdit
         preordered: false,
         ...edit,
       },
+      extras,
     )
     .then((r) => (result = r));
   fixture.detectChanges();
@@ -234,5 +240,50 @@ describe('DetailsSheetOutlet', () => {
     expect(preorder.button('Subscription')).toBeUndefined();
     expect(preorder.button('Rent')).toBeUndefined();
     expect(preorder.button('Digital')).toBeDefined();
+  });
+
+  describe('a DLC', () => {
+    const owned = { status: 'backlog' as const, released: true, hoursFromPsn: false };
+    const bought = {
+      parentId: 1,
+      pricePaid: 4.99,
+      orderedOn: '2026-11-01',
+      copy: 'physical' as const,
+      boughtFrom: 'Amazon',
+    };
+
+    it('asks no hours, copy or store, and keeps price and date', async () => {
+      // A game opened the same way asks its hours.
+      const asGame = await open(bought, owned);
+      expect(asGame.el.querySelector('input[name=hours]')).not.toBeNull();
+      TestBed.resetTestingModule();
+
+      const { el, save, result } = await open(bought, { ...owned, dlc: true });
+      expect(el.querySelector('input[name=hours]')).toBeNull();
+      expect(el.querySelector('[aria-labelledby=sheet-copy-label]')).toBeNull();
+      expect(el.querySelector('input[name=store]')).toBeNull();
+      expect(
+        [...el.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Amazon'),
+      ).toBe(false);
+      expect(el.querySelector('#sheet-sold-label')).toBeNull();
+      save();
+      await Promise.resolve();
+      expect(result()).toMatchObject({ pricePaid: 4.99, orderedOn: '2026-11-01' });
+      for (const key of ['copy', 'physical', 'boughtFrom', 'hoursPlayed', 'sold', 'soldFor']) {
+        expect(result()).not.toHaveProperty(key);
+      }
+    });
+
+    it('pre-orders a DLC without copy or store', async () => {
+      const fixture = TestBed.createComponent(DetailsSheetOutlet);
+      const sheet = TestBed.inject(DetailsSheet);
+      void sheet.askPurchase('preorder', 'Lazarus', '2026-12-08', ['Amazon'], true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('input[name=price]')).not.toBeNull();
+      expect(el.querySelector('[aria-labelledby=sheet-copy-label]')).toBeNull();
+      expect(el.querySelector('input[name=store]')).toBeNull();
+    });
   });
 });

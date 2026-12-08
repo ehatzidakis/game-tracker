@@ -21,6 +21,7 @@ import {
   preorderArrived,
   type Completion,
   statusLabel,
+  storeOf,
   type Status,
   type TrackedGame,
   type UserSettings,
@@ -74,7 +75,7 @@ export class LibraryService {
   /** Stores you've bought from before, then common ones: suggestions in the purchase fields. */
   readonly stores = computed(() => {
     const used = this.games()
-      .map((g) => g.boughtFrom)
+      .map((g) => storeOf(g))
       .filter((s): s is string => !!s);
     return [...new Set([...used, 'PlayStation Store', 'Amazon'])];
   });

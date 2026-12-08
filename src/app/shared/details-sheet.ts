@@ -131,6 +131,11 @@ interface SheetRequest {
   dateLabel: string;
   /** A pre-order: you're buying it, so Copy has no Subscription. */
   preorder?: boolean;
+  /**
+   * A DLC (askPurchase; "Edit my data" says so in statusEdit): no hours, copy or store, which
+   * can't differ (its main game's time, DLC, the PlayStation Store), and it's never sold.
+   */
+  dlc?: boolean;
   /** "Skip" when asked as you buy or pre-order, "Cancel" when editing. */
   dismiss: string;
   /** The button that saves: "Save", or "Add" when adding a game. */
@@ -160,12 +165,14 @@ export class DetailsSheet {
     name: string,
     today: string,
     stores: string[],
+    dlc = false,
   ): Promise<Partial<MyData> | null> {
     return this.open({
       title: kind === 'preorder' ? 'Pre-order details for ' : 'Purchase details for ',
       name,
       dateLabel: kind === 'preorder' ? 'Preordered on' : 'Bought on',
       preorder: kind === 'preorder',
+      dlc,
       dismiss: 'Skip',
       fields: { purchase: true, hours: false, completed: false },
       initial: { orderedOn: today },
@@ -451,9 +458,9 @@ export function parsePrice(text: string): number | null | undefined {
                 </div>
               }
             }
-            @if (fields.purchase) {
+            @if (fields.purchase && !dlc()) {
               <!-- How you have it, first: Subscription and Rent hide the price, store and date
-                   (you didn't buy it). Neither for a pre-order. -->
+                   (you didn't buy it). Neither for a pre-order. A DLC's copy is always DLC. -->
               <div class="row flex-col items-stretch! gap-2! py-2.5!">
                 <span id="sheet-copy-label" class="text-[13px] leading-4.5 text-muted">Copy</span>
                 <div class="segmented" role="radiogroup" aria-labelledby="sheet-copy-label">
@@ -487,34 +494,37 @@ export function parsePrice(text: string): number | null | undefined {
                   />
                 </span>
               </label>
-              <label class="row">
-                <span class="shrink-0">Bought from</span>
-                <input
-                  #store
-                  name="store"
-                  type="text"
-                  placeholder="Store"
-                  autocomplete="off"
-                  class="min-w-0 flex-1 bg-transparent text-right text-[17px] outline-none"
-                  [value]="req.initial.boughtFrom ?? ''"
-                  (input)="storeText.set(store.value)"
-                />
-              </label>
-              <!-- Your stores and common ones, one tap to fill the field (or type any store). -->
-              <div class="row flex-wrap gap-2! py-2.5!">
-                @for (s of req.stores.slice(0, 6); track s) {
-                  <button
-                    type="button"
-                    class="rounded-full px-3 py-1 text-[15px] active:opacity-60"
-                    [class]="
-                      storeText() === s ? 'bg-accent-fill text-white' : 'bg-pressed text-label'
-                    "
-                    (click)="store.value = s; storeText.set(s)"
-                  >
-                    {{ s }}
-                  </button>
-                }
-              </div>
+              <!-- A DLC is bought on the PlayStation Store: no store to pick. -->
+              @if (!dlc()) {
+                <label class="row">
+                  <span class="shrink-0">Bought from</span>
+                  <input
+                    #store
+                    name="store"
+                    type="text"
+                    placeholder="Store"
+                    autocomplete="off"
+                    class="min-w-0 flex-1 bg-transparent text-right text-[17px] outline-none"
+                    [value]="req.initial.boughtFrom ?? ''"
+                    (input)="storeText.set(store.value)"
+                  />
+                </label>
+                <!-- Your stores and common ones, one tap to fill the field (or type any store). -->
+                <div class="row flex-wrap gap-2! py-2.5!">
+                  @for (s of req.stores.slice(0, 6); track s) {
+                    <button
+                      type="button"
+                      class="rounded-full px-3 py-1 text-[15px] active:opacity-60"
+                      [class]="
+                        storeText() === s ? 'bg-accent-fill text-white' : 'bg-pressed text-label'
+                      "
+                      (click)="store.value = s; storeText.set(s)"
+                    >
+                      {{ s }}
+                    </button>
+                  }
+                </div>
+              }
               <label class="row">
                 <span class="flex-1">{{ req.dateLabel }}</span>
                 <input
@@ -530,7 +540,12 @@ export function parsePrice(text: string): number | null | undefined {
               <!-- Sold: on a game's page, once you own it, for a physical copy (only those can be
                    sold; picking another copy turns it off). A game marked sold before this still
                    shows it. It stays in its list, with a euro sign on its cover. -->
-              @if (req.statusEdit && status() !== 'wishlist' && (copy() === 'physical' || sold())) {
+              @if (
+                req.statusEdit &&
+                !dlc() &&
+                status() !== 'wishlist' &&
+                (copy() === 'physical' || sold())
+              ) {
                 <div class="row">
                   <p id="sheet-sold-label" class="flex-1">Sold</p>
                   <button
@@ -816,16 +831,21 @@ export class DetailsSheetOutlet {
       this.actionBusy.set(false);
     }
   }
+  /** A DLC: no hours, copy, store or Sold (see SheetRequest.dlc). */
+  protected readonly dlc = computed(() => {
+    const req = this.sheet.request();
+    return !!(req?.dlc || req?.statusEdit?.dlc);
+  });
   /** The fields shown: fixed, or following the status picked in "Edit my data". */
   protected readonly shownFields = computed((): SheetFields => {
     const req = this.sheet.request();
     if (!req) return { purchase: false, hours: false, completed: false };
     const edit = req.statusEdit;
     const status = this.status();
-    if (!edit || !status) return req.fields;
+    if (!edit || !status) return this.dlc() ? { ...req.fields, hours: false } : req.fields;
     const owned = status !== 'wishlist';
     return {
-      hours: owned && edit.released && !edit.hoursFromPsn,
+      hours: owned && edit.released && !edit.hoursFromPsn && !this.dlc(),
       completed: status === 'completed',
       purchase: owned || edit.preordered,
     };
@@ -916,12 +936,15 @@ export class DetailsSheetOutlet {
       }
       const ordered = field('ordered');
       data.pricePaid = price;
-      data.boughtFrom = field('store').trim().slice(0, 60) || null;
       data.orderedOn = /^\d{4}-\d{2}-\d{2}$/.test(ordered) ? ordered : null;
-      // With Subscription the price, store and date aren't shown, so they're saved empty.
-      data.copy = this.copy();
-      data.physical = this.copy() === 'physical';
-      if (req.statusEdit && this.status() !== 'wishlist') {
+      // A DLC's copy and store can't differ (DLC, the PlayStation Store): nothing to save.
+      if (!this.dlc()) {
+        data.boughtFrom = field('store').trim().slice(0, 60) || null;
+        // With Subscription the price, store and date aren't shown, so they're saved empty.
+        data.copy = this.copy();
+        data.physical = this.copy() === 'physical';
+      }
+      if (req.statusEdit && !this.dlc() && this.status() !== 'wishlist') {
         const soldFor = this.sold() ? parsePrice(field('soldFor')) : null;
         if (soldFor === undefined) {
           return this.err.show('soldFor', 'Sold for should be a number, like 25.');

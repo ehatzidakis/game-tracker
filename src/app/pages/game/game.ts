@@ -31,6 +31,7 @@ import {
   completionLabel,
   copyLabel,
   copyOf,
+  storeOf,
   HLTB_TIMES,
   isDlc,
   statusLabel,
@@ -312,7 +313,8 @@ export class GamePage {
     if (!t) return null;
     const owned = t.status !== 'wishlist';
     const fields = {
-      hours: owned && this.released() && !this.hoursFromPsn(),
+      // A DLC's time is its main game's (PlayStation's), never typed in.
+      hours: owned && this.released() && !this.hoursFromPsn() && t.parentId == null,
       completed: t.status === 'completed',
       purchase: owned || !!t.preordered,
     };
@@ -357,7 +359,8 @@ export class GamePage {
     if (!t || !this.editableFields()?.purchase) return [];
     const stats: Stat[] = [];
     if (t.pricePaid) stats.push({ value: `€${t.pricePaid.toFixed(2)}`, caption: 'Paid' });
-    if (t.boughtFrom) stats.push({ value: t.boughtFrom, caption: 'Store' });
+    const store = storeOf(t);
+    if (store) stats.push({ value: store, caption: 'Store' });
     if (t.orderedOn) {
       stats.push({
         value: SHORT_DATE.format(new Date(`${t.orderedOn}T12:00:00`)),
@@ -820,7 +823,13 @@ export class GamePage {
     const on = !t.preordered;
     this.library.setPreordered(t, on);
     if (!on) return;
-    const details = await this.detailsSheet.askPurchase('preorder', t.name, today(), this.stores());
+    const details = await this.detailsSheet.askPurchase(
+      'preorder',
+      t.name,
+      today(),
+      this.stores(),
+      t.parentId != null,
+    );
     const now = this.tracked();
     if (details && now) this.library.edit(now, details);
   }
