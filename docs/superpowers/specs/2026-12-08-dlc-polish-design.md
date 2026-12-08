@@ -43,7 +43,7 @@ The owner went through the owned-DLC branch on their phone (localhost) and found
 
 ### Labels in one spot
 - **Library covers: Sold sits right above the playtime badge.** Playtime (or HowLongToBeat's times) stays in its bottom-left spot on every card. Sold is a small badge stacked above it, on the cover whether names are shown or not, and it leaves the caption and the dark foot.
-- **Calendar covers: "x days" in the top-right corner, the release-alert bell just left of it.** A game with no countdown has its bell in the corner. The pre-order icon stays top-left.
+- **Calendar covers: "x days" in the top-right corner.** The owner chose the release-alert bell just left of it. The plan review found that doesn't fit: at 360px a card is about 76–101px wide, too narrow for the pre-order icon, the bell and "12 days" on one line. So the bell sits right under the days, in the same spot on every card (builder's ruling, flagged to the owner). A game with no countdown has its bell in the corner. The pre-order icon stays top-left.
 
 ### What's new
 - The owned-DLC entry's wording stays as approved. These changes ship with it, on the same branch.
