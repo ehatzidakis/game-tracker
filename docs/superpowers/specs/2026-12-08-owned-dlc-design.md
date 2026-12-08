@@ -1,5 +1,7 @@
 # Owned DLC as its own game, and completion dates from trophies: design, 2026-12-08
 
+Status: reviewed by a builder check; the owner answered its two open questions.
+
 ## Why
 
 The owner bought Cronos: Lazarus (DLC for Cronos: The New Dawn), switched it from Wishlist to Owned, and it vanished from the Library: owned DLC lives only on its main game's page today. They want DLC they own to be a game of its own: its own card in Backlog, Shelved and Completed, played, rated and dated on its own.
@@ -36,12 +38,15 @@ At the same time, completion dates should come from trophies. A base game is fin
 
 ### Completion dates, kept in step
 
+- **Which list:** a game with more than one trophy list (PS4 and PS5) is dated by the list the app shows today (`pickTrophyList`: the one for your platform, else the furthest along), and a DLC's Trophies row offers that list's groups. A game upgraded to PS5 whose PS5 list unlocked old trophies on the upgrade day takes that day; you fix it by setting the date yourself. (The owner's call.)
 - A Completed base game's date is the latest "last earned" date of its groups that belong to it (base group plus every group not tied to a DLC). Trophies earned after an update move it later; that is wanted.
 - A Completed DLC's date is its own group's "last earned" date.
 - The PlayStation sync keeps these in step on every run, for games already Completed before this ships too, including ones a Platinum dated: the Platinum date is replaced when later trophies in the game's groups were earned.
 - **A date you set yourself is kept.** Edit my data gets a Completed date field for Completed games (it has none today; only that date is added, not the other dates). Changing it marks it as yours, and the sync never moves it after that. Under the date in Edit my data, a muted line says where it came from ("From your PlayStation trophies" or "Set by you"); while it's yours, a Tint Blue "Use PlayStation's date" puts it back in step.
 - A game with no trophies earned in its groups (or no trophy list) keeps today's rule, applied once, when it's marked Completed (last played on PlayStation, else when its last trophy was earned, else the day it was marked). The sync doesn't re-date it afterwards: replaying a finished game must not move its date. Only a date that comes from trophies is kept in step. (Builder check; my call.)
 - Only Completed games are re-dated. Shelved dates and the other dates are left alone.
+
+- **DLC whose main game isn't in your Library, or isn't linked to PlayStation,** gets no PlayStation data: no time, no trophy group, no trophy date. Its page says to add its main game to your Library to get its PlayStation time and trophies; until then its hours are what you type in. The sync finds no PlayStation title through the DLC itself. (The owner's call.)
 
 ### PlayStation requests
 
