@@ -312,6 +312,8 @@ export interface GamingEvent {
   igdbId?: number | null;
   /** IGDB image id of its logo. */
   logoId?: string | null;
+  /** Set by the alert job: the start time the event alert was sent for, so it's sent once. */
+  alertedFor?: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -378,6 +380,8 @@ export interface UserSettings {
   /** "HH:mm" */
   notifyTime: string;
   notifyDaysBefore: number;
+  /** Minutes before each of your events to alert (120, 60, 30 or 15). Off when unset or null. */
+  eventAlertMinutes?: number | null;
   defaultPlatform: PlatformKey;
   /** A notification when the app gets something new (What's new). On unless turned off. */
   updateAlerts?: boolean;

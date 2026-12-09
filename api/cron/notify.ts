@@ -2,9 +2,12 @@
 // due, announces a new What's new entry once it's live, syncs PlayStation for those whose last sync is 8 hours old, then fills in OpenCritic
 // scores with whatever is left of its allowance, from the queue the daily job builds (so it
 // doesn't read every library each hour). Called by the hourly trigger with CRON_SECRET.
+// With ?only=events it only sends event alerts: the trigger calls that every 5 minutes, so an
+// alert "1 hour before" lands within minutes of it. (Its own path, not its own file: the free
+// Vercel plan allows 12 functions, and the app has 12.)
 import { adminDb } from '../_lib/admin.js';
 import { isCron, json } from '../_lib/auth.js';
-import { runAnnounce, runNotify, runPreorderArrivals } from '../_lib/jobs.js';
+import { runAnnounce, runEventAlerts, runNotify, runPreorderArrivals } from '../_lib/jobs.js';
 import { runOpenCriticRefresh } from '../_lib/opencritic.js';
 import { runPsnSync } from '../_lib/psn.js';
 
@@ -15,6 +18,9 @@ export async function GET(request: Request): Promise<Response> {
   if (!isCron(request)) return json({ error: 'Forbidden' }, 403);
   try {
     const db = adminDb();
+    if (new URL(request.url).searchParams.get('only') === 'events') {
+      return json({ events: await runEventAlerts(db) });
+    }
     const arrivals = await runPreorderArrivals(db);
     const notify = await runNotify(db);
     // On their own: a What's new, PlayStation or OpenCritic problem never holds up alerts.

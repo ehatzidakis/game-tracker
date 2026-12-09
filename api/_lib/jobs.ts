@@ -1,6 +1,12 @@
 // The scheduled work: refreshing release dates from IGDB and sending release alerts.
 import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import { announcementFor, CHANGELOG } from './changelog.js';
+import {
+  eventAlertBody,
+  eventAlertDue,
+  eventAlertTitle,
+  EVENT_ALERT_WINDOW_MS,
+} from './event-alerts.js';
 import { sendNotification, setVapidDetails } from 'web-push';
 import { igdbQuery } from './igdb-client.js';
 import { EVENT_FIELDS, igdbEventChanged, igdbEventFields, type IgdbEvent } from './igdb-events.js';
@@ -167,6 +173,43 @@ export async function runNotify(db: Firestore, now = Date.now()) {
     }
   }
   return { sent };
+}
+
+/**
+ * Sends event alerts that are due: "State of Play starts in 1 hour", at the time before the start
+ * you picked in Settings (off unless you picked one). Runs every 5 minutes. One query across
+ * everyone's events finds those starting soon (it needs the collection-group index on
+ * events.startsAt), so a run with nothing coming up costs a single read.
+ */
+export async function runEventAlerts(db: Firestore, now = Date.now()) {
+  const soon = await db
+    .collectionGroup('events')
+    .where('startsAt', '>', now)
+    .where('startsAt', '<=', now + EVENT_ALERT_WINDOW_MS)
+    .get();
+  const settingsByUser = new Map<string, Promise<UserSettings>>();
+  let sent = 0;
+  for (const doc of soon.docs) {
+    const userRef = doc.ref.parent.parent;
+    if (!userRef) continue;
+    if (!settingsByUser.has(userRef.id)) settingsByUser.set(userRef.id, settingsOf(userRef));
+    const settings = await settingsByUser.get(userRef.id)!;
+    const event = doc.data() as GamingEvent;
+    if (!eventAlertDue(event, settings.eventAlertMinutes, now)) continue;
+
+    const delivered = await sendToUser(userRef, {
+      title: eventAlertTitle(event.title, event.startsAt, now),
+      body: eventAlertBody(event.startsAt, settings.timezone),
+      url: `/event/${encodeURIComponent(event.id)}`,
+      tag: `event-${event.id}`,
+    });
+    // Only marked as sent if a device got it, like release alerts.
+    if (delivered) {
+      await doc.ref.update({ alertedFor: event.startsAt });
+      sent += delivered;
+    }
+  }
+  return { upcoming: soon.size, sent };
 }
 
 /**

@@ -5,8 +5,9 @@ compatibility_date = "2026-10-01"
 [vars]
 APP_URL = "https://loggd.quest"
 
-# Every hour at minute 2 (UTC).
+# Every hour at minute 2 (UTC): the alert job. Every 5 minutes: event alerts only.
+# notify-trigger.js tells them apart by this exact text, so change both together.
 [triggers]
-crons = ["2 * * * *"]
+crons = ["2 * * * *", "*/5 * * * *"]
 
 # CRON_SECRET is a secret, set with: npx wrangler secret put CRON_SECRET

@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideBell,
+  LucideCalendarClock,
   LucideCalendarPlus,
   LucideCalendarSync,
   LucideChevronRight,
@@ -20,6 +21,11 @@ import {
   LucideUserPlus,
   LucideUsers,
 } from '@lucide/angular';
+import {
+  DEFAULT_EVENT_ALERT_MINUTES,
+  EVENT_ALERT_CHOICES,
+  eventAlertLabel,
+} from '../../../../api/_lib/event-alerts.js';
 import { PLATFORMS, type PlatformKey } from '../../../../api/_lib/platforms.js';
 import { AuthService } from '../../core/auth.service';
 import { LibraryService } from '../../core/library.service';
@@ -48,7 +54,8 @@ import { TabTitle } from '../../shared/tab-title';
     PinnedTop,
     RouterLink,
     LucideBell,
-    LucideCalendarPlus,
+    LucideCalendarClock,
+  LucideCalendarPlus,
     LucideCalendarSync,
     LucideChevronRight,
     LucideChevronsUpDown,
@@ -234,6 +241,21 @@ export class SettingsPage {
   protected setDays(event: Event): void {
     this.library.saveSettings({
       notifyDaysBefore: Number((event.target as HTMLSelectElement).value),
+    });
+  }
+
+  protected readonly eventAlertChoices = EVENT_ALERT_CHOICES;
+  protected readonly eventAlertLabel = eventAlertLabel;
+
+  /** Event alerts on (1 hour before, until you pick another time) or off. */
+  protected toggleEventAlerts(): void {
+    const on = !!this.library.settings().eventAlertMinutes;
+    this.library.saveSettings({ eventAlertMinutes: on ? null : DEFAULT_EVENT_ALERT_MINUTES });
+  }
+
+  protected setEventAlertMinutes(event: Event): void {
+    this.library.saveSettings({
+      eventAlertMinutes: Number((event.target as HTMLSelectElement).value),
     });
   }
 

@@ -84,6 +84,50 @@
   </p>
 </section>
 
+<!-- Event alerts: one notification a chosen time before each of your events (runEventAlerts). -->
+<section aria-labelledby="event-alerts-title">
+  <h2 id="event-alerts-title" class="section-title">
+    <span class="section-icon" aria-hidden="true"><svg lucideCalendarClock [size]="17" [strokeWidth]="2.25"></svg></span>
+    Event alerts
+  </h2>
+  <div class="grouped">
+    <div class="row">
+      <p id="event-alerts-label" class="flex-1">Alert me before events</p>
+      <button
+        type="button"
+        role="switch"
+        class="switch"
+        aria-labelledby="event-alerts-label"
+        [attr.aria-checked]="!!s.eventAlertMinutes"
+        (click)="toggleEventAlerts()"
+      >
+        <span></span>
+      </button>
+    </div>
+    @if (s.eventAlertMinutes) {
+      <label class="row">
+        <span class="flex-1">When</span>
+        <span class="relative flex items-center text-muted">
+          <!-- 16px or more so iOS doesn't zoom in when it opens. -->
+          <select
+            sheetPicker
+            class="appearance-none bg-transparent pr-5 text-right text-[17px] outline-none"
+            (change)="setEventAlertMinutes($event)"
+          >
+            @for (m of eventAlertChoices; track m) {
+              <option [value]="m" [selected]="m === s.eventAlertMinutes">{{ eventAlertLabel(m) }}</option>
+            }
+          </select>
+          <svg lucideChevronsUpDown [size]="15" class="pointer-events-none absolute right-0"></svg>
+        </span>
+      </label>
+    }
+  </div>
+  <p class="group-footer">
+    One notification before each event in your calendar starts. Archived events stay quiet.
+  </p>
+</section>
+
 <!-- Default platform -->
 <section aria-labelledby="platform-title">
   <h2 id="platform-title" class="section-title">

@@ -24,7 +24,7 @@ A personal tracker shaped around one player's habits rather than a social catalo
 
 - Opened from the home screen, one-handed, often for under a minute.
 - Game data (names, covers, screenshots, trailers, release dates) comes from IGDB. Covers and screenshots are the main imagery.
-- Release alerts arrive as push notifications; a calendar feed adds exact release days to the iPhone Calendar.
+- Release alerts arrive as push notifications, and so can a heads-up before each gaming event; a calendar feed adds exact release days to the iPhone Calendar.
 
 ## Capabilities and Constraints
 
