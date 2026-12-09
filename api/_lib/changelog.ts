@@ -20,6 +20,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-09-calendar-badges',
+    date: '2026-12-09',
+    title: 'A tidier Calendar',
+    summary: 'The next thing coming up is blue, games and events alike.',
+    items: [
+      'The countdown of whatever comes next is blue, a game or a gaming event (both when they share the day).',
+      'Pre-ordered and release alert show as one icon in a card’s top-left corner, out of the way of the art.',
+      'Four a row, countdowns are short: “43d”, “1d”, “Today”.',
+    ],
+    silent: true,
+  },
+  {
     id: '2026-12-08-platform-trophies',
     date: '2026-12-08',
     title: 'Your platform picks your trophies',
