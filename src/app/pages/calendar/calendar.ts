@@ -25,7 +25,8 @@ import { SearchField } from '../../shared/search-field';
 import {
   calendarBrowseOrder,
   calendarGroups,
-  nextReleaseIds,
+  cardBadge,
+  nextItemIds,
   vagueDate,
   vagueDateWithYear,
   type CalendarItem,
@@ -154,8 +155,11 @@ export class CalendarPage {
     return MONTH_ONLY.format(new Date(`${group.key}-01T00:00:00Z`));
   }
 
-  /** The next games to come out (all on the earliest exact day, today or later). Their countdowns are blue. */
-  protected readonly nextIds = computed(() => nextReleaseIds(this.library.games(), this.today));
+  /**
+   * The next items (ids): every game and event on the earliest exact day, today or later, over
+   * the whole Calendar (a search doesn't move it). Their countdowns are blue.
+   */
+  protected readonly nextIds = computed(() => nextItemIds(this.allGroups(), this.today));
 
   protected readonly countdown = (game: Parameters<typeof countdown>[0]) =>
     countdown(game, this.today);
@@ -201,15 +205,25 @@ export class CalendarPage {
     remember('calendar-columns', next);
   }
 
-  /** On a card: "5 days", "Tomorrow", "Out today" (no "in": the badge is short). */
+  /** On a card: "5 days", "Tomorrow", "Out today"; four a row "5d", "1d", "Today" (cardBadge). */
   protected badge(countdown: string): string {
-    return countdown.replace(/^in /, '');
+    return cardBadge(countdown, this.columns() === '4');
   }
 
-  /** On an event's card: "9 days", "Tomorrow", "Today". */
+  /** On an event's card: "9 days", "Tomorrow", "Today"; four a row "9d", "1d", "Today". */
   protected eventBadge(date: string): string | null {
-    const left = countdown({ releaseDate: date, releasePrecision: 'day' }, this.today);
-    return left ? this.badge(left).replace('Out today', 'Today') : null;
+    const left = this.eventLeft(date);
+    return left ? cardBadge(left, this.columns() === '4', true) : null;
+  }
+
+  /** How long until an event starts ("in 3 days"), null once its day has passed. */
+  protected eventLeft(date: string): string | null {
+    return countdown({ releaseDate: date, releasePrecision: 'day' }, this.today);
+  }
+
+  /** "Tue 9 · 22:00–23:00" for an event's row (its countdown follows, blue when it's next). */
+  protected eventDayTime(event: GamingEvent, date: string): string {
+    return [this.shortDate(date, false), timeRange(event)].filter(Boolean).join(' · ');
   }
 
   /** "18:00–18:40" under an event's card. */

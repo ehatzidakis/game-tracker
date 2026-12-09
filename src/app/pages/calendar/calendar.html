@@ -106,8 +106,8 @@
   @if (cardView() && groups().length) {
     <!-- Cards like the Library's, three or four a row, all in one grid in calendar order (no
          month headers: each date says its month, and its year when it isn't this one). A game:
-         top right, how long until it's out (blue for the next one) with its pre-order and release
-         alert icons under it; under the card, its name, then the date and Owned / Playing / DLC. An
+         top right, how long until it's out (blue for the next game or event; "43d" four a row),
+         top left one icon for its pre-order and release alert; under the card, its name, then the date and Owned / Playing / DLC. An
          event: its logo and how long until it starts; under it, its name, day and time. With names
          hidden (Settings), what's under a card is on its foot instead. -->
     @let dense = columns() === '4';
@@ -133,6 +133,7 @@
                 @if (eventBadge(item.date); as left) {
                   <span
                     class="num absolute top-1.5 right-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                    [class.text-accent]="nextIds().has(item.id)"
                     aria-hidden="true"
                     >{{ left }}</span
                   >
@@ -187,45 +188,29 @@
                 [name]="game.name"
                 [class.playing-cover]="game.playing && game.status === 'backlog'"
               >
-                <!-- Top right, in the same spot on every card: how long until it's out, then
-                     the pre-order and release-alert icons in a row under it (in the corner
-                     without a countdown). The owner asked for the bell beside the days, but a
-                     4-a-row card at 360px is about 76px wide: the pre-order icon top left and
-                     "120 days" top right already overlap there. -->
-                @let c = countdown(game);
-                @if (c || game.preordered || game.notify) {
-                  <div
-                    class="absolute top-1.5 right-1.5 flex flex-col items-end gap-1"
+                <!-- Corners only, so the top of the art (where most covers put their title)
+                     stays clear: top left one icon, pre-ordered, release alert on, or both (the
+                     pre-order box with a bell); top right how long until it's out (2026-12-09). -->
+                @if (game.preordered || game.notify) {
+                  <span
+                    class="absolute top-1.5 left-1.5 grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
+                    [class]="dense ? 'size-6' : 'size-7'"
                     aria-hidden="true"
                   >
-                    @if (c) {
-                      <span
-                        class="num rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
-                        [class.text-accent]="nextIds().has(game.igdbId)"
-                        >{{ badge(c) }}</span
-                      >
+                    @if (game.preordered) {
+                      <app-preorder-icon [size]="dense ? 13 : 15" [bell]="!!game.notify" />
+                    } @else {
+                      <svg lucideBell [size]="dense ? 13 : 15" [strokeWidth]="2"></svg>
                     }
-                    @if (game.preordered || game.notify) {
-                      <div class="flex gap-1">
-                        @if (game.preordered) {
-                          <span
-                            class="grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
-                            [class]="dense ? 'size-6' : 'size-7'"
-                          >
-                            <app-preorder-icon [size]="dense ? 13 : 15" />
-                          </span>
-                        }
-                        @if (game.notify) {
-                          <span
-                            class="grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
-                            [class]="dense ? 'size-6' : 'size-7'"
-                          >
-                            <svg lucideBell [size]="dense ? 13 : 15" [strokeWidth]="2"></svg>
-                          </span>
-                        }
-                      </div>
-                    }
-                  </div>
+                  </span>
+                }
+                @if (countdown(game); as c) {
+                  <span
+                    class="num absolute top-1.5 right-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                    [class.text-accent]="nextIds().has(item.id)"
+                    aria-hidden="true"
+                    >{{ badge(c) }}</span
+                  >
                 }
                 <div class="cover-bottom" aria-hidden="true">
                   @if (!names.shown()) {
@@ -308,7 +293,11 @@
                       <!-- The logo and the time range already say "event"; no chip. -->
                       <p class="truncate">{{ event.title }}</p>
                       <p class="num text-[15px] leading-5 text-muted">
-                        {{ eventWhen(event, item.date) }}
+                        {{ eventDayTime(event, item.date) }}
+                        @if (eventLeft(item.date); as left) {
+                          ·
+                          <span [class.text-accent]="nextIds().has(item.id)">{{ left }}</span>
+                        }
                       </p>
                     </div>
                     <svg
@@ -345,7 +334,7 @@
                           }}</time>
                           @if (countdown(game); as c) {
                             ·
-                            <span [class.text-accent]="nextIds().has(game.igdbId)">{{ c }}</span>
+                            <span [class.text-accent]="nextIds().has(item.id)">{{ c }}</span>
                           }
                         } @else {
                           {{ vagueDate(game) }}
