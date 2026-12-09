@@ -205,7 +205,7 @@ export class CalendarPage {
     remember('calendar-columns', next);
   }
 
-  /** On a card: "5 days", "Tomorrow", "Out today"; four a row "5d", "1d", "Today" (cardBadge). */
+  /** On a card: "5 days", "Tomorrow", "Today"; four a row "5d", "1d", "Today" (cardBadge). */
   protected badge(countdown: string): string {
     return cardBadge(countdown, this.columns() === '4');
   }
@@ -213,7 +213,7 @@ export class CalendarPage {
   /** On an event's card: "9 days", "Tomorrow", "Today"; four a row "9d", "1d", "Today". */
   protected eventBadge(date: string): string | null {
     const left = this.eventLeft(date);
-    return left ? cardBadge(left, this.columns() === '4', true) : null;
+    return left ? cardBadge(left, this.columns() === '4') : null;
   }
 
   /** How long until an event starts ("in 3 days"), null once its day has passed. */

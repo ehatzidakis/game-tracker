@@ -210,13 +210,12 @@ describe('cardBadge', () => {
     expect(cardBadge('in 43 days', true)).toBe('43d');
     expect(cardBadge('Tomorrow', true)).toBe('1d');
     expect(cardBadge('Out today', true)).toBe('Today');
-    expect(cardBadge('Out today', true, true)).toBe('Today');
   });
 
   it('says it in words three a row', () => {
     expect(cardBadge('in 43 days', false)).toBe('43 days');
     expect(cardBadge('Tomorrow', false)).toBe('Tomorrow');
-    expect(cardBadge('Out today', false)).toBe('Out today');
-    expect(cardBadge('Out today', false, true)).toBe('Today');
+    // "Today", not "Out today": at 360px "Out today" overlaps a pre-order icon top left.
+    expect(cardBadge('Out today', false)).toBe('Today');
   });
 });

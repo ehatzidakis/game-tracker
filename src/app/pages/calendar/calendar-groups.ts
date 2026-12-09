@@ -107,18 +107,15 @@ export function nextItemIds(groups: readonly CalendarGroup[], today: string): Re
 }
 
 /**
- * A card's countdown from countdown(): "43 days", "Tomorrow", "Out today" ("Today" for an event);
- * four a row, where a card is about 76px wide, "43d", "1d", "Today".
+ * A card's countdown from countdown(): "43 days", "Tomorrow", "Today" (not "Out today": at 360px
+ * it ran into a pre-order icon top left); four a row, where a card is about 76px wide, "43d",
+ * "1d", "Today".
  */
-export function cardBadge(countdown: string, dense: boolean, isEvent = false): string {
+export function cardBadge(countdown: string, dense: boolean): string {
   const days = /^in (\d+) days$/.exec(countdown)?.[1];
-  if (dense) {
-    if (days) return `${days}d`;
-    if (countdown === 'Tomorrow') return '1d';
-    return 'Today';
-  }
-  if (days) return `${days} days`;
-  return isEvent && countdown === 'Out today' ? 'Today' : countdown;
+  if (days) return dense ? `${days}d` : `${days} days`;
+  if (countdown === 'Tomorrow') return dense ? '1d' : 'Tomorrow';
+  return 'Today';
 }
 
 const gameItem = (game: TrackedGame): CalendarItem => ({

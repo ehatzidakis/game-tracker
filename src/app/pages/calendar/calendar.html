@@ -132,7 +132,8 @@
                 <!-- Top right, as on a game's cover: how long until it starts. -->
                 @if (eventBadge(item.date); as left) {
                   <span
-                    class="num absolute top-1.5 right-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                    class="num absolute rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                    [class]="dense ? 'top-1 right-1' : 'top-1.5 right-1.5'"
                     [class.text-accent]="nextIds().has(item.id)"
                     aria-hidden="true"
                     >{{ left }}</span
@@ -190,11 +191,13 @@
               >
                 <!-- Corners only, so the top of the art (where most covers put their title)
                      stays clear: top left one icon, pre-ordered, release alert on, or both (the
-                     pre-order box with a bell); top right how long until it's out (2026-12-09). -->
+                     pre-order box with a bell); top right how long until it's out (2026-12-09).
+                     Four a row they sit 4px from the corners, not 6px: at 360px a card is 76px
+                     wide, and "Today" beside an icon overlapped by 2px. -->
                 @if (game.preordered || game.notify) {
                   <span
-                    class="absolute top-1.5 left-1.5 grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
-                    [class]="dense ? 'size-6' : 'size-7'"
+                    class="absolute grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
+                    [class]="dense ? 'top-1 left-1 size-6' : 'top-1.5 left-1.5 size-7'"
                     aria-hidden="true"
                   >
                     @if (game.preordered) {
@@ -206,7 +209,8 @@
                 }
                 @if (countdown(game); as c) {
                   <span
-                    class="num absolute top-1.5 right-1.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                    class="num absolute rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                    [class]="dense ? 'top-1 right-1' : 'top-1.5 right-1.5'"
                     [class.text-accent]="nextIds().has(item.id)"
                     aria-hidden="true"
                     >{{ badge(c) }}</span
