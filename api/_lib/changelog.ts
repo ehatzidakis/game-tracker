@@ -20,6 +20,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-09-event-alerts',
+    date: '2026-12-09',
+    title: 'Alerts before gaming events',
+    summary: 'A heads-up before State of Play, Nintendo Direct and the rest go live.',
+    items: [
+      'Turn on Settings → Event alerts to get a notification before each event in your calendar starts.',
+      'Pick when: 2 hours, 1 hour, 30 or 15 minutes before.',
+      'Tap the alert to open the event’s details.',
+    ],
+  },
+  {
     id: '2026-12-09-calendar-badges',
     date: '2026-12-09',
     title: 'A tidier Calendar',
