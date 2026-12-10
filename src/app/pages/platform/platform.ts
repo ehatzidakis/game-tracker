@@ -105,34 +105,44 @@ const PRICE_NOTE = 'Official recommended prices in the eurozone. Shops often sel
             </ul>
             <ul class="grouped mt-2" aria-label="Price changes">
               @for (r of rows(); track r.date + r.label) {
-                <li class="row items-start! py-2.5!">
-                  <div class="min-w-0 flex-1">
-                    <p>{{ r.label }}</p>
-                    <p class="num text-[15px] leading-5 text-muted">{{ dayText(r.date) }}</p>
-                    @for (price of r.prices; track price.name) {
-                      <p class="num text-[15px] leading-5">
-                        {{ price.name }}
+                <li class="row flex-col items-stretch! gap-0! py-2.5!">
+                  <div class="flex items-center justify-between gap-3">
+                    <p class="min-w-0 font-semibold">{{ r.label }}</p>
+                    <a
+                      [href]="r.source"
+                      target="_blank"
+                      rel="noopener"
+                      class="-my-2 -mr-1 flex shrink-0 items-center py-2 pl-3 text-[15px] text-accent active:opacity-60"
+                      [attr.aria-label]="
+                        'Source for ' + r.label.toLowerCase() + ', ' + dayText(r.date)
+                      "
+                    >
+                      Source
+                      <svg lucideChevronRight [size]="15" [strokeWidth]="2.5"></svg>
+                    </a>
+                  </div>
+                  <p class="num text-[15px] leading-5 text-muted">{{ dayText(r.date) }}</p>
+                  @for (price of r.prices; track price.name) {
+                    <p class="num mt-0.5 text-[15px] leading-5">
+                      {{ price.name }}
+                      <span class="whitespace-nowrap">
+                        @if (price.was) {
+                          <span class="text-muted">{{ price.was }}</span>
+                          <span class="text-muted" aria-hidden="true"> → </span>
+                          <span class="sr-only"> to </span>
+                        }
                         <span [class.text-muted]="price.text === 'price not found'">{{
                           price.text
                         }}</span>
-                      </p>
-                    }
-                    @if (r.note) {
-                      <p class="mt-0.5 text-[13px] leading-4.5 text-muted">{{ r.note }}</p>
-                    }
-                  </div>
-                  <a
-                    [href]="r.source"
-                    target="_blank"
-                    rel="noopener"
-                    class="-my-2 -mr-1 flex shrink-0 items-center py-2 pl-3 text-[15px] text-accent active:opacity-60"
-                    [attr.aria-label]="
-                      'Source for ' + r.label.toLowerCase() + ', ' + dayText(r.date)
-                    "
-                  >
-                    Source
-                    <svg lucideChevronRight [size]="15" [strokeWidth]="2.5"></svg>
-                  </a>
+                      </span>
+                      @if (price.change) {
+                        <span class="ms-1 whitespace-nowrap text-muted">({{ price.change }})</span>
+                      }
+                    </p>
+                  }
+                  @if (r.note) {
+                    <p class="mt-0.5 text-[13px] leading-4.5 text-muted">{{ r.note }}</p>
+                  }
                 </li>
               }
             </ul>

@@ -809,10 +809,13 @@ export function buildPricedPlatformsQuery(): string {
   ].join(' ');
 }
 
-/** Those consoles as Search rows, in the price table's order. */
+/** Those consoles as Search rows, newest first by their European launch (the table's first date). */
 export function pricedPlatformRows(hits: readonly PlatformHit[]): PlatformSummary[] {
-  const order = CONSOLE_PRICES.map((c) => c.igdbId);
-  return [...hits].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).map(toPlatformSummary);
+  const launch = (id: number) =>
+    CONSOLE_PRICES.find((c) => c.igdbId === id)?.changes[0]?.date ?? '';
+  return [...hits]
+    .sort((a, b) => launch(b.id).localeCompare(launch(a.id)))
+    .map(toPlatformSummary);
 }
 
 /** A character as Search lists it; `count` is the games its page lists. */

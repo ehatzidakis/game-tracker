@@ -588,27 +588,71 @@ const CHANGE_LABEL: Record<PriceChangeKind, string> = {
   'new-model': 'New model',
 };
 
+/** One model's price in a change, as the page lists it. */
+export interface PriceRowPrice {
+  name: string;
+  /** The price before, when it moved and the one before was found; else null. */
+  was: string | null;
+  /** The new price, or "price not found". */
+  text: string;
+  /** "+€50", "−€50.49" or "same price"; null for a first price or one not found. */
+  change: string | null;
+}
+
 /** The changes newest first, as the page lists them. */
 export function priceRows(prices: ConsolePrices): {
   date: string;
   label: string;
-  prices: { name: string; text: string }[];
+  prices: PriceRowPrice[];
   /** What the change was about ("The Slim replaces the original"), or ''. */
   note: string;
   source: string;
 }[] {
-  return [...prices.changes].reverse().map((change) => ({
-    date: change.date,
-    label: CHANGE_LABEL[change.kind],
-    prices: prices.models
-      .filter((m) => m.key in change.prices)
-      .map((m) => {
-        const price = change.prices[m.key];
-        return { name: m.name, text: price === null ? 'price not found' : formatEuro(price) };
-      }),
-    note: change.note,
-    source: change.source,
-  }));
+  return prices.changes
+    .map((change, i) => {
+      const rowPrices = prices.models
+        .filter((m) => m.key in change.prices)
+        .map((m) => priceRowPrice(m, change.prices[m.key], prices.changes.slice(0, i)));
+      return {
+        date: change.date,
+        label: changeLabel(change.kind, rowPrices),
+        prices: rowPrices,
+        note: change.note,
+        source: change.source,
+      };
+    })
+    .reverse();
+}
+
+/** "New model & Price cut" when a new model also moved a price; else the kind's label. */
+function changeLabel(kind: PriceChangeKind, prices: readonly PriceRowPrice[]): string {
+  if (kind !== 'new-model') return CHANGE_LABEL[kind];
+  const up = prices.some((p) => p.change?.startsWith('+'));
+  const down = prices.some((p) => p.change?.startsWith('−'));
+  if (up && down) return 'New model & Price changes';
+  if (up) return 'New model & Price rise';
+  if (down) return 'New model & Price cut';
+  return CHANGE_LABEL[kind];
+}
+
+function priceRowPrice(
+  model: PriceModel,
+  price: number | null,
+  earlier: readonly PriceChange[],
+): PriceRowPrice {
+  const blank = { name: model.name, was: null, change: null };
+  if (price === null) return { ...blank, text: 'price not found' };
+  // The model's price just before; after one that wasn't found, it's unknown.
+  const before = earlier.filter((c) => model.key in c.prices).at(-1)?.prices[model.key] ?? null;
+  if (before === null) return { ...blank, text: formatEuro(price) };
+  const cents = Math.round((price - before) * 100);
+  if (cents === 0) return { ...blank, text: formatEuro(price), change: 'same price' };
+  return {
+    name: model.name,
+    was: formatEuro(before),
+    text: formatEuro(price),
+    change: `${cents > 0 ? '+' : '−'}${formatEuro(Math.abs(cents) / 100)}`,
+  };
 }
 
 /** €499.99, or €299 for a whole number. */

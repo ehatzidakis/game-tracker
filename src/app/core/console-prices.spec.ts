@@ -100,15 +100,84 @@ describe('console prices', () => {
     expect(rows[0]).toEqual({
       date: '2025-04-14',
       label: 'Price rise',
-      prices: [{ name: 'Digital Edition', text: 'price not found' }],
+      prices: [{ name: 'Digital Edition', was: null, text: 'price not found', change: null }],
       note: 'Not in the UK',
       source: 'https://d',
     });
     expect(rows[1].label).toBe('New model');
+    expect(rows[1].prices).toEqual([{ name: 'Pro', was: null, text: '€799.99', change: null }]);
     expect(rows.at(-1)!.label).toBe('Launch');
     expect(rows.at(-1)!.prices).toEqual([
-      { name: 'Disc', text: '€499.99' },
-      { name: 'Digital Edition', text: '€399.99' },
+      { name: 'Disc', was: null, text: '€499.99', change: null },
+      { name: 'Digital Edition', was: null, text: '€399.99', change: null },
+    ]);
+  });
+
+  it('names a new model that came with a price change after both', () => {
+    const model = (prices: Record<string, number | null>): ConsolePrices => ({
+      ...ps5,
+      changes: [
+        ...ps5.changes.slice(0, 2),
+        { date: '2023-11-29', kind: 'new-model', prices, note: '', source: 'https://s' },
+      ],
+    });
+    const label = (prices: Record<string, number | null>) => priceRows(model(prices))[0].label;
+    expect(label({ disc: 549.99, digital: 449.99 })).toBe('New model');
+    expect(label({ pro: 799.99 })).toBe('New model');
+    expect(label({ disc: 499.99 })).toBe('New model & Price cut');
+    expect(label({ disc: 599.99, pro: 799.99 })).toBe('New model & Price rise');
+    expect(label({ disc: 599.99, digital: 399.99 })).toBe('New model & Price changes');
+    expect(label({ disc: null })).toBe('New model');
+  });
+
+  it('shows each changed price as old → new with the difference', () => {
+    const rise = priceRows(ps5).find((r) => r.date === '2022-08-25')!;
+    expect(rise.prices).toEqual([
+      { name: 'Disc', was: '€499.99', text: '€549.99', change: '+€50' },
+      { name: 'Digital Edition', was: '€399.99', text: '€449.99', change: '+€50' },
+    ]);
+  });
+
+  it('says a cut with a minus, cents kept, and a new model at the same price', () => {
+    const more: ConsolePrices = {
+      ...ps5,
+      changes: [
+        ...ps5.changes.slice(0, 3),
+        {
+          date: '2025-01-01',
+          kind: 'cut',
+          prices: { disc: 499.5, pro: 799.99 },
+          note: '',
+          source: 'https://e',
+        },
+        {
+          date: '2025-02-01',
+          kind: 'cut',
+          prices: { digital: 429.99 },
+          note: '',
+          source: 'https://f',
+        },
+        ps5.changes[3],
+        {
+          date: '2025-06-01',
+          kind: 'cut',
+          prices: { digital: 399.99 },
+          note: '',
+          source: 'https://g',
+        },
+      ],
+    };
+    const rows = priceRows(more);
+    expect(rows.at(-4)!.prices).toEqual([
+      { name: 'Disc', was: '€549.99', text: '€499.50', change: '−€50.49' },
+      { name: 'Pro', was: null, text: '€799.99', change: 'same price' },
+    ]);
+    expect(rows.at(-5)!.prices).toEqual([
+      { name: 'Digital Edition', was: '€449.99', text: '€429.99', change: '−€20' },
+    ]);
+    // After a price that wasn't found, what it was before is unknown.
+    expect(rows[0].prices).toEqual([
+      { name: 'Digital Edition', was: null, text: '€399.99', change: null },
     ]);
   });
 

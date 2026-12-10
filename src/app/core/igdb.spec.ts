@@ -976,12 +976,17 @@ describe('the consoles with prices', () => {
     expect(buildPricedPlatformsQuery()).toContain('where id = (9,48,167,12,49,169,5,41,130,508);');
   });
 
-  it('lists them in the table’s order, as Search rows', () => {
+  it('lists them newest first by their European launch, as Search rows', () => {
     const rows = pricedPlatformRows([
-      { id: 130, name: 'Nintendo Switch', platform_type: { name: 'Console' } },
       { id: 9, name: 'PlayStation 3', platform_family: { name: 'PlayStation' } },
+      { id: 130, name: 'Nintendo Switch', platform_type: { name: 'Console' } },
     ]);
-    expect(rows.map((r) => r.id)).toEqual([9, 130]);
-    expect(rows[0].line).toBe('PlayStation');
+    expect(rows.map((r) => r.id)).toEqual([130, 9]);
+    expect(rows[1].line).toBe('PlayStation');
+    const all = pricedPlatformRows(
+      [9, 48, 167, 12, 49, 169, 5, 41, 130, 508].map((id) => ({ id, name: String(id) })),
+    );
+    // Switch 2, PS5, Series X|S, Switch, PS4, Xbox One, Wii U, PS3, Wii, Xbox 360.
+    expect(all.map((r) => r.id)).toEqual([508, 167, 169, 130, 48, 49, 41, 9, 5, 12]);
   });
 });

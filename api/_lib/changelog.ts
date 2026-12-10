@@ -20,6 +20,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-10-console-prices',
+    date: '2026-12-10',
+    title: 'Clearer console prices',
+    summary: 'Every price change now shows the old price, the new one and the difference.',
+    items: [
+      'A console’s price changes read old → new with the difference: “PS5 €549.99 → €649.99 (+€100)”.',
+      'A new model that came with a price change says both, like “New model & Price cut”.',
+      'Search → Platforms lists the consoles newest first.',
+    ],
+    silent: true,
+  },
+  {
     id: '2026-12-09-event-alerts',
     date: '2026-12-09',
     title: 'Alerts before gaming events',
