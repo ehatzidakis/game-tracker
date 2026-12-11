@@ -42,6 +42,8 @@ import {
   buildEventAwardsQuery,
   buildEventAwardEntriesQuery,
   ceremonyOfEntries,
+  awardIconId,
+  awardIconUrl,
   eventAwardsFrom,
   buildPagedGamesQuery,
   filterTags,
@@ -1022,9 +1024,96 @@ describe('awards', () => {
     expect(buildEventQuery(1)).not.toContain('award_');
   });
 
+  const won = { won: true, iconId: null };
+  const nominated = { won: false, iconId: null };
   const tga = (year: number, id: number) => ({
     award_series: { name: 'The Game Awards' },
     event: { id, start_time: Date.UTC(year, 11, 8) / 1000 },
+  });
+
+  it('asks for each category’s icon and its type’s icon', () => {
+    for (const [q, prefix] of [
+      [buildGameAwardsQuery(1), 'award_entries.award_category.'],
+      [buildEventAwardEntriesQuery(1), 'award_category.'],
+      [buildEventAwardsQuery(1), 'award_ceremony.award_categories.'],
+    ] as const) {
+      expect(q).toContain(`${prefix}award_category_icon.image_id`);
+      expect(q).toContain(`${prefix}award_category_type.award_category_type_icon.image_id`);
+    }
+  });
+
+  it('picks the category’s icon, else its type’s', () => {
+    expect(
+      awardIconId({
+        award_category_icon: { image_id: 'c1' },
+        award_category_type: { award_category_type_icon: { image_id: 't1' } },
+      }),
+    ).toBe('c1');
+    expect(
+      awardIconId({ award_category_type: { award_category_type_icon: { image_id: 't1' } } }),
+    ).toBe('t1');
+    expect(awardIconId({})).toBeNull();
+    expect(awardIconUrl('c1')).toBe('https://images.igdb.com/igdb/image/upload/t_thumb/c1.png');
+  });
+
+  it('lists wins first, then nominations, each newest show first, with icons', () => {
+    const at = (name: string, year: number, extra = {}) => ({
+      name,
+      award_ceremony: tga(year, year),
+      ...extra,
+    });
+    expect(
+      gameAwards({
+        award_entries: [
+          { award_category: at('Best Score', 2023, { award_category_icon: { image_id: 'i1' } }) },
+          { winner: true, award_category: at('Best RPG', 2022) },
+          { award_category: at('Best Art', 2024) },
+          { winner: true, award_category: at('Game of the Year', 2023) },
+        ],
+      }).map((a) => [a.category, a.won, a.iconId]),
+    ).toEqual([
+      ['Game of the Year', true, null],
+      ['Best RPG', true, null],
+      ['Best Art', false, null],
+      ['Best Score', false, 'i1'],
+    ]);
+  });
+
+  it('keeps a game entered twice in one category once, as a win', () => {
+    const category = { name: 'Best Indie', award_ceremony: tga(2023, 6) };
+    expect(
+      gameAwards({
+        award_entries: [{ award_category: category }, { winner: true, award_category: category }],
+      }),
+    ).toEqual([
+      { category: 'Best Indie', show: 'The Game Awards 2023', eventId: 6, won: true, iconId: null },
+    ]);
+  });
+
+  it('carries each category’s icon onto the event’s awards, from either lookup', () => {
+    const icon = { award_category_icon: { image_id: 'c1' } };
+    const viaEntries = ceremonyOfEntries([
+      {
+        winner: true,
+        game: { id: 1, name: 'A' },
+        award_category: { id: 2, name: 'GOTY', ...icon },
+      },
+    ]);
+    expect(eventAwards(viaEntries)[0].iconId).toBe('c1');
+    expect(
+      eventAwards({
+        award_ceremony: {
+          award_categories: [
+            {
+              id: 2,
+              name: 'GOTY',
+              ...icon,
+              award_entries: [{ winner: true, game: { id: 1, name: 'A' } }],
+            },
+          ],
+        },
+      })[0].iconId,
+    ).toBe('c1');
   });
 
   it('lists a game’s wins, newest show first, then by category, with the show and year', () => {
@@ -1044,9 +1133,11 @@ describe('awards', () => {
         ],
       }),
     ).toEqual([
-      { category: 'Best Narrative', show: 'The Game Awards 2023', eventId: 6 },
-      { category: 'Game of the Year', show: 'The Game Awards 2023', eventId: 6 },
-      { category: 'Best RPG', show: 'The Game Awards 2022', eventId: 5 },
+      { category: 'Best Narrative', show: 'The Game Awards 2023', eventId: 6, ...won },
+      { category: 'Game of the Year', show: 'The Game Awards 2023', eventId: 6, ...won },
+      { category: 'Best RPG', show: 'The Game Awards 2022', eventId: 5, ...won },
+      // Then what it was only nominated for.
+      { category: 'Best Score', show: 'The Game Awards 2023', eventId: 6, ...nominated },
     ]);
   });
 
@@ -1066,9 +1157,9 @@ describe('awards', () => {
         ],
       }),
     ).toEqual([
-      { category: 'Best RPG', show: 'The Game Awards 2020', eventId: 5 },
-      { category: 'Best Art', show: 'BAFTA', eventId: null },
-      { category: 'Best Indie', show: null, eventId: null },
+      { category: 'Best RPG', show: 'The Game Awards 2020', eventId: 5, ...won },
+      { category: 'Best Art', show: 'BAFTA', eventId: null, ...won },
+      { category: 'Best Indie', show: null, eventId: null, ...won },
     ]);
   });
 
@@ -1088,7 +1179,9 @@ describe('awards', () => {
           },
         ],
       }),
-    ).toEqual([{ category: 'Best Audio Design', show: 'Golden Joystick Awards 2025', eventId: 9 }]);
+    ).toEqual([
+      { category: 'Best Audio Design', show: 'Golden Joystick Awards 2025', eventId: 9, ...won },
+    ]);
   });
 
   it('has no wins without award entries', () => {
@@ -1163,7 +1256,7 @@ describe('awards', () => {
 describe('an event’s awards, found from its award entries', () => {
   it('asks for the entries whose ceremony is held at the event', () => {
     const q = buildEventAwardEntriesQuery(753);
-    expect(q).toContain('fields winner, game.name, game.cover.image_id, award_category.name;');
+    expect(q).toContain('fields winner, game.name, game.cover.image_id, award_category.name,');
     expect(q).toContain('where award_category.award_ceremony.event = 753;');
     expect(q).toContain('limit 500;');
   });
