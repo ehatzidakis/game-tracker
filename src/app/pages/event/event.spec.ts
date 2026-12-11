@@ -144,7 +144,7 @@ describe('EventPage', () => {
     });
     const header = (name: string) => el.querySelector(`section[aria-label="${name}"] h2`)!;
     expect(header('Game of the Year').querySelector('img')!.getAttribute('src')).toBe(
-      'https://images.igdb.com/igdb/image/upload/t_thumb/c1.png',
+      'https://images.igdb.com/igdb/image/upload/t_logo_med/c1.png',
     );
     expect(header('Game of the Year').textContent).toContain('Game of the Year');
     expect(header('Best Score').querySelector('img')).toBeNull();

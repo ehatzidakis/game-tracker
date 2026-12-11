@@ -268,9 +268,12 @@ export function awardIconId(category: AwardIcons): string | null {
   );
 }
 
-/** An award icon, small, as a PNG (they're drawn on a see-through background). */
+/**
+ * An award icon, as a PNG at the logo size: that keeps the see-through background (the thumb
+ * size fills it with white) and the whole icon (the thumb size crops it square).
+ */
 export function awardIconUrl(imageId: string): string {
-  return `https://images.igdb.com/igdb/image/upload/t_thumb/${imageId}.png`;
+  return `https://images.igdb.com/igdb/image/upload/t_logo_med/${imageId}.png`;
 }
 
 /** Everything the game screen shows, plus the fields copied into the library. */

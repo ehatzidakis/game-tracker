@@ -284,7 +284,7 @@ describe('GamePage', () => {
         r.textContent!.includes(name),
       )!;
     expect(row('GOTY').querySelector('img')!.getAttribute('src')).toBe(
-      'https://images.igdb.com/igdb/image/upload/t_thumb/c1.png',
+      'https://images.igdb.com/igdb/image/upload/t_logo_med/c1.png',
     );
     expect(row('GOTY').querySelector('svg[lucidetrophy]')).toBeNull();
     expect(row('Best Art').querySelector('img')).toBeNull();
