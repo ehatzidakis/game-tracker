@@ -155,6 +155,20 @@ describe('EventPage', () => {
     expect(el.textContent).not.toContain('Couldn’t load this event');
   });
 
+  it('shows an IGDB event without a date, with no times and nothing to add', async () => {
+    const { el } = await render({
+      ...awardsShow,
+      name: 'Golden Joystick Awards 2025',
+      start_time: undefined,
+    });
+    expect(el.querySelector('h1')!.textContent!.trim()).toBe('Golden Joystick Awards 2025');
+    expect(el.textContent).not.toContain('isn’t in your calendar');
+    expect(el.textContent).not.toContain('Starts');
+    expect(el.textContent).not.toContain('Times are in your time zone');
+    expect(el.textContent).not.toMatch(/Add to (Calendar|Library)/);
+    expect(el.querySelector('section[aria-label="Game of the Year"]')).not.toBeNull();
+  });
+
   it('shows the awards alone, without tabs, when no games were shown', async () => {
     const { el } = await render({ ...awardsShow, games: [] });
     expect(el.querySelector('[role="tab"]')).toBeNull();

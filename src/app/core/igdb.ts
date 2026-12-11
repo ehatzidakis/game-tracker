@@ -295,7 +295,7 @@ export interface GameDetails extends IgdbSyncGame {
       award_ceremony?: {
         award_series?: { name: string };
         /** The event that hosted the ceremony. */
-        event?: { id: number; start_time?: number };
+        event?: { id: number; name?: string; start_time?: number };
       };
     };
   }[];
@@ -330,7 +330,10 @@ export function remakeOf(
 /** An award a game won: "Game of the Year", at "The Game Awards 2023" (event 753). */
 export interface GameAward {
   category: string;
-  /** The show and the year it was held; the show alone without a date; null without either. */
+  /**
+   * The show and the year it was held; without a date, its event's name, else the show alone;
+   * null without any of them.
+   */
   show: string | null;
   /** The event that hosted it, to open its Awards tab. */
   eventId: number | null;
@@ -349,7 +352,8 @@ export function gameAwards(details: Pick<GameDetails, 'award_entries'>): GameAwa
       return {
         award: {
           category: category.name,
-          show: series && year ? `${series} ${year}` : series,
+          // Without a date, the event's own name, which may carry the year.
+          show: series && year ? `${series} ${year}` : (ceremony?.event?.name ?? series),
           eventId: ceremony?.event?.id ?? null,
         },
         start: start ?? -Infinity,
@@ -1615,7 +1619,8 @@ export function buildGameAwardsQuery(id: number): string {
   return [
     'fields award_entries.winner, award_entries.award_category.name,',
     'award_entries.award_category.award_ceremony.award_series.name,',
-    'award_entries.award_category.award_ceremony.event.start_time;',
+    'award_entries.award_category.award_ceremony.event.start_time,',
+    'award_entries.award_category.award_ceremony.event.name;',
     `where id = ${Math.trunc(id)};`,
     'limit 1;',
   ].join(' ');

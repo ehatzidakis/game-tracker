@@ -1002,6 +1002,7 @@ describe('awards', () => {
     expect(q).toContain('award_entries.award_category.name');
     expect(q).toContain('award_entries.award_category.award_ceremony.award_series.name');
     expect(q).toContain('award_entries.award_category.award_ceremony.event.start_time');
+    expect(q).toContain('award_entries.award_category.award_ceremony.event.name');
     expect(q).toContain('where id = 1;');
     // Kept out of the page's own query: a field IGDB rejects fails only the awards.
     expect(buildDetailsQuery(1)).not.toContain('award_');
@@ -1065,6 +1066,25 @@ describe('awards', () => {
       { category: 'Best Art', show: 'BAFTA', eventId: null },
       { category: 'Best Indie', show: null, eventId: null },
     ]);
+  });
+
+  it('names a show without a date by its event, which may carry the year', () => {
+    expect(
+      gameAwards({
+        award_entries: [
+          {
+            winner: true,
+            award_category: {
+              name: 'Best Audio Design',
+              award_ceremony: {
+                award_series: { name: 'Golden Joystick Awards' },
+                event: { id: 9, name: 'Golden Joystick Awards 2025' },
+              },
+            },
+          },
+        ],
+      }),
+    ).toEqual([{ category: 'Best Audio Design', show: 'Golden Joystick Awards 2025', eventId: 9 }]);
   });
 
   it('has no wins without award entries', () => {

@@ -9,13 +9,18 @@ import {
   LucidePlus,
   LucideTrophy,
 } from '@lucide/angular';
-import { eventCompany, igdbEventFields, igdbIdOf } from '../../../../api/_lib/igdb-events.js';
+import {
+  eventCompany,
+  guessKind,
+  igdbEventFields,
+  igdbIdOf,
+} from '../../../../api/_lib/igdb-events.js';
 import { eventEnd } from '../../../../api/_lib/models.js';
 import { daysBetween } from '../../../../api/_lib/release.js';
 import { today } from '../../core/dates';
 import { BrowseService } from '../../core/browse';
 import { EventsService } from '../../core/events.service';
-import { eventAwards, IgdbService, type AwardCategory } from '../../core/igdb';
+import { eventAwards, IgdbService, type AwardCategory, type EventDetails } from '../../core/igdb';
 import { LibraryService } from '../../core/library.service';
 import { PageTitle } from '../../core/page-title';
 import { Cover } from '../../shared/cover';
@@ -84,56 +89,65 @@ const dayTime = (ms: number) => DAY_TIME.format(ms).replace(',', '');
         <h1 class="mt-4 text-[24px] leading-7.25 font-bold tracking-[0.005em] text-balance">
           {{ e.title }}
         </h1>
-        <p class="num mt-1 text-[15px] leading-5 text-muted">
-          {{ e.starts }}
-          @if (e.state) {
-            <span [class.text-accent]="!e.over"> · {{ e.state }}</span>
-          }
-        </p>
+        @if (e.starts) {
+          <p class="num mt-1 text-[15px] leading-5 text-muted">
+            {{ e.starts }}
+            @if (e.state) {
+              <span [class.text-accent]="!e.over"> · {{ e.state }}</span>
+            }
+          </p>
+        }
+        <!-- The calendar needs a date: an IGDB event without one can't be added. -->
         @if (stored()) {
           <p class="mt-2 flex items-center gap-1.5 text-[15px] leading-5 text-muted">
             <svg lucideCalendarCheck [size]="15" [strokeWidth]="2" class="shrink-0"></svg>
             {{ e.over ? 'In your Library' : 'In your Calendar' }}
           </p>
-        } @else if (details.data()) {
+        } @else if (details.data() && e.starts) {
           <button type="button" class="button-primary mt-5" (click)="add()">
             <svg lucidePlus [size]="20" [strokeWidth]="2.5"></svg>
             {{ e.over ? 'Add to Library' : 'Add to Calendar' }}
           </button>
         }
 
-        <div class="grouped mt-6">
-          <!-- Who holds it (read from its name), opening the company's page. -->
-          @if (e.company; as company) {
-            <a [routerLink]="['/company', company.id]" class="row">
-              <span class="shrink-0">Company</span>
-              <span class="row-value min-w-0 truncate">{{ company.name }}</span>
-              <svg
-                lucideChevronRight
-                [size]="18"
-                [strokeWidth]="2.25"
-                class="-mr-1 shrink-0 text-faint"
-              ></svg>
-            </a>
-          }
-          <div class="row">
-            <span class="flex-1">Starts</span>
-            <span class="row-value num">{{ e.starts }}</span>
+        @if (e.company || e.starts || e.listed) {
+          <div class="grouped mt-6">
+            <!-- Who holds it (read from its name), opening the company's page. -->
+            @if (e.company; as company) {
+              <a [routerLink]="['/company', company.id]" class="row">
+                <span class="shrink-0">Company</span>
+                <span class="row-value min-w-0 truncate">{{ company.name }}</span>
+                <svg
+                  lucideChevronRight
+                  [size]="18"
+                  [strokeWidth]="2.25"
+                  class="-mr-1 shrink-0 text-faint"
+                ></svg>
+              </a>
+            }
+            @if (e.starts) {
+              <div class="row">
+                <span class="flex-1">Starts</span>
+                <span class="row-value num">{{ e.starts }}</span>
+              </div>
+            }
+            @if (e.ends) {
+              <div class="row">
+                <span class="flex-1">Ends</span>
+                <span class="row-value num">{{ e.ends }}</span>
+              </div>
+            }
+            @if (e.listed) {
+              <div class="row">
+                <span class="flex-1">{{ e.listedLabel }}</span>
+                <span class="row-value num">{{ e.listed }}</span>
+              </div>
+            }
           </div>
-          @if (e.ends) {
-            <div class="row">
-              <span class="flex-1">Ends</span>
-              <span class="row-value num">{{ e.ends }}</span>
-            </div>
-          }
-          @if (e.listed) {
-            <div class="row">
-              <span class="flex-1">{{ e.listedLabel }}</span>
-              <span class="row-value num">{{ e.listed }}</span>
-            </div>
-          }
-        </div>
-        <p class="group-footer">Times are in your time zone.</p>
+        }
+        @if (e.starts) {
+          <p class="group-footer">Times are in your time zone.</p>
+        }
 
         @if (e.description) {
           <!-- Folded: the first paragraph, up to four lines. -->
@@ -330,7 +344,7 @@ export class EventPage {
     const d = this.details.data();
     const mine = this.stored();
     const event = (d ? igdbEventFields(d) : null) ?? mine;
-    if (!event) return null;
+    if (!event) return d ? undated(d) : null;
 
     const now = Date.now();
     const end = eventEnd(event);
@@ -360,7 +374,7 @@ export class EventPage {
       kind: event.kind,
       company: eventCompany(event),
       logoId: event.logoId ?? null,
-      starts: dayTime(event.startsAt),
+      starts: dayTime(event.startsAt) as string | null,
       ends: event.durationMinutes ? dayTime(end) : null,
       over,
       state,
@@ -487,4 +501,32 @@ export class EventPage {
     const mine = this.stored();
     if (mine) void this.sheet.edit(mine);
   }
+}
+
+/**
+ * An IGDB event without a date (some award shows): what it says about itself, with no times, no
+ * state and nothing to add to the calendar.
+ */
+function undated(d: EventDetails) {
+  const official = d.event_networks?.find((n) => n.network_type?.name === 'Official website');
+  const links = [
+    d.live_stream_url ? { label: 'Watch', url: d.live_stream_url } : null,
+    official ? { label: 'Official website', url: official.url } : null,
+  ].filter((l): l is { label: string; url: string } => !!l && l.url.startsWith('https://'));
+  const kind = guessKind(d.name) ?? 'other';
+  return {
+    title: d.name,
+    kind,
+    company: eventCompany({ title: d.name, kind, igdbId: d.id }),
+    logoId: d.event_logo?.image_id ?? null,
+    starts: null,
+    ends: null,
+    over: false,
+    state: null,
+    description: d.description?.trim() ?? '',
+    intro: d.description?.trim().split(/\n/)[0] ?? '',
+    links,
+    listedLabel: 'Listed on IGDB',
+    listed: d.created_at ? SHORT_DATE.format(d.created_at * 1000) : null,
+  };
 }
