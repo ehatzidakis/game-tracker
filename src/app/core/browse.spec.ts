@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { BrowseService } from './browse';
 
@@ -8,7 +8,22 @@ function setup() {
   TestBed.configureTestingModule({ providers: [{ provide: Router, useValue: { events } }] });
   const browse = TestBed.inject(BrowseService);
   const land = (url: string) => events.next(new NavigationEnd(1, url, url));
-  return { browse, land };
+  // A navigation with its own id; `back` is the id of the one that wrote the entry it returns to.
+  let id = 100;
+  const visit = (url: string, back?: number) => {
+    id++;
+    events.next(
+      new NavigationStart(
+        id,
+        url,
+        back ? 'popstate' : 'imperative',
+        back ? { navigationId: back } : null,
+      ),
+    );
+    events.next(new NavigationEnd(id, url, url));
+    return id;
+  };
+  return { browse, land, visit };
 }
 
 describe('BrowseService', () => {
@@ -94,5 +109,58 @@ describe('BrowseService', () => {
     expect(browse.takeReveal('/calendar')).toBeNull();
     expect(browse.takeReveal('/library')).toBe(3);
     expect(browse.takeReveal('/library')).toBeNull();
+  });
+
+  it('picks the list back up when you go Back to the game from another page', () => {
+    const { browse, visit } = setup();
+    browse.start([1, 2, 3], 1, '/calendar');
+    visit('/game/1');
+    browse.moved(2);
+    const onTwo = visit('/game/2');
+    visit('/company/5');
+    expect(browse.place()).toBeNull();
+    const backOnTwo = visit('/game/2', onTwo);
+    expect(browse.neighbours(2)).toEqual({ prev: 1, next: 3 });
+    expect(browse.place()).toEqual({ at: 2, of: 3 });
+    // Again, after another trip away (Back rewrote the entry under its own id).
+    visit('/company/5');
+    visit('/game/2', backOnTwo);
+    expect(browse.neighbours(2)).toEqual({ prev: 1, next: 3 });
+  });
+
+  it('keeps each game page’s own list when you browse another list in between', () => {
+    const { browse, visit } = setup();
+    browse.start([1, 2, 3], 2, '/calendar');
+    const onTwo = visit('/game/2');
+    visit('/company/5');
+    browse.start([7, 8], 7, '/company/5');
+    visit('/game/7');
+    expect(browse.neighbours(7)).toEqual({ prev: null, next: 8 });
+    visit('/company/5');
+    visit('/game/2', onTwo);
+    expect(browse.neighbours(2)).toEqual({ prev: 1, next: 3 });
+  });
+
+  it('brings the game you swiped to into view at the list, after a trip away and Back', () => {
+    const { browse, visit } = setup();
+    browse.start([1, 2, 3], 1, '/calendar');
+    visit('/game/1');
+    browse.moved(3);
+    const onThree = visit('/game/3');
+    visit('/company/5');
+    visit('/game/3', onThree);
+    visit('/calendar');
+    expect(browse.takeReveal('/calendar')).toBe(3);
+  });
+
+  it('doesn’t pick up a list for a different game in that history entry', () => {
+    const { browse, visit } = setup();
+    browse.start([1, 2, 3], 1, '/calendar');
+    const onOne = visit('/game/1');
+    visit('/company/5');
+    // After a reload the ids start again: an entry with the same id may be another page.
+    visit('/game/9', onOne);
+    expect(browse.neighbours(9)).toEqual({ prev: null, next: null });
+    expect(browse.place()).toBeNull();
   });
 });
