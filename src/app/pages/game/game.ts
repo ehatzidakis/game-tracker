@@ -580,7 +580,9 @@ export class GamePage {
    * as cards opening the event's page, to filter by year or by company.
    */
   protected readonly shownAt = computed((): GridCard[] =>
-    (this.eventsQuery.data() ?? []).map((e) => {
+    // The query asks only for dated events; a summary still may lack one.
+    (this.eventsQuery.data() ?? []).flatMap((e) => {
+      if (e.startsAt === null) return [];
       const year = String(new Date(e.startsAt).getFullYear());
       const company = eventCompany({ title: e.name, kind: 'other', igdbId: e.id });
       return {
@@ -590,7 +592,7 @@ export class GamePage {
         event: { logoId: e.logoId, kind: 'other' },
         line: eventDateLine(e.startsAt),
         tags: [`year-${year}`, ...(company ? [`company-${company.name}`] : [])],
-      };
+      } satisfies GridCard;
     }),
   );
   /** Its years (newest first) and companies (A–Z), as the Shown at filters. */

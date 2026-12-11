@@ -1,5 +1,5 @@
 import { coverUrl } from '../../core/igdb';
-import { alsoFoundText, libraryRow, tagRow } from './search-rows';
+import { alsoFoundText, datedFirst, eventDateLine, libraryRow, tagRow } from './search-rows';
 
 describe('a genre, theme or keyword as a Search row', () => {
   it('opens its page of games', () => {
@@ -58,5 +58,25 @@ describe('a row from your library', () => {
       image: { url: coverUrl('kr', 'cover_small'), fit: 'mug' },
       link: ['/character', 1],
     });
+  });
+});
+
+describe('events found by Search', () => {
+  const at = (id: number, startsAt: number | null) => ({
+    id,
+    name: `E${id}`,
+    logoId: null,
+    startsAt,
+  });
+
+  it('lists events without a date after the dated ones, keeping IGDB’s order otherwise', () => {
+    expect(datedFirst([at(1, null), at(2, 300), at(3, 100), at(4, null)]).map((e) => e.id)).toEqual(
+      [2, 3, 1, 4],
+    );
+  });
+
+  it('says “No date” for one without a date', () => {
+    expect(eventDateLine(at(1, null))).toBe('No date');
+    expect(eventDateLine(at(1, Date.UTC(2026, 8, 3, 12)))).toBe('3 Sept 2026');
   });
 });

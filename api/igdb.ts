@@ -22,6 +22,7 @@ const RequestBody = z.object({
     'genres',
     'themes',
     'keywords',
+    'award_entries',
   ]),
   query: z.string().min(1).max(4000),
 });

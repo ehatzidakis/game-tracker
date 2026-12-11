@@ -3,6 +3,7 @@ import {
   logoUrl,
   type CharacterSummary,
   type EngineSummary,
+  type EventSummary,
   type AlsoFound,
   type LibraryItem,
   type PlatformSummary,
@@ -97,4 +98,20 @@ export function alsoFoundText(found: AlsoFound): string {
   const label = [...SEARCH_KINDS, ...MORE_KINDS].find((k) => k.kind === found.kind)!.label;
   const capped = found.kind !== 'events' && found.count > LISTS_UP_TO;
   return `${label} ${capped ? `${LISTS_UP_TO}+` : found.count}`;
+}
+
+const EVENT_DATE = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+/** Events without a date (some award shows) after the dated ones; IGDB's order otherwise. */
+export function datedFirst<T extends Pick<EventSummary, 'startsAt'>>(events: readonly T[]): T[] {
+  return [...events].sort((a, b) => Number(a.startsAt === null) - Number(b.startsAt === null));
+}
+
+/** Under an event found by Search: "3 Sep 2026", or "No date". */
+export function eventDateLine(event: Pick<EventSummary, 'startsAt'>): string {
+  return event.startsAt === null ? 'No date' : EVENT_DATE.format(event.startsAt);
 }

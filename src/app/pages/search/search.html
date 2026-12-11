@@ -387,7 +387,9 @@
                   </p>
                 </div>
               </a>
-              @if (events.byId().has(docId)) {
+              @if (event.startsAt === null) {
+                <!-- The calendar needs a date: nothing to add. -->
+              } @else if (events.byId().has(docId)) {
                 <span class="shrink-0 pr-2 text-[15px] text-muted">In Calendar</span>
               } @else if (addingEvents().has(event.id)) {
                 <span

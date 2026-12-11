@@ -396,8 +396,8 @@ export interface EventSummary {
   id: number;
   name: string;
   logoId: string | null;
-  /** When it starts (ms). */
-  startsAt: number;
+  /** When it starts (ms); null for one IGDB has no date for (some award shows). */
+  startsAt: number | null;
 }
 
 /** An event's own page: IGDB's details and the games shown at it. */
@@ -413,13 +413,12 @@ export interface EventDetails extends IgdbEvent {
   };
 }
 
-function toEventSummary(event: IgdbEvent): EventSummary | null {
-  if (!event.start_time) return null;
+function toEventSummary(event: IgdbEvent): EventSummary {
   return {
     id: event.id,
     name: event.name,
     logoId: event.event_logo?.image_id ?? null,
-    startsAt: event.start_time * 1000,
+    startsAt: event.start_time ? event.start_time * 1000 : null,
   };
 }
 
@@ -427,7 +426,8 @@ const EVENT_SUMMARY_FIELDS = 'fields name, event_logo.image_id, start_time;';
 
 /** The events Search lists for a term (the Events tab and its also-found count). */
 function eventSearchWhere(term: string): string {
-  return `where name ~ *"${escapeTerm(term)}"* & start_time != null;`;
+  // Events without a date too: some award shows have none on IGDB.
+  return `where name ~ *"${escapeTerm(term)}"*;`;
 }
 
 /** Events whose name has what you typed, newest first. (IGDB can't text-search events.) */
@@ -539,6 +539,55 @@ export function buildEventQuery(id: number): string {
     `where id = ${Math.trunc(id)};`,
     'limit 1;',
   ].join(' ');
+}
+
+/** An award entry, as found for an event: its game and its category. */
+export interface AwardEntryHit {
+  winner?: boolean;
+  game?: GameSummary;
+  award_category?: { id: number; name: string };
+}
+
+/**
+ * The award entries whose ceremony is held at an event. These go the way a game's awards do
+ * (entry → category → ceremony → event): IGDB doesn't always link an event back to its ceremony.
+ */
+export function buildEventAwardEntriesQuery(id: number): string {
+  return [
+    'fields winner, game.name, game.cover.image_id, award_category.name;',
+    `where award_category.award_ceremony.event = ${Math.trunc(id)};`,
+    'limit 500;',
+  ].join(' ');
+}
+
+/** Award entries grouped by category, in the shape an event's own ceremony has. */
+export function ceremonyOfEntries(entries: AwardEntryHit[]): Pick<EventDetails, 'award_ceremony'> {
+  type Category = NonNullable<
+    NonNullable<EventDetails['award_ceremony']>['award_categories']
+  >[number];
+  const byId = new Map<
+    number,
+    Category & { award_entries: NonNullable<Category['award_entries']> }
+  >();
+  for (const e of entries) {
+    if (!e.award_category) continue;
+    const c = byId.get(e.award_category.id) ?? { ...e.award_category, award_entries: [] };
+    c.award_entries.push({ winner: e.winner, game: e.game });
+    byId.set(c.id, c);
+  }
+  return { award_ceremony: { award_categories: [...byId.values()] } };
+}
+
+/**
+ * An event's awards: from the award entries held at it, else (none found, or IGDB refused the
+ * query) from the event's own ceremony.
+ */
+export async function eventAwardsFrom(
+  byEntries: () => Promise<AwardEntryHit[]>,
+  byEvent: () => Promise<Pick<EventDetails, 'award_ceremony'>>,
+): Promise<Pick<EventDetails, 'award_ceremony'>> {
+  const entries = await byEntries().catch(() => []);
+  return entries.some((e) => e.award_category) ? ceremonyOfEntries(entries) : byEvent();
 }
 
 /** An event's award categories with their nominees, asked for on their own (see above). */
@@ -1940,8 +1989,13 @@ export class IgdbService {
 
   /** The award ceremony held at an event, with each category's nominees. */
   async awardsOfEvent(id: number): Promise<Pick<EventDetails, 'award_ceremony'>> {
-    const events = await this.query<EventDetails[]>('events', buildEventAwardsQuery(id));
-    return events[0] ?? {};
+    return eventAwardsFrom(
+      () => this.query<AwardEntryHit[]>('award_entries', buildEventAwardEntriesQuery(id)),
+      async () => {
+        const events = await this.query<EventDetails[]>('events', buildEventAwardsQuery(id));
+        return events[0] ?? {};
+      },
+    );
   }
 
   private async eventSummaries(query: string): Promise<EventSummary[]> {
