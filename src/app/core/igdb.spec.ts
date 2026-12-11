@@ -1053,7 +1053,7 @@ describe('awards', () => {
       awardIconId({ award_category_type: { award_category_type_icon: { image_id: 't1' } } }),
     ).toBe('t1');
     expect(awardIconId({})).toBeNull();
-    expect(awardIconUrl('c1')).toBe('https://images.igdb.com/igdb/image/upload/t_thumb/c1.png');
+    expect(awardIconUrl('c1')).toBe('https://images.igdb.com/igdb/image/upload/t_logo_med/c1.png');
   });
 
   it('lists wins first, then nominations, each newest show first, with icons', () => {
