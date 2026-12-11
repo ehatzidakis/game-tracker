@@ -410,6 +410,7 @@
   @let dlcShown = !isDlcPage() && dlcs().length > 0;
   @let seriesShown = !isDlcPage() && !!series();
   @if (
+    awards().length ||
     dlcShown ||
     shownAt().length ||
     seriesShown ||
@@ -419,6 +420,47 @@
     links().length
   ) {
     <h2 class="mt-8 text-[20px] leading-6 font-semibold">IGDB data</h2>
+  }
+  <!-- The awards it won, first: each opens the show's Awards tab when IGDB links its event. -->
+  @if (awards().length) {
+    <section aria-label="Awards">
+      <h2 class="num mt-6 text-[13px] leading-4.5 text-muted uppercase">
+        Awards · {{ awards().length }}
+      </h2>
+      <div class="grouped mt-3">
+        @for (award of awards(); track $index) {
+          <ng-template #awardBody>
+            <svg lucideTrophy [size]="18" [strokeWidth]="2" class="shrink-0 text-accent"></svg>
+            <div class="min-w-0 flex-1">
+              <p class="text-[15px] leading-5">{{ award.category }}</p>
+              @if (award.show) {
+                <p class="text-[13px] leading-4.5 text-muted">{{ award.show }}</p>
+              }
+            </div>
+          </ng-template>
+          @if (award.eventId !== null) {
+            <a
+              class="row active:bg-pressed"
+              [routerLink]="['/event', 'igdb-' + award.eventId]"
+              [queryParams]="{ tab: 'awards' }"
+            >
+              <ng-container [ngTemplateOutlet]="awardBody" />
+              <svg
+                lucideChevronRight
+                [size]="16"
+                [strokeWidth]="2.5"
+                class="shrink-0 text-faint"
+                aria-hidden="true"
+              ></svg>
+            </a>
+          } @else {
+            <div class="row">
+              <ng-container [ngTemplateOutlet]="awardBody" />
+            </div>
+          }
+        }
+      </div>
+    </section>
   }
   <ng-container [ngTemplateOutlet]="dlcList" />
 

@@ -130,6 +130,10 @@ async function render(
   others: TrackedGame[] = [],
   shownAt: EventSummary[] = [],
   openCriticExtra: object = {},
+  /** Its awards, asked for on their own (by default, any on `igdb`). */
+  awards: () => Promise<Pick<GameDetails, 'award_entries'>> = async () => ({
+    award_entries: igdb.award_entries,
+  }),
 ) {
   const games = signal(game ? [game, ...others] : others);
   const settings = signal(DEFAULT_SETTINGS);
@@ -141,8 +145,9 @@ async function render(
       {
         provide: IgdbService,
         useValue: {
-          game: async () => igdb,
+          game: async () => ({ ...igdb, award_entries: undefined }),
           eventsOf: async () => shownAt,
+          awardsOfGame: awards,
         },
       },
       {
@@ -206,6 +211,59 @@ const pencil = (el: HTMLElement) =>
   el.querySelector('button[aria-label="Edit my data"]') as HTMLButtonElement;
 
 describe('GamePage', () => {
+  it('lists the awards it won first under IGDB data, each opening the show’s Awards tab', async () => {
+    const { el } = await render(tracked({}), {
+      ...details,
+      award_entries: [
+        {
+          winner: true,
+          award_category: {
+            name: 'Game of the Year',
+            award_ceremony: {
+              award_series: { name: 'The Game Awards' },
+              event: { id: 753, start_time: Date.UTC(2023, 11, 8) / 1000 },
+            },
+          },
+        },
+        {
+          winner: true,
+          award_category: { name: 'Best Art', award_ceremony: { award_series: { name: 'BAFTA' } } },
+        },
+        { winner: false, award_category: { name: 'Best Score' } },
+      ],
+    });
+    const section = el.querySelector('section[aria-label="Awards"]')!;
+    expect(section.textContent).toContain('Awards · 2');
+    const rows = [...section.querySelectorAll('.row')].map((r) =>
+      [...r.querySelectorAll('p')].map((p) => p.textContent!.trim()).join(' '),
+    );
+    expect(rows).toEqual(['Game of the Year The Game Awards 2023', 'Best Art BAFTA']);
+    const links = section.querySelectorAll('a');
+    expect(links.length).toBe(1);
+    expect(links[0].getAttribute('href')).toBe('/event/igdb-753?tab=awards');
+    // First under the title.
+    const title = [...el.querySelectorAll('h2')].find(
+      (h) => h.textContent!.trim() === 'IGDB data',
+    )!;
+    expect(title.nextElementSibling).toBe(section);
+  });
+
+  it('shows the rest of the page when its awards can’t be loaded', async () => {
+    const { el } = await render(tracked({}), details, NO_OPENCRITIC, [], [], {}, async () => {
+      throw new Error('IGDB: Invalid Field');
+    });
+    expect(el.querySelector('section[aria-label="Awards"]')).toBeNull();
+    expect(el.querySelector('section[aria-label="Screenshots"]')).not.toBeNull();
+  });
+
+  it('has no awards section without wins', async () => {
+    const { el } = await render(tracked({}), {
+      ...details,
+      award_entries: [{ winner: false, award_category: { name: 'Best Score' } }],
+    });
+    expect(el.querySelector('section[aria-label="Awards"]')).toBeNull();
+  });
+
   it('marks a Backlog game as Playing, asking which to stop when 3 already are', async () => {
     const playing = [11, 12, 13].map((id) => ({
       ...tracked({ status: 'backlog', playing: true }),

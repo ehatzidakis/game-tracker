@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query-experimental';
 import {
   LucideCalendarCheck,
@@ -7,16 +7,25 @@ import {
   LucideExternalLink,
   LucidePencil,
   LucidePlus,
+  LucideTrophy,
 } from '@lucide/angular';
 import { eventCompany, igdbEventFields, igdbIdOf } from '../../../../api/_lib/igdb-events.js';
 import { eventEnd } from '../../../../api/_lib/models.js';
 import { daysBetween } from '../../../../api/_lib/release.js';
 import { today } from '../../core/dates';
+import { BrowseService } from '../../core/browse';
 import { EventsService } from '../../core/events.service';
-import { IgdbService } from '../../core/igdb';
+import { eventAwards, IgdbService, type AwardCategory } from '../../core/igdb';
 import { LibraryService } from '../../core/library.service';
 import { PageTitle } from '../../core/page-title';
-import { CardGrid, gameMarks, yearOf, type GridCard, type GridFilter } from '../../shared/card-grid';
+import { Cover } from '../../shared/cover';
+import {
+  CardGrid,
+  gameMarks,
+  yearOf,
+  type GridCard,
+  type GridFilter,
+} from '../../shared/card-grid';
 import { EventArt } from '../../shared/event-art';
 import { EventSheet } from '../../shared/event-sheet';
 import { localDate } from '../calendar/calendar-groups';
@@ -47,12 +56,14 @@ const dayTime = (ms: number) => DAY_TIME.format(ms).replace(',', '');
   imports: [
     RouterLink,
     CardGrid,
+    Cover,
     EventArt,
     LucideCalendarCheck,
     LucideChevronRight,
     LucideExternalLink,
     LucidePencil,
     LucidePlus,
+    LucideTrophy,
   ],
   template: `
     @if (view(); as e) {
@@ -159,7 +170,29 @@ const dayTime = (ms: number) => DAY_TIME.format(ms).replace(',', '');
           </div>
         }
 
-        @if (games().length) {
+        <!-- An awards show: its games and its results, one tab each (Awards first). -->
+        @if (awards().length && games().length) {
+          <div class="segmented mt-6" role="tablist" aria-label="Show">
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="shownTab() === 'games'"
+              (click)="setTab('games')"
+            >
+              Games shown
+            </button>
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="shownTab() === 'awards'"
+              (click)="setTab('awards')"
+            >
+              Awards
+            </button>
+          </div>
+        }
+
+        @if (shownTab() === 'games' && games().length) {
           <section aria-label="Games shown">
             <app-card-grid
               title="Games shown"
@@ -169,6 +202,49 @@ const dayTime = (ms: number) => DAY_TIME.format(ms).replace(',', '');
               [resetKey]="id()"
             />
           </section>
+        }
+
+        @if (shownTab() === 'awards') {
+          <!-- Each category's nominees, the winner first; a game opened here swipes through
+               its category. -->
+          @for (c of awards(); track c.id) {
+            <section [attr.aria-label]="c.name">
+              <h2 class="group-header">{{ c.name }}</h2>
+              <div class="grouped">
+                @for (n of c.nominees; track n.game.id) {
+                  <a
+                    class="row active:bg-pressed"
+                    [routerLink]="['/game', n.game.id]"
+                    [attr.data-browse-id]="n.game.id"
+                    [attr.aria-label]="n.winner ? n.game.name + ', Winner' : n.game.name"
+                    (click)="browseFrom(c, n.game.id)"
+                  >
+                    <app-cover
+                      class="w-10 shrink-0"
+                      [coverId]="n.game.cover?.image_id"
+                      [name]="n.game.name"
+                    />
+                    <span class="min-w-0 flex-1 truncate">{{ n.game.name }}</span>
+                    @if (n.winner) {
+                      <span
+                        class="flex shrink-0 items-center gap-1 text-[15px] leading-5 text-accent"
+                      >
+                        <svg lucideTrophy [size]="16" [strokeWidth]="2.25"></svg>
+                        Winner
+                      </span>
+                    }
+                    <svg
+                      lucideChevronRight
+                      [size]="16"
+                      [strokeWidth]="2.5"
+                      class="shrink-0 text-faint"
+                      aria-hidden="true"
+                    ></svg>
+                  </a>
+                }
+              </div>
+            </section>
+          }
         }
 
         @if (stored(); as mine) {
@@ -203,11 +279,15 @@ const dayTime = (ms: number) => DAY_TIME.format(ms).replace(',', '');
 export class EventPage {
   /** Route parameter: "igdb-1170" for an IGDB event, or the id of one you made. */
   readonly id = input.required<string>();
+  /** Query parameter: the tab an awards show opens on ("games" or "awards", the default). */
+  readonly tab = input<string | undefined>();
 
   private readonly igdb = inject(IgdbService);
   private readonly events = inject(EventsService);
   private readonly library = inject(LibraryService);
   private readonly sheet = inject(EventSheet);
+  private readonly router = inject(Router);
+  private readonly browse = inject(BrowseService);
 
   protected readonly igdbId = computed(() => igdbIdOf(this.id()));
   /** Your copy, if the event is in your calendar. */
@@ -298,6 +378,33 @@ export class EventPage {
         };
       });
   });
+  /** The award ceremony held at it: each category with its nominees. */
+  protected readonly awards = computed(() => eventAwards(this.awardsQuery.data() ?? {}));
+  /** Asked for apart from the details: if that fails, the page is as it is without awards. */
+  private readonly awardsQuery = injectQuery(() => ({
+    queryKey: ['igdb-event-awards', this.igdbId()],
+    queryFn: () => this.igdb.awardsOfEvent(this.igdbId()!),
+    enabled: this.igdbId() !== null,
+    staleTime: 60 * 60_000,
+    retry: false,
+  }));
+
+  /** Awards unless the address asks for the games; only the games without awards. */
+  protected readonly shownTab = computed(() =>
+    this.awards().length && this.tab() !== 'games' ? 'awards' : 'games',
+  );
+
+  /** Keeps the tab in the address, so Back returns to it. */
+  protected setTab(tab: 'games' | 'awards'): void {
+    void this.router.navigate([], { queryParams: { tab }, replaceUrl: true });
+  }
+
+  /** Opening a nominee hands over its category's nominees, so its page swipes through them. */
+  protected browseFrom(category: AwardCategory, id: number): void {
+    const ids = category.nominees.map((n) => n.game.id);
+    this.browse.start(ids, id, this.router.url);
+  }
+
   protected readonly gameFilters: GridFilter[] = [
     { key: 'upcoming', title: 'Upcoming' },
     { key: 'out', title: 'Out' },
