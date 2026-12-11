@@ -253,6 +253,26 @@ export function logoUrl(imageId: string): string {
   return `https://images.igdb.com/igdb/image/upload/t_logo_med/${imageId}.png`;
 }
 
+/** An award category's icons on IGDB: its own, and its type's (shared across years). */
+export interface AwardIcons {
+  award_category_icon?: { image_id: string };
+  award_category_type?: { award_category_type_icon?: { image_id: string } };
+}
+
+/** The category's icon, else its type's; null with neither. */
+export function awardIconId(category: AwardIcons): string | null {
+  return (
+    category.award_category_icon?.image_id ??
+    category.award_category_type?.award_category_type_icon?.image_id ??
+    null
+  );
+}
+
+/** An award icon, small, as a PNG (they're drawn on a see-through background). */
+export function awardIconUrl(imageId: string): string {
+  return `https://images.igdb.com/igdb/image/upload/t_thumb/${imageId}.png`;
+}
+
 /** Everything the game screen shows, plus the fields copied into the library. */
 export interface GameDetails extends IgdbSyncGame {
   first_release_date?: number;
@@ -290,7 +310,7 @@ export interface GameDetails extends IgdbSyncGame {
   /** The award categories it was nominated in, and whether it won each. */
   award_entries?: {
     winner?: boolean;
-    award_category?: {
+    award_category?: AwardIcons & {
       name: string;
       award_ceremony?: {
         award_series?: { name: string };
@@ -337,29 +357,46 @@ export interface GameAward {
   show: string | null;
   /** The event that hosted it, to open its Awards tab. */
   eventId: number | null;
+  /** It won; otherwise it was nominated. */
+  won: boolean;
+  /** The category's icon on IGDB (see awardIconId). */
+  iconId: string | null;
 }
 
-/** The awards a game won: the newest show first (undated ones last), then by category. */
+/**
+ * The awards a game won, then the ones it was nominated for; each the newest show first (undated
+ * ones last), then by category. A category it was entered in twice is listed once, as a win if
+ * either entry won.
+ */
 export function gameAwards(details: Pick<GameDetails, 'award_entries'>): GameAward[] {
-  return (details.award_entries ?? [])
-    .filter((e) => e.winner && e.award_category)
-    .map((e) => {
-      const category = e.award_category!;
-      const ceremony = category.award_ceremony;
-      const series = ceremony?.award_series?.name ?? null;
-      const start = ceremony?.event?.start_time;
-      const year = start ? new Date(start * 1000).getUTCFullYear() : null;
-      return {
-        award: {
-          category: category.name,
-          // Without a date, the event's own name, which may carry the year.
-          show: series && year ? `${series} ${year}` : (ceremony?.event?.name ?? series),
-          eventId: ceremony?.event?.id ?? null,
-        },
-        start: start ?? -Infinity,
-      };
-    })
-    .sort((a, b) => b.start - a.start || a.award.category.localeCompare(b.award.category))
+  const byCategory = new Map<string, { award: GameAward; start: number }>();
+  for (const e of details.award_entries ?? []) {
+    const category = e.award_category;
+    if (!category) continue;
+    const ceremony = category.award_ceremony;
+    const series = ceremony?.award_series?.name ?? null;
+    const start = ceremony?.event?.start_time;
+    const year = start ? new Date(start * 1000).getUTCFullYear() : null;
+    const award: GameAward = {
+      category: category.name,
+      // Without a date, the event's own name, which may carry the year.
+      show: series && year ? `${series} ${year}` : (ceremony?.event?.name ?? series),
+      eventId: ceremony?.event?.id ?? null,
+      won: !!e.winner,
+      iconId: awardIconId(category),
+    };
+    const key = JSON.stringify([award.category, award.show, award.eventId]);
+    const had = byCategory.get(key);
+    if (!had || (award.won && !had.award.won))
+      byCategory.set(key, { award, start: start ?? -Infinity });
+  }
+  return [...byCategory.values()]
+    .sort(
+      (a, b) =>
+        Number(b.award.won) - Number(a.award.won) ||
+        b.start - a.start ||
+        a.award.category.localeCompare(b.award.category),
+    )
     .map((a) => a.award);
 }
 
@@ -369,6 +406,8 @@ export interface AwardCategory {
   name: string;
   /** The winner (or winners, in a tie) first, then the rest, each A–Z. */
   nominees: { game: GameSummary; winner: boolean }[];
+  /** The category's icon on IGDB (see awardIconId). */
+  iconId: string | null;
 }
 
 /** An event's award categories in IGDB's order (by id), leaving out ones with no nominees. */
@@ -386,7 +425,7 @@ export function eventAwards(details: Pick<EventDetails, 'award_ceremony'>): Awar
       const nominees = [...byGame.values()].sort(
         (a, b) => Number(b.winner) - Number(a.winner) || a.game.name.localeCompare(b.game.name),
       );
-      return { id: c.id, name: c.name, nominees };
+      return { id: c.id, name: c.name, nominees, iconId: awardIconId(c) };
     })
     .filter((c) => c.nominees.length > 0);
 }
@@ -405,11 +444,11 @@ export interface EventDetails extends IgdbEvent {
   games?: GameSummary[];
   /** The award ceremony held at it, with each category's nominees. */
   award_ceremony?: {
-    award_categories?: {
+    award_categories?: (AwardIcons & {
       id: number;
       name: string;
       award_entries?: { winner?: boolean; game?: GameSummary }[];
-    }[];
+    })[];
   };
 }
 
@@ -545,7 +584,7 @@ export function buildEventQuery(id: number): string {
 export interface AwardEntryHit {
   winner?: boolean;
   game?: GameSummary;
-  award_category?: { id: number; name: string };
+  award_category?: AwardIcons & { id: number; name: string };
 }
 
 /**
@@ -554,7 +593,9 @@ export interface AwardEntryHit {
  */
 export function buildEventAwardEntriesQuery(id: number): string {
   return [
-    'fields winner, game.name, game.cover.image_id, award_category.name;',
+    'fields winner, game.name, game.cover.image_id, award_category.name,',
+    'award_category.award_category_icon.image_id,',
+    'award_category.award_category_type.award_category_type_icon.image_id;',
     `where award_category.award_ceremony.event = ${Math.trunc(id)};`,
     'limit 500;',
   ].join(' ');
@@ -594,6 +635,8 @@ export async function eventAwardsFrom(
 export function buildEventAwardsQuery(id: number): string {
   return [
     'fields award_ceremony.award_categories.name,',
+    'award_ceremony.award_categories.award_category_icon.image_id,',
+    'award_ceremony.award_categories.award_category_type.award_category_type_icon.image_id,',
     'award_ceremony.award_categories.award_entries.winner,',
     'award_ceremony.award_categories.award_entries.game.name,',
     'award_ceremony.award_categories.award_entries.game.cover.image_id;',
@@ -1669,7 +1712,9 @@ export function buildGameAwardsQuery(id: number): string {
     'fields award_entries.winner, award_entries.award_category.name,',
     'award_entries.award_category.award_ceremony.award_series.name,',
     'award_entries.award_category.award_ceremony.event.start_time,',
-    'award_entries.award_category.award_ceremony.event.name;',
+    'award_entries.award_category.award_ceremony.event.name,',
+    'award_entries.award_category.award_category_icon.image_id,',
+    'award_entries.award_category.award_category_type.award_category_type_icon.image_id;',
     `where id = ${Math.trunc(id)};`,
     'limit 1;',
   ].join(' ');

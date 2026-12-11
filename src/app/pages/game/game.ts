@@ -14,6 +14,7 @@ import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
 import {
+  LucideAward,
   LucideChevronRight,
   LucideExternalLink,
   LucidePencil,
@@ -51,6 +52,7 @@ import {
   engineLinks,
   tagLinks,
   linksOf,
+  awardIconUrl,
   gameAwards,
   remakeOf,
   seriesOf,
@@ -114,6 +116,7 @@ interface Stat {
     ScoreRing,
     LucideStar,
     LucideUsers,
+    LucideAward,
     LucideChevronRight,
     LucideExternalLink,
     LucidePencil,
@@ -565,8 +568,19 @@ export class GamePage {
     { key: 'mine', title: 'In my library' },
   ];
 
-  /** The awards it won, the newest show first. */
+  /** The awards it won, then the ones it was nominated for (see gameAwards). */
   protected readonly awards = computed(() => gameAwards(this.awardsQuery.data() ?? {}));
+  /** "Awards · 2 won · 3 nominated", leaving out a part that's none. */
+  protected readonly awardsHeading = computed(() => {
+    const won = this.awards().filter((a) => a.won).length;
+    const nominated = this.awards().length - won;
+    return [
+      'Awards',
+      ...(won ? [`${won} won`] : []),
+      ...(nominated ? [`${nominated} nominated`] : []),
+    ].join(' · ');
+  });
+  protected readonly awardIconUrl = awardIconUrl;
   /** Asked for apart from the details: if that fails, the page just shows no awards. */
   private readonly awardsQuery = injectQuery(() => ({
     queryKey: ['igdb-game-awards', this.gameId()],

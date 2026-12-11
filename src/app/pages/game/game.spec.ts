@@ -233,11 +233,15 @@ describe('GamePage', () => {
       ],
     });
     const section = el.querySelector('section[aria-label="Awards"]')!;
-    expect(section.textContent).toContain('Awards · 2');
+    expect(section.textContent).toContain('Awards · 2 won · 1 nominated');
     const rows = [...section.querySelectorAll('.row')].map((r) =>
       [...r.querySelectorAll('p')].map((p) => p.textContent!.trim()).join(' '),
     );
-    expect(rows).toEqual(['Game of the Year The Game Awards 2023', 'Best Art BAFTA']);
+    expect(rows).toEqual([
+      'Game of the Year The Game Awards 2023 · Won',
+      'Best Art BAFTA · Won',
+      'Best Score Nominated',
+    ]);
     const links = section.querySelectorAll('a');
     expect(links.length).toBe(1);
     expect(links[0].getAttribute('href')).toBe('/event/igdb-753?tab=awards');
@@ -256,12 +260,36 @@ describe('GamePage', () => {
     expect(el.querySelector('section[aria-label="Screenshots"]')).not.toBeNull();
   });
 
-  it('has no awards section without wins', async () => {
+  it('lists nominations alone when it won nothing', async () => {
     const { el } = await render(tracked({}), {
       ...details,
       award_entries: [{ winner: false, award_category: { name: 'Best Score' } }],
     });
-    expect(el.querySelector('section[aria-label="Awards"]')).toBeNull();
+    const section = el.querySelector('section[aria-label="Awards"]')!;
+    expect(section.textContent).toContain('Awards · 1 nominated');
+    expect(section.textContent).not.toContain('won');
+  });
+
+  it('shows a category’s icon, else a trophy for a win and an award for a nomination', async () => {
+    const { el } = await render(tracked({}), {
+      ...details,
+      award_entries: [
+        { winner: true, award_category: { name: 'GOTY', award_category_icon: { image_id: 'c1' } } },
+        { winner: true, award_category: { name: 'Best Art' } },
+        { award_category: { name: 'Best Score' } },
+      ],
+    });
+    const row = (name: string) =>
+      [...el.querySelectorAll('section[aria-label="Awards"] .row')].find((r) =>
+        r.textContent!.includes(name),
+      )!;
+    expect(row('GOTY').querySelector('img')!.getAttribute('src')).toBe(
+      'https://images.igdb.com/igdb/image/upload/t_thumb/c1.png',
+    );
+    expect(row('GOTY').querySelector('svg[lucidetrophy]')).toBeNull();
+    expect(row('Best Art').querySelector('img')).toBeNull();
+    expect(row('Best Art').querySelector('svg[lucidetrophy]')).not.toBeNull();
+    expect(row('Best Score').querySelector('svg[lucideaward]')).not.toBeNull();
   });
 
   it('marks a Backlog game as Playing, asking which to stop when 3 already are', async () => {
