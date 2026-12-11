@@ -287,6 +287,18 @@ export interface GameDetails extends IgdbSyncGame {
   genres?: { id?: number; name: string }[];
   themes?: { id?: number; name: string }[];
   websites?: { url: string; type?: { type: string } }[];
+  /** The award categories it was nominated in, and whether it won each. */
+  award_entries?: {
+    winner?: boolean;
+    award_category?: {
+      name: string;
+      award_ceremony?: {
+        award_series?: { name: string };
+        /** The event that hosted the ceremony. */
+        event?: { id: number; start_time?: number };
+      };
+    };
+  }[];
 }
 
 /** A game as listed on another game's page (its DLC, its series) or in Search's lists. */
@@ -315,6 +327,66 @@ export function remakeOf(
   return { id: original.id, label: `${kind} of ${original.name}${year}` };
 }
 
+/** An award a game won: "Game of the Year", at "The Game Awards 2023" (event 753). */
+export interface GameAward {
+  category: string;
+  /** The show and the year it was held; the show alone without a date; null without either. */
+  show: string | null;
+  /** The event that hosted it, to open its Awards tab. */
+  eventId: number | null;
+}
+
+/** The awards a game won: the newest show first (undated ones last), then by category. */
+export function gameAwards(details: Pick<GameDetails, 'award_entries'>): GameAward[] {
+  return (details.award_entries ?? [])
+    .filter((e) => e.winner && e.award_category)
+    .map((e) => {
+      const category = e.award_category!;
+      const ceremony = category.award_ceremony;
+      const series = ceremony?.award_series?.name ?? null;
+      const start = ceremony?.event?.start_time;
+      const year = start ? new Date(start * 1000).getUTCFullYear() : null;
+      return {
+        award: {
+          category: category.name,
+          show: series && year ? `${series} ${year}` : series,
+          eventId: ceremony?.event?.id ?? null,
+        },
+        start: start ?? -Infinity,
+      };
+    })
+    .sort((a, b) => b.start - a.start || a.award.category.localeCompare(b.award.category))
+    .map((a) => a.award);
+}
+
+/** One category at an award ceremony, with its nominees. */
+export interface AwardCategory {
+  id: number;
+  name: string;
+  /** The winner (or winners, in a tie) first, then the rest, each A–Z. */
+  nominees: { game: GameSummary; winner: boolean }[];
+}
+
+/** An event's award categories in IGDB's order (by id), leaving out ones with no nominees. */
+export function eventAwards(details: Pick<EventDetails, 'award_ceremony'>): AwardCategory[] {
+  return [...(details.award_ceremony?.award_categories ?? [])]
+    .sort((a, b) => a.id - b.id)
+    .map((c) => {
+      // A game entered twice is listed once, as the winner if either entry won.
+      const byGame = new Map<number, { game: GameSummary; winner: boolean }>();
+      for (const entry of c.award_entries ?? []) {
+        if (!entry.game) continue;
+        const had = byGame.get(entry.game.id);
+        byGame.set(entry.game.id, { game: entry.game, winner: !!entry.winner || !!had?.winner });
+      }
+      const nominees = [...byGame.values()].sort(
+        (a, b) => Number(b.winner) - Number(a.winner) || a.game.name.localeCompare(b.game.name),
+      );
+      return { id: c.id, name: c.name, nominees };
+    })
+    .filter((c) => c.nominees.length > 0);
+}
+
 /** A gaming event on IGDB, as Search and a game's page list it. */
 export interface EventSummary {
   id: number;
@@ -327,6 +399,14 @@ export interface EventSummary {
 /** An event's own page: IGDB's details and the games shown at it. */
 export interface EventDetails extends IgdbEvent {
   games?: GameSummary[];
+  /** The award ceremony held at it, with each category's nominees. */
+  award_ceremony?: {
+    award_categories?: {
+      id: number;
+      name: string;
+      award_entries?: { winner?: boolean; game?: GameSummary }[];
+    }[];
+  };
 }
 
 function toEventSummary(event: IgdbEvent): EventSummary | null {
@@ -451,7 +531,10 @@ export function buildGameEventsQuery(gameId: number): string {
 
 export function buildEventQuery(id: number): string {
   return [
-    `fields ${EVENT_FIELDS}, games.name, games.cover.image_id, games.first_release_date;`,
+    `fields ${EVENT_FIELDS}, games.name, games.cover.image_id, games.first_release_date,`,
+    'award_ceremony.award_categories.name, award_ceremony.award_categories.award_entries.winner,',
+    'award_ceremony.award_categories.award_entries.game.name,',
+    'award_ceremony.award_categories.award_entries.game.cover.image_id;',
     `where id = ${Math.trunc(id)};`,
     'limit 1;',
   ].join(' ');
@@ -813,9 +896,7 @@ export function buildPricedPlatformsQuery(): string {
 export function pricedPlatformRows(hits: readonly PlatformHit[]): PlatformSummary[] {
   const launch = (id: number) =>
     CONSOLE_PRICES.find((c) => c.igdbId === id)?.changes[0]?.date ?? '';
-  return [...hits]
-    .sort((a, b) => launch(b.id).localeCompare(launch(a.id)))
-    .map(toPlatformSummary);
+  return [...hits].sort((a, b) => launch(b.id).localeCompare(launch(a.id))).map(toPlatformSummary);
 }
 
 /** A character as Search lists it; `count` is the games its page lists. */
@@ -1511,7 +1592,10 @@ export function buildDetailsQuery(id: number): string {
     'collections.games.cover.image_id, collections.games.first_release_date,',
     'involved_companies.publisher, involved_companies.company.id, age_ratings.organization.name,',
     'age_ratings.rating_category.rating, game_modes.name, genres.id, themes.id, themes.name,',
-    'websites.url, websites.type.type;',
+    'websites.url, websites.type.type,',
+    'award_entries.winner, award_entries.award_category.name,',
+    'award_entries.award_category.award_ceremony.award_series.name,',
+    'award_entries.award_category.award_ceremony.event.start_time;',
     `where id = ${Math.trunc(id)};`,
     'limit 1;',
   ].join(' ');

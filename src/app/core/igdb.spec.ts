@@ -36,6 +36,8 @@ import {
   engineLinks,
   tagLinks,
   buildDetailsQuery,
+  gameAwards,
+  eventAwards,
   buildPagedGamesQuery,
   filterTags,
   rankKeywords,
@@ -988,5 +990,141 @@ describe('the consoles with prices', () => {
     );
     // Switch 2, PS5, Series X|S, Switch, PS4, Xbox One, Wii U, PS3, Wii, Xbox 360.
     expect(all.map((r) => r.id)).toEqual([508, 167, 169, 130, 48, 49, 41, 9, 5, 12]);
+  });
+});
+
+describe('awards', () => {
+  it('asks for a game’s award entries through to the show and its event', () => {
+    const q = buildDetailsQuery(1);
+    expect(q).toContain('award_entries.winner');
+    expect(q).toContain('award_entries.award_category.name');
+    expect(q).toContain('award_entries.award_category.award_ceremony.award_series.name');
+    expect(q).toContain('award_entries.award_category.award_ceremony.event.start_time');
+  });
+
+  it('asks for an event’s categories with each nominee’s name and cover', () => {
+    const q = buildEventQuery(1);
+    expect(q).toContain('award_ceremony.award_categories.name');
+    expect(q).toContain('award_ceremony.award_categories.award_entries.winner');
+    expect(q).toContain('award_ceremony.award_categories.award_entries.game.name');
+    expect(q).toContain('award_ceremony.award_categories.award_entries.game.cover.image_id');
+  });
+
+  const tga = (year: number, id: number) => ({
+    award_series: { name: 'The Game Awards' },
+    event: { id, start_time: Date.UTC(year, 11, 8) / 1000 },
+  });
+
+  it('lists a game’s wins, newest show first, then by category, with the show and year', () => {
+    expect(
+      gameAwards({
+        award_entries: [
+          { winner: true, award_category: { name: 'Best RPG', award_ceremony: tga(2022, 5) } },
+          { winner: false, award_category: { name: 'Best Score', award_ceremony: tga(2023, 6) } },
+          {
+            winner: true,
+            award_category: { name: 'Game of the Year', award_ceremony: tga(2023, 6) },
+          },
+          {
+            winner: true,
+            award_category: { name: 'Best Narrative', award_ceremony: tga(2023, 6) },
+          },
+        ],
+      }),
+    ).toEqual([
+      { category: 'Best Narrative', show: 'The Game Awards 2023', eventId: 6 },
+      { category: 'Game of the Year', show: 'The Game Awards 2023', eventId: 6 },
+      { category: 'Best RPG', show: 'The Game Awards 2022', eventId: 5 },
+    ]);
+  });
+
+  it('names the show alone without a date, and puts undated wins last', () => {
+    expect(
+      gameAwards({
+        award_entries: [
+          {
+            winner: true,
+            award_category: {
+              name: 'Best Art',
+              award_ceremony: { award_series: { name: 'BAFTA' } },
+            },
+          },
+          { winner: true, award_category: { name: 'Best RPG', award_ceremony: tga(2020, 5) } },
+          { winner: true, award_category: { name: 'Best Indie' } },
+        ],
+      }),
+    ).toEqual([
+      { category: 'Best RPG', show: 'The Game Awards 2020', eventId: 5 },
+      { category: 'Best Art', show: 'BAFTA', eventId: null },
+      { category: 'Best Indie', show: null, eventId: null },
+    ]);
+  });
+
+  it('has no wins without award entries', () => {
+    expect(gameAwards({})).toEqual([]);
+  });
+
+  const game = (id: number, name: string) => ({ id, name });
+
+  it('lists an event’s categories by id, winners first then A–Z, each game once', () => {
+    expect(
+      eventAwards({
+        award_ceremony: {
+          award_categories: [
+            {
+              id: 9,
+              name: 'Best Score',
+              award_entries: [{ winner: true, game: game(3, 'Celeste') }],
+            },
+            {
+              id: 2,
+              name: 'Game of the Year',
+              award_entries: [
+                { game: game(2, 'Zelda') },
+                { game: game(1, 'Alan Wake 2') },
+                { winner: true, game: game(4, 'Baldur’s Gate 3') },
+                { game: game(1, 'Alan Wake 2') },
+                { winner: true, game: game(5, 'Tied Game') },
+              ],
+            },
+          ],
+        },
+      }).map((c) => [c.name, c.nominees.map((n) => `${n.game.name}${n.winner ? ' 🏆' : ''}`)]),
+    ).toEqual([
+      ['Game of the Year', ['Baldur’s Gate 3 🏆', 'Tied Game 🏆', 'Alan Wake 2', 'Zelda']],
+      ['Best Score', ['Celeste 🏆']],
+    ]);
+  });
+
+  it('keeps a game nominated twice once, as the winner when either entry won', () => {
+    const [category] = eventAwards({
+      award_ceremony: {
+        award_categories: [
+          {
+            id: 1,
+            name: 'Best Indie',
+            award_entries: [
+              { game: game(3, 'Celeste') },
+              { winner: true, game: game(3, 'Celeste') },
+            ],
+          },
+        ],
+      },
+    });
+    expect(category.nominees).toEqual([{ game: game(3, 'Celeste'), winner: true }]);
+  });
+
+  it('leaves out entries without a game and categories without nominees', () => {
+    expect(
+      eventAwards({
+        award_ceremony: {
+          award_categories: [
+            { id: 1, name: 'Empty' },
+            { id: 2, name: 'No games', award_entries: [{ winner: true }] },
+          ],
+        },
+      }),
+    ).toEqual([]);
+    expect(eventAwards({})).toEqual([]);
   });
 });
