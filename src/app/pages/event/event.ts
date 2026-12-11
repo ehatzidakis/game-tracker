@@ -379,7 +379,15 @@ export class EventPage {
       });
   });
   /** The award ceremony held at it: each category with its nominees. */
-  protected readonly awards = computed(() => eventAwards(this.details.data() ?? {}));
+  protected readonly awards = computed(() => eventAwards(this.awardsQuery.data() ?? {}));
+  /** Asked for apart from the details: if that fails, the page is as it is without awards. */
+  private readonly awardsQuery = injectQuery(() => ({
+    queryKey: ['igdb-event-awards', this.igdbId()],
+    queryFn: () => this.igdb.awardsOfEvent(this.igdbId()!),
+    enabled: this.igdbId() !== null,
+    staleTime: 60 * 60_000,
+    retry: false,
+  }));
 
   /** Awards unless the address asks for the games; only the games without awards. */
   protected readonly shownTab = computed(() =>

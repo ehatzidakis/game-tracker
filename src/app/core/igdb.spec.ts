@@ -38,6 +38,8 @@ import {
   buildDetailsQuery,
   gameAwards,
   eventAwards,
+  buildGameAwardsQuery,
+  buildEventAwardsQuery,
   buildPagedGamesQuery,
   filterTags,
   rankKeywords,
@@ -994,20 +996,25 @@ describe('the consoles with prices', () => {
 });
 
 describe('awards', () => {
-  it('asks for a game’s award entries through to the show and its event', () => {
-    const q = buildDetailsQuery(1);
+  it('asks for a game’s award entries, through to the show and its event, on their own', () => {
+    const q = buildGameAwardsQuery(1);
     expect(q).toContain('award_entries.winner');
     expect(q).toContain('award_entries.award_category.name');
     expect(q).toContain('award_entries.award_category.award_ceremony.award_series.name');
     expect(q).toContain('award_entries.award_category.award_ceremony.event.start_time');
+    expect(q).toContain('where id = 1;');
+    // Kept out of the page's own query: a field IGDB rejects fails only the awards.
+    expect(buildDetailsQuery(1)).not.toContain('award_');
   });
 
-  it('asks for an event’s categories with each nominee’s name and cover', () => {
-    const q = buildEventQuery(1);
+  it('asks for an event’s categories with each nominee’s name and cover, on their own', () => {
+    const q = buildEventAwardsQuery(1);
     expect(q).toContain('award_ceremony.award_categories.name');
     expect(q).toContain('award_ceremony.award_categories.award_entries.winner');
     expect(q).toContain('award_ceremony.award_categories.award_entries.game.name');
     expect(q).toContain('award_ceremony.award_categories.award_entries.game.cover.image_id');
+    expect(q).toContain('where id = 1;');
+    expect(buildEventQuery(1)).not.toContain('award_');
   });
 
   const tga = (year: number, id: number) => ({

@@ -130,6 +130,10 @@ async function render(
   others: TrackedGame[] = [],
   shownAt: EventSummary[] = [],
   openCriticExtra: object = {},
+  /** Its awards, asked for on their own (by default, any on `igdb`). */
+  awards: () => Promise<Pick<GameDetails, 'award_entries'>> = async () => ({
+    award_entries: igdb.award_entries,
+  }),
 ) {
   const games = signal(game ? [game, ...others] : others);
   const settings = signal(DEFAULT_SETTINGS);
@@ -141,8 +145,9 @@ async function render(
       {
         provide: IgdbService,
         useValue: {
-          game: async () => igdb,
+          game: async () => ({ ...igdb, award_entries: undefined }),
           eventsOf: async () => shownAt,
+          awardsOfGame: awards,
         },
       },
       {
@@ -241,6 +246,14 @@ describe('GamePage', () => {
       (h) => h.textContent!.trim() === 'IGDB data',
     )!;
     expect(title.nextElementSibling).toBe(section);
+  });
+
+  it('shows the rest of the page when its awards can’t be loaded', async () => {
+    const { el } = await render(tracked({}), details, NO_OPENCRITIC, [], [], {}, async () => {
+      throw new Error('IGDB: Invalid Field');
+    });
+    expect(el.querySelector('section[aria-label="Awards"]')).toBeNull();
+    expect(el.querySelector('section[aria-label="Screenshots"]')).not.toBeNull();
   });
 
   it('has no awards section without wins', async () => {

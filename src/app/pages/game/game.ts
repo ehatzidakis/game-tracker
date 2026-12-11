@@ -566,7 +566,14 @@ export class GamePage {
   ];
 
   /** The awards it won, the newest show first. */
-  protected readonly awards = computed(() => gameAwards(this.details.data() ?? {}));
+  protected readonly awards = computed(() => gameAwards(this.awardsQuery.data() ?? {}));
+  /** Asked for apart from the details: if that fails, the page just shows no awards. */
+  private readonly awardsQuery = injectQuery(() => ({
+    queryKey: ['igdb-game-awards', this.gameId()],
+    queryFn: () => this.igdb.awardsOfGame(this.gameId()),
+    staleTime: 60 * 60_000,
+    retry: false,
+  }));
 
   /**
    * Every event the game was shown at, earliest first (so the first is where it was revealed),

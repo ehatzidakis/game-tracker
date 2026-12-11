@@ -531,8 +531,17 @@ export function buildGameEventsQuery(gameId: number): string {
 
 export function buildEventQuery(id: number): string {
   return [
-    `fields ${EVENT_FIELDS}, games.name, games.cover.image_id, games.first_release_date,`,
-    'award_ceremony.award_categories.name, award_ceremony.award_categories.award_entries.winner,',
+    `fields ${EVENT_FIELDS}, games.name, games.cover.image_id, games.first_release_date;`,
+    `where id = ${Math.trunc(id)};`,
+    'limit 1;',
+  ].join(' ');
+}
+
+/** An event's award categories with their nominees, asked for on their own (see above). */
+export function buildEventAwardsQuery(id: number): string {
+  return [
+    'fields award_ceremony.award_categories.name,',
+    'award_ceremony.award_categories.award_entries.winner,',
     'award_ceremony.award_categories.award_entries.game.name,',
     'award_ceremony.award_categories.award_entries.game.cover.image_id;',
     `where id = ${Math.trunc(id)};`,
@@ -1592,8 +1601,19 @@ export function buildDetailsQuery(id: number): string {
     'collections.games.cover.image_id, collections.games.first_release_date,',
     'involved_companies.publisher, involved_companies.company.id, age_ratings.organization.name,',
     'age_ratings.rating_category.rating, game_modes.name, genres.id, themes.id, themes.name,',
-    'websites.url, websites.type.type,',
-    'award_entries.winner, award_entries.award_category.name,',
+    'websites.url, websites.type.type;',
+    `where id = ${Math.trunc(id)};`,
+    'limit 1;',
+  ].join(' ');
+}
+
+/**
+ * A game's award entries, asked for on their own: if IGDB rejects these fields, only the awards
+ * are missing, not the whole page.
+ */
+export function buildGameAwardsQuery(id: number): string {
+  return [
+    'fields award_entries.winner, award_entries.award_category.name,',
     'award_entries.award_category.award_ceremony.award_series.name,',
     'award_entries.award_category.award_ceremony.event.start_time;',
     `where id = ${Math.trunc(id)};`,
@@ -1905,6 +1925,18 @@ export class IgdbService {
   async event(id: number): Promise<EventDetails | null> {
     const events = await this.query<EventDetails[]>('events', buildEventQuery(id));
     return events[0] ?? null;
+  }
+
+  /** A game's award entries (none when IGDB has none). */
+  async awardsOfGame(id: number): Promise<Pick<GameDetails, 'award_entries'>> {
+    const games = await this.query<GameDetails[]>('games', buildGameAwardsQuery(id));
+    return games[0] ?? {};
+  }
+
+  /** The award ceremony held at an event, with each category's nominees. */
+  async awardsOfEvent(id: number): Promise<Pick<EventDetails, 'award_ceremony'>> {
+    const events = await this.query<EventDetails[]>('events', buildEventAwardsQuery(id));
+    return events[0] ?? {};
   }
 
   private async eventSummaries(query: string): Promise<EventSummary[]> {

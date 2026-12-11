@@ -35,13 +35,25 @@ const awardsShow: EventDetails = {
   },
 };
 
-async function render(details: EventDetails, tab?: string) {
+async function render(
+  details: EventDetails,
+  tab?: string,
+  awards: () => Promise<Pick<EventDetails, 'award_ceremony'>> = async () => ({
+    award_ceremony: details.award_ceremony,
+  }),
+) {
   TestBed.configureTestingModule({
     providers: [
       // Tapping a game navigates: anywhere will do.
       provideRouter([{ path: '**', component: Blank }]),
       provideTanStackQuery(new QueryClient()),
-      { provide: IgdbService, useValue: { event: async () => details } },
+      {
+        provide: IgdbService,
+        useValue: {
+          event: async () => ({ ...details, award_ceremony: undefined }),
+          awardsOfEvent: awards,
+        },
+      },
       {
         provide: EventsService,
         useValue: {
@@ -99,6 +111,15 @@ describe('EventPage', () => {
     const { el } = await render({ ...awardsShow, award_ceremony: undefined }, 'awards');
     expect(el.querySelector('[role="tab"]')).toBeNull();
     expect(el.querySelector('section[aria-label="Games shown"]')).not.toBeNull();
+  });
+
+  it('shows the games shown as today when its awards can’t be loaded', async () => {
+    const { el } = await render(awardsShow, undefined, async () => {
+      throw new Error('IGDB: Invalid Field');
+    });
+    expect(el.querySelector('[role="tab"]')).toBeNull();
+    expect(el.querySelector('section[aria-label="Games shown"]')).not.toBeNull();
+    expect(el.textContent).not.toContain('Couldn’t load this event');
   });
 
   it('shows the awards alone, without tabs, when no games were shown', async () => {

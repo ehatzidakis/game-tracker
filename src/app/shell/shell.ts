@@ -25,6 +25,7 @@ import {
   LucideSearch,
   LucideSettings,
 } from '@lucide/angular';
+import { samePage } from './same-page';
 import { BrowseService } from '../core/browse';
 import { artStrength, BackdropService, patchesAt, sampleArt, STRENGTH_CAP } from '../core/backdrop';
 import { GROUNDS, GroundService, MUTED } from '../core/ground';
@@ -160,14 +161,18 @@ export class Shell {
     // doesn't apply. New pages start at the top; Back restores where you were.
     const positions = new Map<string, number>();
     let restoring = false;
+    let from = '';
     const sub = this.router.events.subscribe((event) => {
       if (event instanceof NavigationStart) {
-        positions.set(this.router.url, this.scroller().nativeElement.scrollTop);
+        from = this.router.url;
+        positions.set(from, this.scroller().nativeElement.scrollTop);
         restoring = event.navigationTrigger === 'popstate';
       } else if (event instanceof NavigationEnd) {
         this.route.set(this.routeData());
         const scroller = this.scroller().nativeElement;
-        if (!restoring) {
+        if (!restoring && samePage(from, event.urlAfterRedirects)) {
+          // Only the query changed (a tab): stay where you are.
+        } else if (!restoring) {
           // A new page starts at the top straight away, so it never shows for a frame at the
           // old page's scroll position (that jump looked like a flicker).
           scroller.scrollTop = 0;
