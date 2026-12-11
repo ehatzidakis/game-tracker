@@ -71,7 +71,9 @@ import { chooseList } from './search-add';
 import {
   alsoFoundText,
   characterRow,
+  datedFirst,
   engineRow,
+  eventDateLine,
   libraryRow,
   platformRow,
   tagRow,
@@ -111,11 +113,6 @@ interface OtherList {
   none: string;
 }
 
-const EVENT_DATE = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-});
 const EVENT_DAY = new Intl.DateTimeFormat('en-GB', {
   weekday: 'short',
   day: 'numeric',
@@ -235,7 +232,9 @@ export class SearchPage {
     retry: 1,
     placeholderData: keepPreviousData,
   }));
-  protected readonly foundEvents = computed(() => this.eventPages.data()?.pages.flat() ?? []);
+  protected readonly foundEvents = computed(() =>
+    datedFirst(this.eventPages.data()?.pages.flat() ?? []),
+  );
 
   /**
    * Developers and publishers whose name has what you typed, the best-known first: up to 500 in
@@ -565,12 +564,11 @@ export class SearchPage {
   protected readonly upcomingEvents = computed(() => this.upcomingQuery.data() ?? []);
 
   protected readonly eventDocId = igdbEventDocId;
-  /** "3 Sep 2026" */
-  protected eventDate(event: EventSummary): string {
-    return EVENT_DATE.format(event.startsAt);
-  }
+  /** "3 Sep 2026", or "No date". */
+  protected readonly eventDate = eventDateLine;
   /** "Mon 30 Nov · in 18 days" for an event that's coming up. */
   protected eventWhen(event: EventSummary): string {
+    if (event.startsAt === null) return 'No date';
     const days = daysBetween(today(), localDate(event.startsAt));
     const left = days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : `in ${days} days`;
     return `${EVENT_DAY.format(event.startsAt).replace(',', '')} · ${left}`;

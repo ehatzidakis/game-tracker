@@ -40,6 +40,9 @@ import {
   eventAwards,
   buildGameAwardsQuery,
   buildEventAwardsQuery,
+  buildEventAwardEntriesQuery,
+  ceremonyOfEntries,
+  eventAwardsFrom,
   buildPagedGamesQuery,
   filterTags,
   rankKeywords,
@@ -304,7 +307,7 @@ describe('remakeOf', () => {
 describe('event queries', () => {
   it('searches events by name, newest first, escaping the term', () => {
     const query = buildEventSearchQuery(' state of "play" ');
-    expect(query).toContain('where name ~ *"state of \\"play\\""* & start_time != null;');
+    expect(query).toContain('where name ~ *"state of \\"play\\""*;');
     expect(query).toContain('sort start_time desc;');
   });
 
@@ -971,7 +974,8 @@ describe('also found in', () => {
     expect(query).toContain('query characters "characters"');
     expect(query).toContain('query collections "series"');
     expect(query).toContain('query game_engines/count "engines"');
-    expect(query).toContain('start_time != null');
+    // Events are counted as the Events tab lists them, undated ones too.
+    expect(query).not.toContain('start_time != null');
   });
 });
 
@@ -1153,5 +1157,79 @@ describe('awards', () => {
       }),
     ).toEqual([]);
     expect(eventAwards({})).toEqual([]);
+  });
+});
+
+describe('an event’s awards, found from its award entries', () => {
+  it('asks for the entries whose ceremony is held at the event', () => {
+    const q = buildEventAwardEntriesQuery(753);
+    expect(q).toContain('fields winner, game.name, game.cover.image_id, award_category.name;');
+    expect(q).toContain('where award_category.award_ceremony.event = 753;');
+    expect(q).toContain('limit 500;');
+  });
+
+  it('groups the entries by category', () => {
+    expect(
+      ceremonyOfEntries([
+        { winner: true, game: { id: 1, name: 'A' }, award_category: { id: 2, name: 'GOTY' } },
+        { game: { id: 3, name: 'B' }, award_category: { id: 2, name: 'GOTY' } },
+        { game: { id: 4, name: 'C' }, award_category: { id: 5, name: 'Best Score' } },
+        { game: { id: 6, name: 'D' } },
+      ]),
+    ).toEqual({
+      award_ceremony: {
+        award_categories: [
+          {
+            id: 2,
+            name: 'GOTY',
+            award_entries: [
+              { winner: true, game: { id: 1, name: 'A' } },
+              { winner: undefined, game: { id: 3, name: 'B' } },
+            ],
+          },
+          {
+            id: 5,
+            name: 'Best Score',
+            award_entries: [{ winner: undefined, game: { id: 4, name: 'C' } }],
+          },
+        ],
+      },
+    });
+  });
+
+  const viaEvent = { award_ceremony: { award_categories: [{ id: 9, name: 'Via event' }] } };
+  const entry = { game: { id: 1, name: 'A' }, award_category: { id: 2, name: 'GOTY' } };
+
+  it('uses the entries when there are some', async () => {
+    const got = await eventAwardsFrom(
+      async () => [entry],
+      async () => viaEvent,
+    );
+    expect(got.award_ceremony?.award_categories?.[0].name).toBe('GOTY');
+  });
+
+  it('falls back to the event’s own ceremony when no entries come back, or IGDB refuses', async () => {
+    expect(
+      await eventAwardsFrom(
+        async () => [],
+        async () => viaEvent,
+      ),
+    ).toEqual(viaEvent);
+    expect(
+      await eventAwardsFrom(
+        async () => {
+          throw new Error('IGDB request failed (400)');
+        },
+        async () => viaEvent,
+      ),
+    ).toEqual(viaEvent);
+  });
+});
+
+describe('event search', () => {
+  it('finds events without a date too', () => {
+    const q = buildEventSearchQuery('golden joystick');
+    expect(q).toContain('where name ~ *"golden joystick"*;');
+    expect(q).not.toContain('start_time != null');
   });
 });
