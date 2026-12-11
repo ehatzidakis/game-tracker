@@ -127,6 +127,29 @@ describe('EventPage', () => {
     expect(section.querySelector('h2 button')).toBeNull();
   });
 
+  it('shows a category’s icon by its title, and none when it has none', async () => {
+    const { el } = await render({
+      ...awardsShow,
+      award_ceremony: {
+        award_categories: [
+          {
+            id: 2,
+            name: 'Game of the Year',
+            award_category_icon: { image_id: 'c1' },
+            award_entries: [{ winner: true, game: game(4, 'B') }, { game: game(6, 'D') }],
+          },
+          { id: 3, name: 'Best Score', award_entries: [{ winner: true, game: game(5, 'C') }] },
+        ],
+      },
+    });
+    const header = (name: string) => el.querySelector(`section[aria-label="${name}"] h2`)!;
+    expect(header('Game of the Year').querySelector('img')!.getAttribute('src')).toBe(
+      'https://images.igdb.com/igdb/image/upload/t_thumb/c1.png',
+    );
+    expect(header('Game of the Year').textContent).toContain('Game of the Year');
+    expect(header('Best Score').querySelector('img')).toBeNull();
+  });
+
   it('switches to Games shown, keeping the tab in the address', async () => {
     const { el, fixture } = await render(awardsShow);
     (el.querySelectorAll('[role="tab"]')[0] as HTMLButtonElement).click();

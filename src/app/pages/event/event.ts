@@ -1,4 +1,5 @@
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query-experimental';
 import {
@@ -20,7 +21,13 @@ import { daysBetween } from '../../../../api/_lib/release.js';
 import { today } from '../../core/dates';
 import { BrowseService } from '../../core/browse';
 import { EventsService } from '../../core/events.service';
-import { eventAwards, IgdbService, type AwardCategory, type EventDetails } from '../../core/igdb';
+import {
+  awardIconUrl,
+  eventAwards,
+  IgdbService,
+  type AwardCategory,
+  type EventDetails,
+} from '../../core/igdb';
 import { LibraryService } from '../../core/library.service';
 import { PageTitle } from '../../core/page-title';
 import { Cover } from '../../shared/cover';
@@ -60,6 +67,7 @@ const dayTime = (ms: number) => DAY_TIME.format(ms).replace(',', '');
   selector: 'app-event',
   imports: [
     RouterLink,
+    NgTemplateOutlet,
     CardGrid,
     Cover,
     EventArt,
@@ -226,6 +234,20 @@ const dayTime = (ms: number) => DAY_TIME.format(ms).replace(',', '');
             @let others = hasWinner && c.nominees.some((n) => !n.winner);
             @let open = !hasWinner || opened().has(c.id);
             <section [attr.aria-label]="c.name">
+              <!-- The category's name, after IGDB's icon for it when there is one. -->
+              <ng-template #categoryName>
+                <span class="flex min-w-0 items-center gap-2">
+                  @if (c.iconId; as icon) {
+                    <img
+                      [src]="awardIconUrl(icon)"
+                      alt=""
+                      loading="lazy"
+                      class="size-5 shrink-0 object-contain"
+                    />
+                  }
+                  <span class="min-w-0">{{ c.name }}</span>
+                </span>
+              </ng-template>
               <h2 class="group-header">
                 @if (others) {
                   <button
@@ -234,7 +256,7 @@ const dayTime = (ms: number) => DAY_TIME.format(ms).replace(',', '');
                     [attr.aria-expanded]="open"
                     (click)="toggleCategory(c.id)"
                   >
-                    {{ c.name }}
+                    <ng-container [ngTemplateOutlet]="categoryName" />
                     <span
                       class="shrink-0 transition-transform duration-200"
                       [class.rotate-90]="open"
@@ -244,7 +266,7 @@ const dayTime = (ms: number) => DAY_TIME.format(ms).replace(',', '');
                     </span>
                   </button>
                 } @else {
-                  {{ c.name }}
+                  <ng-container [ngTemplateOutlet]="categoryName" />
                 }
               </h2>
               <div class="grouped">
@@ -438,6 +460,7 @@ export class EventPage {
 
   /** The award categories opened to show every nominee, not only the winner. */
   protected readonly opened = signal<ReadonlySet<number>>(new Set());
+  protected readonly awardIconUrl = awardIconUrl;
 
   protected toggleCategory(id: number): void {
     const next = new Set(this.opened());
