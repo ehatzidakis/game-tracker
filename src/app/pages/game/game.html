@@ -421,21 +421,36 @@
   ) {
     <h2 class="mt-8 text-[20px] leading-6 font-semibold">IGDB data</h2>
   }
-  <!-- The awards it won, first: each opens the show's Awards tab when IGDB links its event. -->
+  <!-- The awards it won, then the ones it was nominated for, first: each opens the show's Awards
+       tab when IGDB links its event. -->
   @if (awards().length) {
     <section aria-label="Awards">
       <h2 class="num mt-6 text-[13px] leading-4.5 text-muted uppercase">
-        Awards · {{ awards().length }}
+        {{ awardsHeading() }}
       </h2>
       <div class="grouped mt-3">
         @for (award of awards(); track $index) {
           <ng-template #awardBody>
-            <svg lucideTrophy [size]="18" [strokeWidth]="2" class="shrink-0 text-accent"></svg>
+            <!-- IGDB's icon for the category, else a trophy (won) or an award (nominated). -->
+            <span class="grid size-6 shrink-0 place-items-center text-accent">
+              @if (award.iconId; as icon) {
+                <img
+                  [src]="awardIconUrl(icon)"
+                  alt=""
+                  loading="lazy"
+                  class="size-6 object-contain"
+                />
+              } @else if (award.won) {
+                <svg lucideTrophy [size]="18" [strokeWidth]="2"></svg>
+              } @else {
+                <svg lucideAward [size]="18" [strokeWidth]="2"></svg>
+              }
+            </span>
             <div class="min-w-0 flex-1">
               <p class="text-[15px] leading-5">{{ award.category }}</p>
-              @if (award.show) {
-                <p class="text-[13px] leading-4.5 text-muted">{{ award.show }}</p>
-              }
+              <p class="text-[13px] leading-4.5 text-muted">
+                {{ award.show ? award.show + ' · ' : '' }}{{ award.won ? 'Won' : 'Nominated' }}
+              </p>
             </div>
           </ng-template>
           @if (award.eventId !== null) {
