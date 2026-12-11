@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { LucideChevronDown, LucideChevronRight, LucideTrophy } from '@lucide/angular';
 import {
   cardArt,
@@ -16,6 +16,7 @@ import {
   type EventKind,
   type TrackedGame,
 } from '../../../api/_lib/models.js';
+import { BrowseService } from '../core/browse';
 import { NamesService } from '../core/names';
 import { moreCount } from '../core/show-more';
 import { SheetPicker } from './sheet-picker';
@@ -51,6 +52,12 @@ export interface GridFilter {
   key: string;
   title: string;
   group?: string;
+}
+
+/** The game a card opens, or null for one that isn't a game's (an event's). */
+export function gameIdOf(card: GridCard): number | null {
+  const [page, id] = card.link;
+  return page === '/game' && typeof id === 'number' && card.link.length === 2 ? id : null;
 }
 
 /** "2019", or "TBA" with no date yet. */
@@ -177,6 +184,8 @@ export function gameMarks(
             [routerLink]="card.link"
             class="block active:opacity-70"
             [attr.aria-label]="label(card)"
+            [attr.data-browse-id]="gameIdOf(card)"
+            (click)="browseFrom(card)"
           >
             <div class="relative overflow-hidden rounded-md">
               @if (card.event; as e) {
@@ -279,6 +288,8 @@ export function gameMarks(
 })
 export class CardGrid {
   protected readonly names = inject(NamesService);
+  private readonly browse = inject(BrowseService);
+  private readonly router = inject(Router);
   readonly cards = input.required<readonly GridCard[]>();
   readonly filters = input<readonly GridFilter[]>([]);
   /** The list's name ("Shown at"); without one, the toolbar says "80 games". */
@@ -351,6 +362,21 @@ export class CardGrid {
     const n = this.filtered().length;
     return `${n} ${this.noun()}${n === 1 ? '' : 's'}`;
   });
+
+  protected readonly gameIdOf = gameIdOf;
+
+  /**
+   * Tapping a game hands over the games under the current filter (all of them, not only the rows
+   * showing: the count in the toolbar), so its page swipes through them.
+   */
+  protected browseFrom(card: GridCard): void {
+    const id = gameIdOf(card);
+    if (id === null) return;
+    const ids = this.filtered()
+      .map(gameIdOf)
+      .filter((g): g is number => g !== null);
+    this.browse.start(ids, id, this.router.url);
+  }
 
   /** Loads the next cards and makes room for another few rows of them. */
   protected fetchMore(): void {

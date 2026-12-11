@@ -2,7 +2,8 @@ import { inject, Injectable, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 
 /**
- * Swiping between games: the list you opened a game from (a Library tab, the Calendar, Now playing)
+ * Swiping between games: the list you opened a game from (a Library tab, the Calendar, Now playing,
+ * a grid of cards like an event's games shown or a company's games)
  * hands its games over here, in the order you saw them, when you tap one. The game's page then
  * swipes to the games either side. Only while you stay on that game (or its trophy list): landing
  * on any other page, another game included, ends it. Kept in memory only, so a reload ends it too.

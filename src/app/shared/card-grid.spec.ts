@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { BrowseService } from '../core/browse';
 import { NamesService } from '../core/names';
 import type { TrackedGame } from '../../../api/_lib/models.js';
 import { CardGrid, eventDateLine, gameMarks, type GridCard, type GridFilter } from './card-grid';
@@ -21,8 +22,14 @@ const filters: GridFilter[] = [
   { key: 'year-2020', title: '2020', group: 'Year' },
 ];
 
+@Component({ template: '' })
+class Blank {}
+
 async function render(title: string | null = null) {
-  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  // Tapping a card navigates: anywhere will do.
+  TestBed.configureTestingModule({
+    providers: [provideRouter([{ path: '**', component: Blank }])],
+  });
   const fixture = TestBed.createComponent(CardGrid);
   fixture.componentRef.setInput('cards', cards);
   fixture.componentRef.setInput('filters', filters);
@@ -35,6 +42,42 @@ async function render(title: string | null = null) {
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
 describe('CardGrid', () => {
+  it('tapping a game swipes through every game under the filter, not only the rows showing', async () => {
+    const { el, fixture } = await render();
+    const browse = TestBed.inject(BrowseService);
+    const select = el.querySelector('select')!;
+    select.value = 'out';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    const links = el.querySelectorAll<HTMLAnchorElement>('li a');
+    expect(links.length).toBe(10);
+    expect(links[0].getAttribute('data-browse-id')).toBe('3');
+    links[0].click();
+    expect(browse.neighbours(3)).toEqual({ prev: null, next: 4 });
+    expect(browse.place()).toEqual({ at: 1, of: 20 });
+  });
+
+  it('leaves event cards out of swiping', async () => {
+    const { el, fixture } = await render();
+    fixture.componentRef.setInput('cards', [
+      {
+        id: 'e1',
+        link: ['/event', 'igdb-1'],
+        name: 'Show',
+        line: '2026',
+        tags: [],
+        event: { logoId: null, kind: 'showcase' },
+      },
+      cards[0],
+      cards[1],
+    ] as GridCard[]);
+    await fixture.whenStable();
+    const links = el.querySelectorAll<HTMLAnchorElement>('li a');
+    expect(links[0].hasAttribute('data-browse-id')).toBe(false);
+    links[1].click();
+    expect(TestBed.inject(BrowseService).neighbours(0)).toEqual({ prev: null, next: 1 });
+  });
+
   it('asks for more when every loaded card shows and the list has more', async () => {
     const { el, fixture } = await render();
     fixture.componentRef.setInput('cards', cards.slice(0, 10));
