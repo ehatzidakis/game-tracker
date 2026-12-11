@@ -51,6 +51,7 @@ import {
   engineLinks,
   tagLinks,
   linksOf,
+  gameAwards,
   remakeOf,
   seriesOf,
   type GameDetails,
@@ -563,6 +564,9 @@ export class GamePage {
     { key: 'dlc', title: 'DLC' },
     { key: 'mine', title: 'In my library' },
   ];
+
+  /** The awards it won, the newest show first. */
+  protected readonly awards = computed(() => gameAwards(this.details.data() ?? {}));
 
   /**
    * Every event the game was shown at, earliest first (so the first is where it was revealed),
