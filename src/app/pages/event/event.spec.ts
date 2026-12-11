@@ -84,14 +84,47 @@ describe('EventPage', () => {
     expect(tabs[1].getAttribute('aria-selected')).toBe('true');
     const section = el.querySelector('section[aria-label="Game of the Year"]')!;
     const rows = [...section.querySelectorAll('a')];
-    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual([
+    // Only the winner until the category is opened.
+    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Baldur’s Gate 3, Winner']);
+    expect(rows[0].getAttribute('href')).toBe('/game/4');
+    expect(rows[0].textContent).toContain('Winner');
+    expect(el.querySelector('section[aria-label="Games shown"]')).toBeNull();
+  });
+
+  it('opens and closes a category from its title to show every nominee', async () => {
+    const { el, fixture } = await render(awardsShow);
+    const section = () => el.querySelector('section[aria-label="Game of the Year"]')!;
+    const toggle = section().querySelector('h2 button') as HTMLButtonElement;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
+    await fixture.whenStable();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect([...section().querySelectorAll('a')].map((r) => r.getAttribute('aria-label'))).toEqual([
       'Baldur’s Gate 3, Winner',
       'Alan Wake 2',
       'Zelda',
     ]);
-    expect(rows[0].getAttribute('href')).toBe('/game/4');
-    expect(rows[0].textContent).toContain('Winner');
-    expect(el.querySelector('section[aria-label="Games shown"]')).toBeNull();
+    toggle.click();
+    await fixture.whenStable();
+    expect(section().querySelectorAll('a').length).toBe(1);
+  });
+
+  it('lists every nominee, with nothing to open, in a category without a winner yet', async () => {
+    const { el } = await render({
+      ...awardsShow,
+      award_ceremony: {
+        award_categories: [
+          {
+            id: 3,
+            name: 'Best Indie',
+            award_entries: [{ game: game(7, 'Celeste') }, { game: game(8, 'Hades') }],
+          },
+        ],
+      },
+    });
+    const section = el.querySelector('section[aria-label="Best Indie"]')!;
+    expect(section.querySelectorAll('a').length).toBe(2);
+    expect(section.querySelector('h2 button')).toBeNull();
   });
 
   it('switches to Games shown, keeping the tab in the address', async () => {

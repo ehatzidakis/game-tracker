@@ -27,7 +27,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     items: [
       'A game’s page lists the awards it won, first under IGDB data: “Game of the Year, The Game Awards 2023”.',
       'Tap an award to open the show’s results.',
-      'An awards show’s page has two tabs, Games shown and Awards: every category with its nominees, the winner marked with a trophy.',
+      'An awards show’s page has two tabs, Games shown and Awards: each category’s winner, marked with a trophy; tap a category’s title to see every nominee.',
       'Open a nominee and swipe left or right to go through the rest of its category.',
       'Awards show where IGDB has them.',
     ],

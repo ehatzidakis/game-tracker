@@ -205,13 +205,36 @@ const dayTime = (ms: number) => DAY_TIME.format(ms).replace(',', '');
         }
 
         @if (shownTab() === 'awards') {
-          <!-- Each category's nominees, the winner first; a game opened here swipes through
-               its category. -->
+          <!-- Each category's winner; its title opens the rest of the nominees. A category with
+               no winner yet lists them all. A game opened here swipes through its category. -->
           @for (c of awards(); track c.id) {
+            @let hasWinner = c.nominees[0].winner;
+            @let others = hasWinner && c.nominees.some((n) => !n.winner);
+            @let open = !hasWinner || opened().has(c.id);
             <section [attr.aria-label]="c.name">
-              <h2 class="group-header">{{ c.name }}</h2>
+              <h2 class="group-header">
+                @if (others) {
+                  <button
+                    type="button"
+                    class="flex w-full items-center justify-between gap-3 text-left uppercase active:opacity-60"
+                    [attr.aria-expanded]="open"
+                    (click)="toggleCategory(c.id)"
+                  >
+                    {{ c.name }}
+                    <span
+                      class="shrink-0 transition-transform duration-200"
+                      [class.rotate-90]="open"
+                      aria-hidden="true"
+                    >
+                      <svg lucideChevronRight [size]="16" [strokeWidth]="2.5" class="block"></svg>
+                    </span>
+                  </button>
+                } @else {
+                  {{ c.name }}
+                }
+              </h2>
               <div class="grouped">
-                @for (n of c.nominees; track n.game.id) {
+                @for (n of open ? c.nominees : winnersOf(c); track n.game.id) {
                   <a
                     class="row active:bg-pressed"
                     [routerLink]="['/game', n.game.id]"
@@ -397,6 +420,19 @@ export class EventPage {
   /** Keeps the tab in the address, so Back returns to it. */
   protected setTab(tab: 'games' | 'awards'): void {
     void this.router.navigate([], { queryParams: { tab }, replaceUrl: true });
+  }
+
+  /** The award categories opened to show every nominee, not only the winner. */
+  protected readonly opened = signal<ReadonlySet<number>>(new Set());
+
+  protected toggleCategory(id: number): void {
+    const next = new Set(this.opened());
+    if (!next.delete(id)) next.add(id);
+    this.opened.set(next);
+  }
+
+  protected winnersOf(category: AwardCategory): AwardCategory['nominees'] {
+    return category.nominees.filter((n) => n.winner);
   }
 
   /** Opening a nominee hands over its category's nominees, so its page swipes through them. */
