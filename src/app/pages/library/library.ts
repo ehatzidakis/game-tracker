@@ -125,7 +125,18 @@ const TAB_SORTS: Partial<Record<Status, SortOption[]>> = {
   // Backlog (and the Wishlist's games already out) also by how long HowLongToBeat says each
   // game takes.
   backlog: [...SORTS, ...HLTB_SORTS],
-  wishlist: [...SORTS, ...HLTB_SORTS],
+  // The Wishlist also by release date with games already out first, then this year's, next
+  // year's… (beside Release date in the menu).
+  wishlist: [
+    ...SORTS,
+    {
+      key: 'release-out',
+      label: 'Release: out first',
+      short: 'Out first',
+      sortAs: 'Release date 2',
+    },
+    ...HLTB_SORTS,
+  ],
 };
 /** A tab's sorts, in the menu A–Z ("Date completed", "Name", "OpenCritic", "Playtime"…). */
 const sortsFor = (tab: Status): SortOption[] =>

@@ -30,7 +30,7 @@ export function matchesCopy(game: TrackedGame, copy: CopyFilter): boolean {
 export type Sort =
   // Recent (last changed first), taken off the menu on 2026-11-21; kept for if it comes back.
   // | 'recent'
-  'name' | 'release' | 'completed' | 'rating' | 'playtime' | 'critics' | HltbSort;
+  'name' | 'release' | 'release-out' | 'completed' | 'rating' | 'playtime' | 'critics' | HltbSort;
 
 /**
  * HowLongToBeat's three times as sorts (the Backlog's, and the Wishlist's for games already out):
@@ -83,6 +83,9 @@ function byValue<T extends number | string>(
  *   already out count (the ones whose cover shows the times); the rest go last.
  * - On the Wishlist, release date means what's coming soonest: upcoming games nearest first, then
  *   games without a date, then ones already out (newest first). Reversed, that whole order flips.
+ * - Wishlist only, release date with games already out first: the ones out (newest first), then
+ *   upcoming games nearest first (this year's, next year's…), then games without a date.
+ *   Reversed, that whole order flips.
  */
 export function compareBy(
   sort: Sort,
@@ -121,6 +124,15 @@ export function compareBy(
                 : (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''))) || byName(a, b);
       }
       return byValue((g) => g.releaseDate, dir);
+    case 'release-out': {
+      const rank = (g: TrackedGame) => (!g.releaseDate ? 2 : g.releaseDate >= today ? 1 : 0);
+      return (a, b) =>
+        dir *
+          (rank(a) - rank(b) ||
+            (rank(a) === 1
+              ? a.releaseDate!.localeCompare(b.releaseDate!)
+              : (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''))) || byName(a, b);
+    }
     // Recent, taken off the menu: last changed first.
     // case 'recent':
     //   return (a, b) => dir * (b.updatedAt - a.updatedAt);
@@ -139,7 +151,8 @@ export interface YearGroup {
  * Splits an already-sorted tab into year groups, when its sort calls for it:
  * - Completed by date completed: the year you finished each game, latest first.
  * - Wishlist by release date: the year each upcoming game comes out, soonest first, then games
- *   without a date, then games already out.
+ *   without a date, then games already out; with games already out first, those, then each
+ *   year's, then games without a date.
  * - Wishlist, any sort: cancelled games last, in their own group ("1 cancelled"); with a sort
  *   that isn't grouped, the rest go above it in one group without a title.
  * Other tabs and sorts aren't grouped (null).
@@ -192,7 +205,7 @@ export function groupByYear(
     const live = games.filter((g) => !g.cancelled);
     const cancelled = games.filter((g) => g.cancelled);
     const groups =
-      sort === 'release'
+      sort === 'release' || sort === 'release-out'
         ? consecutive(live, (g) =>
             !g.releaseDate ? 'none' : g.releaseDate < today ? 'out' : g.releaseDate.slice(0, 4),
           )

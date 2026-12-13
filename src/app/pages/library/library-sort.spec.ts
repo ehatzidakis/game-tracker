@@ -91,6 +91,25 @@ describe('library sorting', () => {
     ]);
   });
 
+  it('groups the Wishlist with games already out first, newest first, then each year, then no date', () => {
+    const sorted = [...games].sort(compareBy('release-out', 'wishlist', today));
+    expect(
+      groupByYear('wishlist', 'release-out', sorted, today)!.map((g) => [g.title, names(g.games)]),
+    ).toEqual([
+      ['2 already out', ['Recent', 'Old']],
+      ['1 in 2026', ['Soon']],
+      ['1 in 2027', ['Later']],
+      ['1 without a date', ['TBA']],
+    ]);
+    expect(names([...games].sort(compareBy('release-out', 'wishlist', today, true)))).toEqual([
+      'TBA',
+      'Later',
+      'Soon',
+      'Old',
+      'Recent',
+    ]);
+  });
+
   it('only groups Completed by date completed and Wishlist by release date', () => {
     expect(groupByYear('wishlist', 'name', games, today)).toBeNull();
     expect(groupByYear('backlog', 'release', games, today)).toBeNull();
