@@ -8,6 +8,7 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
@@ -127,7 +128,7 @@ interface Stat {
   templateUrl: './game.html',
   // Sideways swipes go to the next or previous game in the list you came from; the browser keeps
   // vertical scrolling.
-  host: { class: 'block', style: 'touch-action: pan-y' },
+  host: { class: 'relative block', style: 'touch-action: pan-y' },
 })
 export class GamePage {
   /** Route parameter: the IGDB game ID. */
@@ -143,6 +144,13 @@ export class GamePage {
   protected readonly library = inject(LibraryService);
   protected readonly push = inject(PushService);
 
+  /**
+   * Shown beside another game's page while you swipe to it: just to look at. It doesn't swipe,
+   * load ahead, name the top bar, write to your library or ask OpenCritic (the last answer on this
+   * phone shows).
+   */
+  readonly preview = input(false);
+
   protected readonly gameId = computed(() => Number(this.id()));
 
   protected readonly details = injectQuery(() => ({
@@ -151,6 +159,20 @@ export class GamePage {
     enabled: Number.isInteger(this.gameId()),
     staleTime: 60 * 60_000,
   }));
+
+  /**
+   * The game beside the page while you swipe (shared/swipe.ts), as in Letterboxd: its whole page,
+   * filling in as it loads. Null when there's none in view.
+   */
+  protected readonly peek = signal<{
+    dir: SwipeDir;
+    id: number;
+    /** Where it sits on this page: the top of the scrolling area, so it shows whatever's scrolled. */
+    top: number;
+    height: number;
+    padTop: string;
+  } | null>(null);
+  private readonly peekEl = viewChild<ElementRef<HTMLElement>>('peekEl');
 
   /** The gaming events IGDB says the game was shown at. */
   private readonly eventsQuery = injectQuery(() => ({
@@ -168,7 +190,7 @@ export class GamePage {
   private readonly openCriticQuery = injectQuery(() => ({
     queryKey: ['opencritic', this.gameId()],
     queryFn: () => this.openCriticService.score(this.gameId()),
-    enabled: Number.isInteger(this.gameId()),
+    enabled: Number.isInteger(this.gameId()) && !this.preview(),
     staleTime: (query: { state: { data?: OpenCriticScore } }) =>
       query.state.data?.status === 'later' ? 0 : 6 * 60 * 60_000,
     retry: false,
@@ -809,25 +831,32 @@ export class GamePage {
   constructor() {
     // Swiping to the games either side, when you came from a list (core/browse.ts).
     afterNextRender(() => {
+      if (this.preview()) return;
       const detach = attachSwipe(this.host.nativeElement, {
         neighbours: () => this.browse.neighbours(this.gameId()),
         canStart: (target) =>
           !target.closest('.shots, dialog, input, textarea, select, [role="slider"]') &&
           !document.querySelector('dialog[open]'),
         go: (dir, dx) => this.swipeTo(dir, dx),
+        peek: (dir) => this.showPeek(dir),
       });
       this.destroyRef.onDestroy(detach);
     });
     // The games either side load ahead, artwork too, so a swipe lands on a ready page.
     effect(() => {
+      if (this.preview()) return;
       const { prev, next } = this.browse.neighbours(this.gameId());
       for (const id of [next, prev]) if (id !== null) void this.loadAhead(id);
     });
 
     // The top bar shows the game's name once you scroll past the artwork.
     const pageTitle = inject(PageTitle);
-    effect(() => pageTitle.override.set(this.name() || null));
-    inject(DestroyRef).onDestroy(() => pageTitle.override.set(null));
+    effect(() => {
+      if (!this.preview()) pageTitle.override.set(this.name() || null);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      if (!this.preview()) pageTitle.override.set(null);
+    });
 
     // Going from a game to one of its DLC reuses this screen: start it fresh.
     effect(() => {
@@ -840,13 +869,47 @@ export class GamePage {
     effect(() => {
       const t = this.tracked();
       const d = this.details.data();
-      if (t && d) this.library.refresh(t, d);
+      if (t && d && !this.preview()) this.library.refresh(t, d);
+    });
+  }
+
+  /** Puts the game on the `dir` side beside the page, level with what's in view; null hides it. */
+  private showPeek(dir: SwipeDir | null): void {
+    const { prev, next } = this.browse.neighbours(this.gameId());
+    const id = dir === 'next' ? next : dir === 'prev' ? prev : null;
+    const main = this.host.nativeElement.closest('main');
+    if (!dir || id === null || !main) return this.peek.set(null);
+    const top =
+      main.getBoundingClientRect().top - this.host.nativeElement.getBoundingClientRect().top;
+    this.peek.set({
+      dir,
+      id,
+      top,
+      height: main.clientHeight,
+      padTop: getComputedStyle(main).paddingTop,
     });
   }
 
   /**
-   * The page slides off the way you swiped, the next game takes its place (replacing this page in
-   * the history, so Back still goes to the list) and slides in from the other side, at its top.
+   * Scrolls this page to its top, out of sight, keeping the game beside it where it is: the new
+   * game then starts at the top (as the shell would scroll it) with no jump in the one in view.
+   */
+  private toTop(): void {
+    const main = this.host.nativeElement.closest('main');
+    const peekEl = this.peekEl()?.nativeElement;
+    if (!main || !peekEl) return;
+    main.scrollTop = 0;
+    const top =
+      main.getBoundingClientRect().top - this.host.nativeElement.getBoundingClientRect().top;
+    // Straight onto the element as well: the signal only reaches it at the next change detection.
+    peekEl.style.top = `${top}px`;
+    this.peek.update((p) => p && { ...p, top });
+  }
+
+  /**
+   * The page slides off the way you swiped, bringing the game beside it fully into view; that game
+   * then takes this page's place (replacing it in the history, so Back still goes to the list), at
+   * its top, right where the one beside it was.
    */
   private async swipeTo(dir: SwipeDir, dx: number): Promise<void> {
     const { prev, next } = this.browse.neighbours(this.gameId());
@@ -857,19 +920,40 @@ export class GamePage {
     const width = el.closest('main')?.clientWidth ?? window.innerWidth;
     const off = dir === 'next' ? -width : width;
     const motion = !reducedMotion() && typeof el.animate === 'function';
+    // With no game beside the page (it wasn't measured), the new game slides in on its own.
+    const peeking = this.peek() !== null;
     try {
-      if (motion) await slide(el, dx, off, 170, 'cubic-bezier(0.4, 0, 1, 1)');
+      if (motion) await slide(el, dx, off, 240, 'cubic-bezier(0.2, 0.8, 0.2, 1)');
+      if (peeking) this.toTop();
       this.browse.moved(to);
       await this.router.navigate(['/game', to], { replaceUrl: true });
-      // Two frames: the new game has rendered before it slides in.
+      // Two frames: the new game has rendered, at the top, before it takes the place of the one
+      // beside the page.
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      if (motion) await slide(el, -off, 0, 260, 'cubic-bezier(0.2, 0.8, 0.2, 1)');
+      if (motion && !peeking) await slide(el, -off, 0, 260, 'cubic-bezier(0.2, 0.8, 0.2, 1)');
     } finally {
       el.style.transform = '';
+      this.peek.set(null);
     }
   }
 
+  /** A game either side: its details, artwork, events and awards, so its page shows ready. */
   private async loadAhead(id: number): Promise<void> {
+    void this.queryClient
+      .prefetchQuery({
+        queryKey: ['igdb-game-events', id],
+        queryFn: () => this.igdb.eventsOf(id),
+        staleTime: 6 * 60 * 60_000,
+      })
+      .catch(() => undefined);
+    void this.queryClient
+      .prefetchQuery({
+        queryKey: ['igdb-game-awards', id],
+        queryFn: () => this.igdb.awardsOfGame(id),
+        staleTime: 60 * 60_000,
+        retry: false,
+      })
+      .catch(() => undefined);
     const d = await this.queryClient
       .fetchQuery({
         queryKey: ['igdb-game', id],

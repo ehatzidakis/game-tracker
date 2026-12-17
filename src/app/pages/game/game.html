@@ -739,3 +739,21 @@
     </div>
   }
 </article>
+
+<!-- The game beside the page while you swipe to it, its whole page, filling in as it loads; the
+     page takes its place once you let go. It moves with the page, sitting just past the scrolling
+     area's edge, level with whatever's in view. Only to look at. -->
+@if (peek(); as p) {
+  <div
+    #peekEl
+    class="pointer-events-none absolute w-[calc(100%+2rem)] overflow-hidden px-4"
+    [style.left]="p.dir === 'next' ? 'calc(100% + 1rem)' : 'calc(-100% - 3rem)'"
+    [style.top.px]="p.top"
+    [style.height.px]="p.height"
+    [style.padding-top]="p.padTop"
+    aria-hidden="true"
+    inert
+  >
+    <app-game [id]="'' + p.id" [preview]="true" />
+  </div>
+}
