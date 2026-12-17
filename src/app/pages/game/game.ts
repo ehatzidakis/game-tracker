@@ -144,6 +144,13 @@ export class GamePage {
   protected readonly library = inject(LibraryService);
   protected readonly push = inject(PushService);
 
+  /**
+   * Shown beside another game's page while you swipe to it: just to look at. It doesn't swipe,
+   * load ahead, name the top bar, write to your library or ask OpenCritic (the last answer on this
+   * phone shows).
+   */
+  readonly preview = input(false);
+
   protected readonly gameId = computed(() => Number(this.id()));
 
   protected readonly details = injectQuery(() => ({
@@ -154,8 +161,8 @@ export class GamePage {
   }));
 
   /**
-   * The game beside the page while you swipe (shared/swipe.ts), as in Letterboxd: its top fills
-   * in as it loads, from grey to its artwork, cover and name. Null when there's none in view.
+   * The game beside the page while you swipe (shared/swipe.ts), as in Letterboxd: its whole page,
+   * filling in as it loads. Null when there's none in view.
    */
   protected readonly peek = signal<{
     dir: SwipeDir;
@@ -165,27 +172,7 @@ export class GamePage {
     height: number;
     padTop: string;
   } | null>(null);
-  private readonly peekQuery = injectQuery(() => ({
-    queryKey: ['igdb-game', this.peek()?.id ?? null],
-    queryFn: () => this.igdb.game(this.peek()!.id),
-    enabled: this.peek() !== null,
-    staleTime: 60 * 60_000,
-  }));
-  /** What the game beside the page shows; no name or pictures until they're in. */
-  protected readonly peekView = computed(() => {
-    const p = this.peek();
-    if (!p) return null;
-    const d = this.peekQuery.data();
-    const fresh = d?.id === p.id ? d : undefined;
-    const t = this.library.byId().get(p.id);
-    const cover = t?.artworkId
-      ? cardArt(t)
-      : { id: t?.coverId ?? fresh?.cover?.image_id ?? null, artwork: false };
-    return { ...p, name: fresh?.name ?? t?.name ?? '', hero: heroUrlOf(fresh), cover };
-  });
   private readonly peekEl = viewChild<ElementRef<HTMLElement>>('peekEl');
-  /** The artwork beside the page that's finished loading, so it fades in rather than paints in. */
-  protected readonly peekHeroLoaded = signal<string | null>(null);
 
   /** The gaming events IGDB says the game was shown at. */
   private readonly eventsQuery = injectQuery(() => ({
@@ -203,7 +190,7 @@ export class GamePage {
   private readonly openCriticQuery = injectQuery(() => ({
     queryKey: ['opencritic', this.gameId()],
     queryFn: () => this.openCriticService.score(this.gameId()),
-    enabled: Number.isInteger(this.gameId()),
+    enabled: Number.isInteger(this.gameId()) && !this.preview(),
     staleTime: (query: { state: { data?: OpenCriticScore } }) =>
       query.state.data?.status === 'later' ? 0 : 6 * 60 * 60_000,
     retry: false,
@@ -844,6 +831,7 @@ export class GamePage {
   constructor() {
     // Swiping to the games either side, when you came from a list (core/browse.ts).
     afterNextRender(() => {
+      if (this.preview()) return;
       const detach = attachSwipe(this.host.nativeElement, {
         neighbours: () => this.browse.neighbours(this.gameId()),
         canStart: (target) =>
@@ -856,14 +844,19 @@ export class GamePage {
     });
     // The games either side load ahead, artwork too, so a swipe lands on a ready page.
     effect(() => {
+      if (this.preview()) return;
       const { prev, next } = this.browse.neighbours(this.gameId());
       for (const id of [next, prev]) if (id !== null) void this.loadAhead(id);
     });
 
     // The top bar shows the game's name once you scroll past the artwork.
     const pageTitle = inject(PageTitle);
-    effect(() => pageTitle.override.set(this.name() || null));
-    inject(DestroyRef).onDestroy(() => pageTitle.override.set(null));
+    effect(() => {
+      if (!this.preview()) pageTitle.override.set(this.name() || null);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      if (!this.preview()) pageTitle.override.set(null);
+    });
 
     // Going from a game to one of its DLC reuses this screen: start it fresh.
     effect(() => {
@@ -876,7 +869,7 @@ export class GamePage {
     effect(() => {
       const t = this.tracked();
       const d = this.details.data();
-      if (t && d) this.library.refresh(t, d);
+      if (t && d && !this.preview()) this.library.refresh(t, d);
     });
   }
 
@@ -944,7 +937,23 @@ export class GamePage {
     }
   }
 
+  /** A game either side: its details, artwork, events and awards, so its page shows ready. */
   private async loadAhead(id: number): Promise<void> {
+    void this.queryClient
+      .prefetchQuery({
+        queryKey: ['igdb-game-events', id],
+        queryFn: () => this.igdb.eventsOf(id),
+        staleTime: 6 * 60 * 60_000,
+      })
+      .catch(() => undefined);
+    void this.queryClient
+      .prefetchQuery({
+        queryKey: ['igdb-game-awards', id],
+        queryFn: () => this.igdb.awardsOfGame(id),
+        staleTime: 60 * 60_000,
+        retry: false,
+      })
+      .catch(() => undefined);
     const d = await this.queryClient
       .fetchQuery({
         queryKey: ['igdb-game', id],

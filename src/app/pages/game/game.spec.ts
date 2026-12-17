@@ -7,6 +7,7 @@ import { IgdbService, type EventSummary, type GameDetails } from '../../core/igd
 import { OpenCriticService } from '../../core/opencritic';
 import type { OpenCriticScore } from '../../../../api/_lib/opencritic-match.js';
 import { LibraryService } from '../../core/library.service';
+import { PageTitle } from '../../core/page-title';
 import { PushService } from '../../core/push.service';
 import { ChoiceSheet } from '../../shared/choice-sheet';
 import { DetailsSheet, parsePrice } from '../../shared/details-sheet';
@@ -134,10 +135,13 @@ async function render(
   awards: () => Promise<Pick<GameDetails, 'award_entries'>> = async () => ({
     award_entries: igdb.award_entries,
   }),
+  /** Shown beside another game's page while swiping to it. */
+  preview = false,
 ) {
   const games = signal(game ? [game, ...others] : others);
   const settings = signal(DEFAULT_SETTINGS);
   const edits: unknown[] = [];
+  const refreshed: true[] = [];
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -166,7 +170,7 @@ async function render(
           byId: computed(() => new Map(games().map((g) => [g.igdbId, g]))),
           stores: computed(() => ['PlayStation Store', 'Amazon']),
           settings,
-          refresh: () => undefined,
+          refresh: () => refreshed.push(true),
           edit: (_: TrackedGame, e: unknown) => edits.push(e),
           setPreordered: (_: TrackedGame, preordered: boolean) => edits.push({ preordered }),
           add: (_: unknown, status: string, __: unknown, parent: unknown) =>
@@ -181,12 +185,14 @@ async function render(
   });
   const fixture = TestBed.createComponent(GamePage);
   fixture.componentRef.setInput('id', '7');
+  if (preview) fixture.componentRef.setInput('preview', true);
   await fixture.whenStable();
   await new Promise((r) => setTimeout(r, 20));
   await fixture.whenStable();
   return {
     el: fixture.nativeElement as HTMLElement,
     edits,
+    refreshed,
     fixture,
     settings,
     sheet: TestBed.inject(ChoiceSheet),
@@ -211,6 +217,36 @@ const pencil = (el: HTMLElement) =>
   el.querySelector('button[aria-label="Edit my data"]') as HTMLButtonElement;
 
 describe('GamePage', () => {
+  it('as a preview beside another game, shows the page without touching anything', async () => {
+    let asked = 0;
+    const score = async () => {
+      asked++;
+      return NO_OPENCRITIC;
+    };
+    const awards = async () => ({ award_entries: undefined });
+    const { el, edits, refreshed } = await render(
+      tracked({ igdbId: 7, name: 'Old name' }),
+      details,
+      NO_OPENCRITIC,
+      [],
+      [],
+      { score },
+      awards,
+      true,
+    );
+    expect(el.querySelector('h1')!.textContent).toContain('Test Game');
+    expect(TestBed.inject(PageTitle).override()).toBeNull();
+    expect(edits).toEqual([]);
+    expect(refreshed).toEqual([]);
+    expect(asked).toBe(0);
+  });
+
+  it('names the top bar and keeps your copy current on its own page', async () => {
+    const { refreshed } = await render(tracked({}));
+    expect(TestBed.inject(PageTitle).override()).toBe('Test Game');
+    expect(refreshed.length).toBeGreaterThan(0);
+  });
+
   it('lists the awards it won first under IGDB data, each opening the show’s Awards tab', async () => {
     const { el } = await render(tracked({}), {
       ...details,

@@ -740,10 +740,10 @@
   }
 </article>
 
-<!-- The game beside the page while you swipe to it: its top fills in as it loads (grey, then its
-     artwork, cover and name), and the page takes its place once you let go. It moves with the page,
-     sitting just past the scrolling area's edge, level with whatever's in view. -->
-@if (peekView(); as p) {
+<!-- The game beside the page while you swipe to it, its whole page, filling in as it loads; the
+     page takes its place once you let go. It moves with the page, sitting just past the scrolling
+     area's edge, level with whatever's in view. Only to look at. -->
+@if (peek(); as p) {
   <div
     #peekEl
     class="pointer-events-none absolute w-[calc(100%+2rem)] overflow-hidden px-4"
@@ -752,48 +752,8 @@
     [style.height.px]="p.height"
     [style.padding-top]="p.padTop"
     aria-hidden="true"
+    inert
   >
-    <div class="hero-art relative -mx-4 h-75 overflow-hidden bg-group">
-      @if (p.hero; as url) {
-        <img
-          [src]="url"
-          alt=""
-          class="size-full object-cover transition-opacity duration-300"
-          [class.opacity-0]="peekHeroLoaded() !== url"
-          (load)="peekHeroLoaded.set(url)"
-        />
-      }
-      <div class="hero-fade absolute inset-0"></div>
-      <div class="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-black/50 to-transparent"></div>
-    </div>
-    <div class="relative -mt-28 flex items-end gap-4">
-      @if (p.cover.id) {
-        <app-cover
-          class="w-28 shrink-0 shadow-[0_10px_30px_rgb(0_0_0/0.6)]"
-          [coverId]="p.cover.id"
-          [artwork]="p.cover.artwork"
-          [name]="p.name"
-          [eager]="true"
-        />
-      } @else {
-        <div class="aspect-[3/4] w-28 shrink-0 rounded-[6px] bg-raised"></div>
-      }
-      <div class="min-w-0 flex-1 pb-0.5">
-        @if (p.name) {
-          <p class="text-[24px] leading-7.25 font-bold tracking-[0.005em] text-balance">
-            {{ p.name }}
-          </p>
-        } @else {
-          <div class="h-7 w-40 rounded-md bg-raised"></div>
-        }
-        <div class="mt-2 h-3.5 w-24 rounded bg-raised"></div>
-        <div class="mt-2.5 h-3.5 w-36 rounded bg-raised"></div>
-      </div>
-    </div>
-    <div class="mt-8 space-y-3">
-      <div class="h-16 rounded-2xl bg-raised"></div>
-      <div class="h-28 rounded-2xl bg-raised"></div>
-      <div class="h-20 rounded-2xl bg-raised"></div>
-    </div>
+    <app-game [id]="'' + p.id" [preview]="true" />
   </div>
 }
