@@ -52,6 +52,11 @@ export interface SwipeOptions {
   canStart(target: Element): boolean;
   /** Goes to the next or previous game, the page `dx` along; resolves once it's settled. */
   go(dir: SwipeDir, dx: number): Promise<void>;
+  /**
+   * The game coming into view beside the page as you drag: 'next' on the right, 'prev' on the
+   * left, null once it's out of sight again (sprung back). After a swipe that goes, `go` clears it.
+   */
+  peek?(dir: SwipeDir | null): void;
 }
 
 /** Listens for swipes on `el`; returns the function that stops it. */
@@ -66,6 +71,13 @@ export function attachSwipe(el: HTMLElement, opts: SwipeOptions): () => void {
   let canNext = false;
   /** Recent finger positions, for the speed when you let go. */
   let samples: { x: number; t: number }[] = [];
+  /** The side the neighbour shows on, as last told to `peek`. */
+  let peeking: SwipeDir | null = null;
+  const peek = (dir: SwipeDir | null) => {
+    if (dir === peeking) return;
+    peeking = dir;
+    opts.peek?.(dir);
+  };
 
   // The page's whole width (the scrolling area's, past the page's side margins).
   const width = () =>
@@ -82,11 +94,15 @@ export function attachSwipe(el: HTMLElement, opts: SwipeOptions): () => void {
   const springBack = () => {
     const from = el.style.transform;
     place(0);
-    if (!from || typeof el.animate !== 'function' || reducedMotion()) return;
+    if (!from || typeof el.animate !== 'function' || reducedMotion()) return peek(null);
+    // The neighbour stays beside the page until it's slid back out of sight.
     el.animate([{ transform: from }, { transform: 'translate3d(0, 0, 0)' }], {
       duration: SPRING_MS,
       easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-    });
+    }).finished.then(
+      () => !dragging && peek(null),
+      () => undefined,
+    );
   };
 
   /** A drag that moved the page mustn't also tap a link under the finger. */
@@ -132,6 +148,9 @@ export function attachSwipe(el: HTMLElement, opts: SwipeOptions): () => void {
     samples.push({ x: e.clientX, t: e.timeStamp });
     if (samples.length > 6) samples.shift();
     place(resist(dx, canPrev, canNext));
+    // Past the first or last game there's nothing beside the page.
+    if (dx < 0 && canNext) peek('next');
+    else if (dx > 0 && canPrev) peek('prev');
   };
 
   const up = (e: PointerEvent) => {
@@ -153,6 +172,7 @@ export function attachSwipe(el: HTMLElement, opts: SwipeOptions): () => void {
     busy = true;
     opts.go(dir, resist(dx, canPrev, canNext)).finally(() => {
       busy = false;
+      peeking = null;
     });
   };
 

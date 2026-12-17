@@ -36,6 +36,7 @@ describe('attachSwipe', () => {
     document.body.innerHTML = `<div id="page"><p id="text">Text</p><ul class="shots"><li id="shot">x</li></ul></div>`;
     const el = document.getElementById('page')!;
     const went: SwipeDir[] = [];
+    const peeks: (SwipeDir | null)[] = [];
     let finish: () => void = () => undefined;
     const detach = attachSwipe(el, {
       neighbours: () => neighbours,
@@ -44,6 +45,7 @@ describe('attachSwipe', () => {
         went.push(dir);
         return new Promise<void>((resolve) => (finish = resolve));
       },
+      peek: (dir) => peeks.push(dir),
     });
     const at = (id: string, type: string, x: number, y = 300) =>
       document.getElementById(id)!.dispatchEvent(
@@ -54,7 +56,7 @@ describe('attachSwipe', () => {
       for (let i = 1; i <= 10; i++) at(id, 'pointermove', from + ((to - from) * i) / 10, 300 + (dy * i) / 10);
       at(id, 'pointerup', to, 300 + dy);
     };
-    return { el, went, drag, detach, finish: () => finish() };
+    return { el, went, peeks, drag, detach, finish: () => finish() };
   }
 
   it('a sideways drag moves the page with the finger and goes to the next game', () => {
@@ -124,6 +126,32 @@ describe('attachSwipe', () => {
     drag('text', 300, 50);
     expect(went).toEqual([]);
     expect(el.style.transform).toBe('');
+  });
+
+  it('shows the neighbour on the side you drag towards, and hides it on springing back', () => {
+    const { peeks, drag } = setup();
+    drag('text', 300, 280);
+    // jsdom has no Element.animate, so springing back hides it at once.
+    expect(peeks).toEqual(['next', null]);
+  });
+
+  it('switches sides when the drag turns back past where it began', () => {
+    const { peeks } = setup();
+    const text = document.getElementById('text')!;
+    const at = (type: string, x: number) =>
+      text.dispatchEvent(
+        new PointerEvent(type, { clientX: x, clientY: 300, pointerId: 1, isPrimary: true, bubbles: true }),
+      );
+    at('pointerdown', 200);
+    at('pointermove', 170);
+    at('pointermove', 240);
+    expect(peeks).toEqual(['next', 'prev']);
+  });
+
+  it('shows nothing beside the page past the last game', () => {
+    const { peeks, drag } = setup({ prev: 1, next: null });
+    drag('text', 300, 200);
+    expect(peeks).toEqual([]);
   });
 
   it('stops listening once detached', () => {

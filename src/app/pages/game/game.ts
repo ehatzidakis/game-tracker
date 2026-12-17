@@ -8,6 +8,7 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
@@ -127,7 +128,7 @@ interface Stat {
   templateUrl: './game.html',
   // Sideways swipes go to the next or previous game in the list you came from; the browser keeps
   // vertical scrolling.
-  host: { class: 'block', style: 'touch-action: pan-y' },
+  host: { class: 'relative block', style: 'touch-action: pan-y' },
 })
 export class GamePage {
   /** Route parameter: the IGDB game ID. */
@@ -151,6 +152,40 @@ export class GamePage {
     enabled: Number.isInteger(this.gameId()),
     staleTime: 60 * 60_000,
   }));
+
+  /**
+   * The game beside the page while you swipe (shared/swipe.ts), as in Letterboxd: its top fills
+   * in as it loads, from grey to its artwork, cover and name. Null when there's none in view.
+   */
+  protected readonly peek = signal<{
+    dir: SwipeDir;
+    id: number;
+    /** Where it sits on this page: the top of the scrolling area, so it shows whatever's scrolled. */
+    top: number;
+    height: number;
+    padTop: string;
+  } | null>(null);
+  private readonly peekQuery = injectQuery(() => ({
+    queryKey: ['igdb-game', this.peek()?.id ?? null],
+    queryFn: () => this.igdb.game(this.peek()!.id),
+    enabled: this.peek() !== null,
+    staleTime: 60 * 60_000,
+  }));
+  /** What the game beside the page shows; no name or pictures until they're in. */
+  protected readonly peekView = computed(() => {
+    const p = this.peek();
+    if (!p) return null;
+    const d = this.peekQuery.data();
+    const fresh = d?.id === p.id ? d : undefined;
+    const t = this.library.byId().get(p.id);
+    const cover = t?.artworkId
+      ? cardArt(t)
+      : { id: t?.coverId ?? fresh?.cover?.image_id ?? null, artwork: false };
+    return { ...p, name: fresh?.name ?? t?.name ?? '', hero: heroUrlOf(fresh), cover };
+  });
+  private readonly peekEl = viewChild<ElementRef<HTMLElement>>('peekEl');
+  /** The artwork beside the page that's finished loading, so it fades in rather than paints in. */
+  protected readonly peekHeroLoaded = signal<string | null>(null);
 
   /** The gaming events IGDB says the game was shown at. */
   private readonly eventsQuery = injectQuery(() => ({
@@ -815,6 +850,7 @@ export class GamePage {
           !target.closest('.shots, dialog, input, textarea, select, [role="slider"]') &&
           !document.querySelector('dialog[open]'),
         go: (dir, dx) => this.swipeTo(dir, dx),
+        peek: (dir) => this.showPeek(dir),
       });
       this.destroyRef.onDestroy(detach);
     });
@@ -844,9 +880,43 @@ export class GamePage {
     });
   }
 
+  /** Puts the game on the `dir` side beside the page, level with what's in view; null hides it. */
+  private showPeek(dir: SwipeDir | null): void {
+    const { prev, next } = this.browse.neighbours(this.gameId());
+    const id = dir === 'next' ? next : dir === 'prev' ? prev : null;
+    const main = this.host.nativeElement.closest('main');
+    if (!dir || id === null || !main) return this.peek.set(null);
+    const top =
+      main.getBoundingClientRect().top - this.host.nativeElement.getBoundingClientRect().top;
+    this.peek.set({
+      dir,
+      id,
+      top,
+      height: main.clientHeight,
+      padTop: getComputedStyle(main).paddingTop,
+    });
+  }
+
   /**
-   * The page slides off the way you swiped, the next game takes its place (replacing this page in
-   * the history, so Back still goes to the list) and slides in from the other side, at its top.
+   * Scrolls this page to its top, out of sight, keeping the game beside it where it is: the new
+   * game then starts at the top (as the shell would scroll it) with no jump in the one in view.
+   */
+  private toTop(): void {
+    const main = this.host.nativeElement.closest('main');
+    const peekEl = this.peekEl()?.nativeElement;
+    if (!main || !peekEl) return;
+    main.scrollTop = 0;
+    const top =
+      main.getBoundingClientRect().top - this.host.nativeElement.getBoundingClientRect().top;
+    // Straight onto the element as well: the signal only reaches it at the next change detection.
+    peekEl.style.top = `${top}px`;
+    this.peek.update((p) => p && { ...p, top });
+  }
+
+  /**
+   * The page slides off the way you swiped, bringing the game beside it fully into view; that game
+   * then takes this page's place (replacing it in the history, so Back still goes to the list), at
+   * its top, right where the one beside it was.
    */
   private async swipeTo(dir: SwipeDir, dx: number): Promise<void> {
     const { prev, next } = this.browse.neighbours(this.gameId());
@@ -857,15 +927,20 @@ export class GamePage {
     const width = el.closest('main')?.clientWidth ?? window.innerWidth;
     const off = dir === 'next' ? -width : width;
     const motion = !reducedMotion() && typeof el.animate === 'function';
+    // With no game beside the page (it wasn't measured), the new game slides in on its own.
+    const peeking = this.peek() !== null;
     try {
-      if (motion) await slide(el, dx, off, 170, 'cubic-bezier(0.4, 0, 1, 1)');
+      if (motion) await slide(el, dx, off, 240, 'cubic-bezier(0.2, 0.8, 0.2, 1)');
+      if (peeking) this.toTop();
       this.browse.moved(to);
       await this.router.navigate(['/game', to], { replaceUrl: true });
-      // Two frames: the new game has rendered before it slides in.
+      // Two frames: the new game has rendered, at the top, before it takes the place of the one
+      // beside the page.
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      if (motion) await slide(el, -off, 0, 260, 'cubic-bezier(0.2, 0.8, 0.2, 1)');
+      if (motion && !peeking) await slide(el, -off, 0, 260, 'cubic-bezier(0.2, 0.8, 0.2, 1)');
     } finally {
       el.style.transform = '';
+      this.peek.set(null);
     }
   }
 
