@@ -52,8 +52,8 @@ function setUpVapid(): void {
   if (vapidReady) return;
   setVapidDetails(
     'https://loggd.quest',
-    process.env.VAPID_PUBLIC_KEY ?? '',
-    process.env.VAPID_PRIVATE_KEY ?? '',
+    process.env['VAPID_PUBLIC_KEY'] ?? '',
+    process.env['VAPID_PRIVATE_KEY'] ?? '',
   );
   vapidReady = true;
 }

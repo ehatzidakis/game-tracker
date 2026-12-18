@@ -1,0 +1,119 @@
+import { psPriceFor } from '../../../api/_lib/ps-prices.js';
+import type { PsPriceRecord } from '../../../api/_lib/models.js';
+
+const HOUR = 3_600_000;
+const now = 1_000 * HOUR;
+
+function fakeDb(docs: Record<string, object>) {
+  const data = new Map(Object.entries(docs).map(([path, value]) => [path, structuredClone(value)]));
+  const db = {
+    collection: (name: string) => ({
+      doc: (id: string) => ({
+        get: async () => {
+          const value = data.get(`${name}/${id}`);
+          return {
+            exists: value !== undefined,
+            data: () => (value === undefined ? undefined : structuredClone(value)),
+          };
+        },
+        set: async (value: object) => {
+          data.set(`${name}/${id}`, structuredClone(value));
+        },
+      }),
+    }),
+  };
+  return { db: db as never, data };
+}
+
+const stored: PsPriceRecord = {
+  igdbId: 119133,
+  conceptId: '10000333',
+  foundBy: 'igdb',
+  lookedUpAt: now - 100 * HOUR,
+  current: {
+    conceptId: '10000333',
+    productId: 'P',
+    edition: 'ELDEN RING PS4 & PS5',
+    free: false,
+    price: { base: 5999, final: 5999, discount: null, endsAt: null },
+    plusPrice: null,
+    launch: null,
+    lowest30: null,
+  },
+  history: [{ at: now - 100 * HOUR, final: 5999, plusFinal: null }],
+  checkedAt: now - 30 * HOUR,
+  alertFrom: null,
+};
+
+const igdbGame = [
+  {
+    id: 119133,
+    name: 'Elden Ring',
+    platforms: [167],
+    external_games: [{ uid: '10000333', external_game_source: 36 }],
+  },
+];
+
+describe('psPriceFor when the lookup goes wrong', () => {
+  let storeCalls: number;
+  let igdbStatus: number;
+  let storeFetch: () => Promise<Response>;
+
+  beforeEach(() => {
+    storeCalls = 0;
+    igdbStatus = 200;
+    storeFetch = async () => new Response('<html></html>', { status: 200 });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('id.twitch.tv')) {
+        return Response.json({ access_token: 't', expires_in: 100_000 });
+      }
+      if (url.includes('api.igdb.com')) {
+        return igdbStatus === 200
+          ? Response.json(igdbGame)
+          : new Response('down', { status: igdbStatus });
+      }
+      storeCalls++;
+      return storeFetch();
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('rejects when nothing is stored, so the endpoint can answer 502', async () => {
+    igdbStatus = 500;
+    const { db } = fakeDb({});
+    await expect(psPriceFor(db, 119133, now)).rejects.toThrow(/IGDB/);
+  });
+
+  it('serves the stored record when the refresh fails, and does not retry at once', async () => {
+    igdbStatus = 500;
+    const { db, data } = fakeDb({ 'psPrices/119133': stored });
+    const first = await psPriceFor(db, 119133, now);
+    expect(first).toMatchObject({ current: stored.current, history: stored.history });
+    expect(first?.checkedAt).toBe(now);
+    expect((data.get('psPrices/119133') as PsPriceRecord).checkedAt).toBe(now);
+
+    // The next call a minute later is fresh: no IGDB call, so even a recovered IGDB isn't asked.
+    igdbStatus = 200;
+    const second = await psPriceFor(db, 119133, now + 60_000);
+    expect(second?.checkedAt).toBe(now);
+    expect(storeCalls).toBe(0);
+  });
+
+  it('treats a store fetch that throws (a timeout) as an unreadable page', async () => {
+    storeFetch = async () => {
+      throw new DOMException('The operation timed out', 'TimeoutError');
+    };
+    const { db } = fakeDb({ 'psPrices/119133': stored });
+    const record = await psPriceFor(db, 119133, now);
+    expect(storeCalls).toBe(1);
+    expect(record?.current).toEqual(stored.current);
+    expect(record?.history).toEqual(stored.history);
+    expect(record?.checkedAt).toBe(now);
+  });
+});
