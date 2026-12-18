@@ -20,6 +20,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-18-ps-store-prices',
+    date: '2026-12-18',
+    title: 'PlayStation Store prices',
+    summary:
+      'See a game’s PS Store price and sales, and get told when a wishlisted game gets cheaper.',
+    items: [
+      'A PS4 or PS5 game’s page shows its PlayStation Store price beside the PlayStation button, with the old price and the % off during a sale.',
+      'PS Plus prices are marked with a ✚; if your linked PlayStation account has no PS Plus, they’re greyed out.',
+      'Tap the price to see its current sales, the lowest price in the last 30 days and every change since we started tracking it.',
+      'A game with several editions lists each one’s price: pick the one you want, and its price, history and alerts follow your pick.',
+      'DLC pages now have a PlayStation Store button and their own price too.',
+      'Wishlist price drops: get a notification when a game on your wishlist gets cheaper. It’s on by default; you can turn it off in Settings → Release alerts.',
+      'Prices are from the Greek PlayStation Store.',
+    ],
+  },
+  {
     id: '2026-12-11-awards',
     date: '2026-12-11',
     title: 'Game awards',
