@@ -613,6 +613,17 @@ describe('runPriceAlerts', () => {
       expect(sent).toEqual(['ann: Deluxe Edition: €59.99']);
     });
 
+    it("names an edition titled like the game by the store's edition name", async () => {
+      const deluxe = edition('B', 5999, 7999);
+      deluxe.current = { ...deluxe.current!, edition: NAMES['A'], editionName: 'Deluxe Edition' };
+      const { sent } = await run({
+        'psPrices/7': many(edition('A', 5999), deluxe),
+        'users/ann': {},
+        'users/ann/games/7': pickedBy('B'),
+      });
+      expect(sent).toEqual(['ann: Deluxe Edition: €59.99']);
+    });
+
     it('keeps the euro sign real in a named-edition body', async () => {
       const { sent } = await run({
         'psPrices/7': many(edition('A', 5999), edition('B', 5999, 7999)),

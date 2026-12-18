@@ -12,10 +12,10 @@ import { psnAccessToken } from './psn.js';
 import {
   addOnNameMatches,
   addOnsFromSearch,
+  editionLabel,
   normaliseStoreName,
   parseConceptEditions,
   parseProductPage,
-  shortEditionName,
   storeIdsOf,
   type AddOnHit,
   type StoreEditions,
@@ -449,9 +449,7 @@ export async function runPriceAlerts(db: Firestore, _now = Date.now(), send: Sen
         const after = payable(latest, member);
         if (before === null || after === null || after >= before) continue;
         const named =
-          edition.productId === record.defaultProductId
-            ? null
-            : shortEditionName(current.edition, game.name);
+          edition.productId === record.defaultProductId ? null : editionLabel(current, game.name);
         const notice = priceDropNotice(game, current, member, named);
         if (notice) sent += await send(ref, notice);
       } catch (error) {

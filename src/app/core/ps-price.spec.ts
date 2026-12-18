@@ -192,6 +192,33 @@ describe('editionRows', () => {
     ]);
   });
 
+  it("names editions titled like the game by the store's edition names", () => {
+    const named = (id: string, editionName: string | undefined, final: number) => {
+      const e = edition(id, 'Lords of the Fallen II', final);
+      e.current = { ...e.current!, editionName };
+      return e;
+    };
+    const rows = editionRows(
+      {
+        conceptId: '10012069',
+        storeUrl: 'https://store.playstation.com/en-gr/concept/10012069',
+        defaultProductId: 'S',
+        editions: [
+          named('U', 'Ultimate Edition', 7999),
+          named('D', 'Deluxe Edition', 6999),
+          named('S', undefined, 5999),
+        ],
+      },
+      null,
+      'Lords of the Fallen II',
+    );
+    expect(rows.map((r) => r.name)).toEqual([
+      'Ultimate Edition',
+      'Deluxe Edition',
+      'Lords of the Fallen II',
+    ]);
+  });
+
   it('shows Free for a free edition and the sale percentage', () => {
     const free = edition('F', 'Game Free', 1);
     free.current = { ...free.current!, free: true, price: null };

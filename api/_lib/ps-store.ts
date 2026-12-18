@@ -16,6 +16,8 @@ export interface StorePrice {
   productId: string;
   /** The product's name, as the store writes it. */
   edition: string;
+  /** The store's own edition name ("Deluxe Edition"), when it gives one. */
+  editionName?: string;
   free: boolean;
   /** What everyone pays (ADD_TO_CART, APPLICABLE). */
   price: StoreOffer | null;
@@ -50,6 +52,8 @@ interface Entry {
   name?: string;
   /** A product's kind: ADD_ON for DLC, else a full game or similar. */
   topCategory?: string;
+  /** A product's edition as the store's own picker names it; the name can be blank. */
+  edition?: { name?: string | null } | null;
   defaultProduct?: Ref;
   concept?: Ref;
   products?: Ref[];
@@ -201,10 +205,12 @@ function editionOf(
   const launchPrice = history?.launchPrice;
   const launchCents = launchPrice?.price ? moneyToCents(launchPrice.price) : null;
   const launchAt = launchPrice?.startDate ? Date.parse(launchPrice.startDate) : NaN;
+  const editionName = product.edition?.name?.trim();
   return {
     conceptId,
     productId,
     edition: product.name ?? '',
+    ...(editionName ? { editionName } : {}),
     free,
     price,
     plusPrice,
@@ -245,10 +251,10 @@ export function parseConceptEditions(
   if (!editions.length) return null;
 
   const wanted = normaliseStoreName(gameName);
-  const chosen =
-    editions.find((e) => normaliseStoreName(e.edition) === wanted) ??
-    editions.find((e) => `Product:${e.productId}` === defaultKey) ??
-    editions[0];
+  const isDefault = (e: StorePrice) => `Product:${e.productId}` === defaultKey;
+  // Several editions can carry the game's own name (Lords of the Fallen II): the store's main one.
+  const named = editions.filter((e) => normaliseStoreName(e.edition) === wanted);
+  const chosen = named.find(isDefault) ?? named[0] ?? editions.find(isDefault) ?? editions[0];
   return { conceptId, defaultProductId: chosen.productId, editions };
 }
 
@@ -275,8 +281,23 @@ export function shortEditionName(edition: string, gameName: string): string {
   }
   const rest = name.slice(game.length);
   if (/[\p{L}\p{N}]/u.test(rest[0])) return name;
-  const left = rest.replace(/^[\s:\-\u2013]+/, '');
+  const left = rest.replace(/^[\s:\-\u2013\u2014]+/, '');
   return /^[\p{Lu}\p{N}]/u.test(left) ? left : name;
+}
+
+/**
+ * An edition's row label: its short name (shortEditionName), or the store's own edition name
+ * ("Deluxe Edition") when the short name is just the game's, as when a publisher titles every
+ * edition with the game's name.
+ */
+export function editionLabel(
+  price: Pick<StorePrice, 'edition' | 'editionName'>,
+  gameName: string,
+): string {
+  const short = shortEditionName(price.edition, gameName);
+  return price.editionName && normaliseStoreName(short) === normaliseStoreName(gameName)
+    ? price.editionName
+    : short;
 }
 
 /** One product's price as a one-edition StoreEditions, under the concept its page names. */

@@ -741,6 +741,15 @@ describe('GamePage', () => {
       expect(button.textContent).toContain('€59.99');
       expect(button.textContent).toContain('PS Plus only');
       expect(button.querySelector('.text-faint')?.textContent).toContain('€38.99');
+      const icon = button.querySelector('app-ps-plus-icon [data-part=face]');
+      expect(icon?.getAttribute('fill')).toBe('currentColor');
+    });
+
+    it("marks a member's Plus price with the gold PS Plus icon", async () => {
+      const { el } = await withPrice(priced());
+      const icon = pill(el)!.querySelector('app-ps-plus-icon [data-part=face]');
+      expect(icon?.getAttribute('fill')).toBe('#fdb913');
+      expect(pill(el)!.textContent).toContain('PS Plus price');
     });
 
     const plusLine = (r: Awaited<ReturnType<typeof withPrice>>) => {
