@@ -147,7 +147,11 @@ async function render(
   /** Its editions (none by default). */
   editions: Edition[] = [],
   /** Its PS Store price (none by default). */
-  psPrice: PsPriceView | Promise<PsPriceView> = { conceptId: null, current: null, history: [] },
+  psPrice: PsPriceView | Promise<PsPriceView> = {
+    conceptId: null,
+    defaultProductId: null,
+    editions: [],
+  },
 ) {
   const games = signal(game ? [game, ...others] : others);
   const settings = signal(DEFAULT_SETTINGS);
@@ -669,20 +673,28 @@ describe('GamePage', () => {
 
   describe('PS Store price', () => {
     const offer = { base: 5999, final: 3899, discount: '-35%', endsAt: Date.UTC(2026, 11, 31, 12) };
-    const priced = (over: Partial<NonNullable<PsPriceView['current']>> = {}): PsPriceView => ({
+    const priced = (
+      over: Partial<NonNullable<PsPriceView['editions'][number]['current']>> = {},
+    ): PsPriceView => ({
       conceptId: '10000333',
-      current: {
-        conceptId: '10000333',
-        productId: 'EP1',
-        edition: 'ELDEN RING PS4 & PS5',
-        free: false,
-        price: { base: 5999, final: 5999, discount: null, endsAt: null },
-        plusPrice: offer,
-        launch: { price: 6999, at: Date.UTC(2022, 1, 25, 12) },
-        lowest30: 5999,
-        ...over,
-      },
-      history: [{ at: Date.UTC(2026, 11, 18, 12), final: 5999, plusFinal: 3899 }],
+      defaultProductId: 'EP1',
+      editions: [
+        {
+          productId: 'EP1',
+          current: {
+            conceptId: '10000333',
+            productId: 'EP1',
+            edition: 'ELDEN RING PS4 & PS5',
+            free: false,
+            price: { base: 5999, final: 5999, discount: null, endsAt: null },
+            plusPrice: offer,
+            launch: { price: 6999, at: Date.UTC(2022, 1, 25, 12) },
+            lowest30: 5999,
+            ...over,
+          },
+          history: [{ at: Date.UTC(2026, 11, 18, 12), final: 5999, plusFinal: 3899 }],
+        },
+      ],
     });
     const pill = (el: HTMLElement) =>
       el.querySelector('header button[aria-expanded]') as HTMLButtonElement | null;

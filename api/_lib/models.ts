@@ -509,22 +509,40 @@ export interface PricePoint {
   plusFinal: number | null;
 }
 
-/** psPrices/{igdbId}: a game's Greek PS Store price and how it has changed. Server only. */
+/** One edition's price and how it has changed. */
+export interface EditionRecord {
+  productId: string;
+  current: StorePrice | null;
+  /** Newest first. */
+  history: PricePoint[];
+  /** The price before this edition's changes not yet alerted; null: nothing pending. */
+  alertFrom: PricePoint | null;
+}
+
+/** psPrices/{igdbId}: a game's Greek PS Store prices, per edition, and how they changed. Server only. */
 export interface PsPriceRecord {
   igdbId: number;
   conceptId: string | null;
   foundBy: 'igdb' | 'website' | 'product' | 'search' | null;
   /** When the concept was last looked for. */
   lookedUpAt: number;
-  current: StorePrice | null;
-  /** Newest first. */
-  history: PricePoint[];
+  defaultProductId: string | null;
+  /** Product ids in the store's order; editions gone from the page stay, after the rest. */
+  order: string[];
+  editions: Record<string, EditionRecord>;
+  /** Some edition has alertFrom set: what the alert step queries. */
+  alertPending: boolean;
   checkedAt: number;
   /** After a check that failed (the store or IGDB didn't answer): not checked again before this. */
   retryAt?: number;
-  /** The price before the changes not yet alerted; null: nothing pending. */
-  alertFrom: PricePoint | null;
 }
 
+export type EditionView = Pick<EditionRecord, 'productId' | 'current' | 'history'>;
+
 /** What the game page gets. */
-export type PsPriceView = Pick<PsPriceRecord, 'conceptId' | 'current' | 'history'>;
+export interface PsPriceView {
+  conceptId: string | null;
+  defaultProductId: string | null;
+  /** In `order`. */
+  editions: EditionView[];
+}

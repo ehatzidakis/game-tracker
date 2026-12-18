@@ -7,16 +7,17 @@ import { igdbQuery } from './igdb-client.js';
 import { coverIcon, sendToUser, settingsOf, userRefs, type PushPayload } from './jobs.js';
 import type { PricePoint, PsPriceRecord, TrackedGame } from './models.js';
 import { QUEUE_HORIZON_MS } from './opencritic-match.js';
-import { isPriceStale, recordPrice } from './ps-price-record.js';
+import { chooseEdition, isPriceRecord, isPriceStale, recordPrice } from './ps-price-record.js';
 import { psnAccessToken } from './psn.js';
 import {
   normaliseStoreName,
   parseConceptEditions,
   storeIdsOf,
+  type StoreEditions,
   type StorePrice,
 } from './ps-store.js';
 
-export { isPriceStale, recordPrice };
+export { chooseEdition, isPriceRecord, isPriceStale, recordPrice };
 
 const PS4 = 48;
 const PS5 = 167;
@@ -132,7 +133,7 @@ export interface PriceLookup {
   supported: boolean;
   conceptId: string | null;
   foundBy: PsPriceRecord['foundBy'];
-  price: StorePrice | null;
+  editions: StoreEditions | null;
 }
 
 /**
@@ -149,17 +150,16 @@ export async function lookUpPrice(
     `fields name, platforms, websites.url, websites.type.type, external_games.uid, external_games.external_game_source; where id = ${igdbId}; limit 1;`,
   );
   if (!game || !game.platforms?.some((p) => p === PS4 || p === PS5)) {
-    return { supported: false, conceptId: null, foundBy: null, price: null };
+    return { supported: false, conceptId: null, foundBy: null, editions: null };
   }
   const found = knownConcept ?? (await findConcept(game, token));
-  if (!found) return { supported: true, conceptId: null, foundBy: null, price: null };
+  if (!found) return { supported: true, conceptId: null, foundBy: null, editions: null };
   const html = await fetchPage(`https://store.playstation.com/en-gr/concept/${found.conceptId}`);
-  const parsed = html ? parseConceptEditions(html, game.name, found.conceptId) : null;
   return {
     supported: true,
     conceptId: found.conceptId,
     foundBy: found.foundBy,
-    price: parsed?.editions.find((e) => e.productId === parsed.defaultProductId) ?? null,
+    editions: html ? parseConceptEditions(html, game.name, found.conceptId) : null,
   };
 }
 
@@ -172,7 +172,14 @@ export async function refreshPrice(
 ): Promise<PsPriceRecord> {
   const known = stored?.conceptId ? { conceptId: stored.conceptId, foundBy: stored.foundBy } : null;
   const looked = await lookUpPrice(igdbId, known, () => psnAccessToken(db, now));
-  const record = recordPrice(stored, igdbId, looked.price, looked.conceptId, looked.foundBy, now);
+  const record = recordPrice(
+    stored,
+    igdbId,
+    looked.editions,
+    looked.conceptId,
+    looked.foundBy,
+    now,
+  );
   // A concept search that came up empty counts as a lookup, so it isn't repeated for 7 days.
   if (!known) record.lookedUpAt = now;
   await priceRef(db, igdbId).set(record);
@@ -191,7 +198,9 @@ export async function psPriceFor(
   now = Date.now(),
 ): Promise<PsPriceRecord | null> {
   const snap = await priceRef(db, igdbId).get();
-  const stored = snap.exists ? (snap.data() as PsPriceRecord) : null;
+  const data = snap.exists ? snap.data() : null;
+  // A record without the per-edition shape (old local testing) counts as missing.
+  const stored = isPriceRecord(data) ? data : null;
   if (stored && !isPriceStale(stored, now)) return stored;
   try {
     return await refreshPrice(db, igdbId, stored, now);
@@ -246,7 +255,7 @@ type Send = (userRef: DocumentReference, payload: PushPayload) => Promise<number
  * so a change alerts at most once (a crash can lose an alert, never repeat one). A Plus-only drop reaches only accounts known to have PS Plus.
  */
 export async function runPriceAlerts(db: Firestore, _now = Date.now(), send: Send = sendToUser) {
-  const pending = await db.collection('psPrices').where('alertFrom', '!=', null).get();
+  const pending = await db.collection('psPrices').where('alertPending', '==', true).get();
   if (!pending.docs.length) return { pending: 0, sent: 0 };
   const users = await Promise.all(
     (await userRefs(db)).map(async (ref) => ({ ref, settings: await settingsOf(ref) })),
@@ -254,16 +263,26 @@ export async function runPriceAlerts(db: Firestore, _now = Date.now(), send: Sen
   let sent = 0;
   for (const doc of pending.docs) {
     const record = doc.data() as PsPriceRecord;
-    const latest = record.history[0];
+    const edition = record.defaultProductId ? record.editions[record.defaultProductId] : undefined;
+    const latest = edition?.history[0];
     // Cleared before sending: a crash can lose an alert but never repeat one. The precondition
     // makes a game-page refresh that rewrote the record meanwhile win; it is left for next run.
+    const cleared = Object.fromEntries(
+      Object.entries(record.editions).map(([id, e]) => [id, { ...e, alertFrom: null }]),
+    );
     try {
-      await doc.ref.update({ alertFrom: null }, { lastUpdateTime: doc.updateTime });
+      await doc.ref.update(
+        { editions: cleared, alertPending: false },
+        { lastUpdateTime: doc.updateTime },
+      );
     } catch (error) {
       console.error(`Price alerts for ${record.igdbId} skipped`, error);
       continue;
     }
-    if (!record.alertFrom || !record.current || !latest) continue;
+    // Task 3 makes this follow each user's pick; for now everyone is told about the default.
+    const alertFrom = edition?.alertFrom;
+    const current = edition?.current;
+    if (!alertFrom || !current || !latest) continue;
     for (const { ref, settings } of users) {
       try {
         if (settings.priceAlerts === false) continue;
@@ -272,10 +291,10 @@ export async function runPriceAlerts(db: Firestore, _now = Date.now(), send: Sen
         if (!game || game.status !== 'wishlist' || game.preordered) continue;
         // Unknown counts as not a member here: only what everyone pays can alert them.
         const member = settings.psn?.plus === true;
-        const before = payable(record.alertFrom, member);
+        const before = payable(alertFrom, member);
         const after = payable(latest, member);
         if (before === null || after === null || after >= before) continue;
-        const notice = priceDropNotice(game, record.current, member);
+        const notice = priceDropNotice(game, current, member);
         if (notice) sent += await send(ref, notice);
       } catch (error) {
         console.error(`Price alert for ${record.igdbId} to ${ref.id} failed`, error);
@@ -340,7 +359,8 @@ export async function runPsPriceRefresh(
   const done = new Set<number>();
   for (const id of queue.ids) {
     const snap = await priceRef(db, id).get();
-    const stored = snap.exists ? (snap.data() as PsPriceRecord) : null;
+    const data = snap.exists ? snap.data() : null;
+    const stored = isPriceRecord(data) ? data : null;
     if (stored && !isPriceStale(stored, now)) {
       done.add(id);
       continue;

@@ -1,15 +1,20 @@
 import type { PricePoint, PsPriceRecord } from '../../../api/_lib/models.js';
-import { isPriceStale, recordPrice } from '../../../api/_lib/ps-price-record.js';
+import {
+  chooseEdition,
+  isPriceRecord,
+  isPriceStale,
+  recordPrice,
+} from '../../../api/_lib/ps-price-record.js';
 import { payable, priceDropNotice, runPriceAlerts } from '../../../api/_lib/ps-prices.js';
-import type { StorePrice } from '../../../api/_lib/ps-store.js';
+import type { StoreEditions, StorePrice } from '../../../api/_lib/ps-store.js';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 const offer = (final: number, base = 5999) => ({ base, final, discount: null, endsAt: null });
-const price = (final: number, plus: number | null): StorePrice => ({
+const price = (final: number, plus: number | null, productId = 'P'): StorePrice => ({
   conceptId: '10000333',
-  productId: 'EP0700-PPSA04609_00-ELDENRING0000000',
+  productId,
   edition: 'ELDEN RING PS4 & PS5',
   free: false,
   price: offer(final),
@@ -17,66 +22,195 @@ const price = (final: number, plus: number | null): StorePrice => ({
   launch: null,
   lowest30: null,
 });
+/** What the store page gave: the first edition is the default. */
+const editions = (...prices: StorePrice[]): StoreEditions => ({
+  conceptId: '10000333',
+  defaultProductId: prices[0].productId,
+  editions: prices,
+});
+/** A single edition, P, as the store page gave it. */
+const one = (final: number, plus: number | null) => editions(price(final, plus));
 
 describe('recordPrice', () => {
   it('records the first price without anything to alert', () => {
-    const record = recordPrice(null, 119133, price(5999, 3899), '10000333', 'igdb', 1000);
-    expect(record.history).toEqual([{ at: 1000, final: 5999, plusFinal: 3899 }]);
-    expect(record.alertFrom).toBeNull();
+    const record = recordPrice(null, 119133, one(5999, 3899), '10000333', 'igdb', 1000);
+    expect(record.editions['P'].history).toEqual([{ at: 1000, final: 5999, plusFinal: 3899 }]);
+    expect(record.editions['P'].alertFrom).toBeNull();
+    expect(record.alertPending).toBe(false);
     expect(record).toMatchObject({
       igdbId: 119133,
       conceptId: '10000333',
       foundBy: 'igdb',
+      defaultProductId: 'P',
       checkedAt: 1000,
     });
   });
 
+  it("records every edition, in the store's order, with its first history point", () => {
+    const record = recordPrice(
+      null,
+      1,
+      editions(price(5999, null, 'A'), price(7999, null, 'B')),
+      '10000333',
+      'igdb',
+      1000,
+    );
+    expect(record.order).toEqual(['A', 'B']);
+    expect(record.editions['B'].history).toEqual([{ at: 1000, final: 7999, plusFinal: null }]);
+    expect(record.editions['A'].current?.price?.final).toBe(5999);
+    expect(record.alertPending).toBe(false);
+  });
+
   it('leaves the history alone when the price is the same', () => {
-    const first = recordPrice(null, 1, price(5999, 3899), '10000333', 'igdb', 1000);
-    const again = recordPrice(first, 1, price(5999, 3899), '10000333', 'igdb', 2000);
-    expect(again.history).toEqual(first.history);
+    const first = recordPrice(null, 1, one(5999, 3899), '10000333', 'igdb', 1000);
+    const again = recordPrice(first, 1, one(5999, 3899), '10000333', 'igdb', 2000);
+    expect(again.editions['P'].history).toEqual(first.editions['P'].history);
     expect(again.checkedAt).toBe(2000);
-    expect(again.alertFrom).toBeNull();
+    expect(again.editions['P'].alertFrom).toBeNull();
   });
 
   it('prepends a change and remembers the point before it', () => {
-    const first = recordPrice(null, 1, price(5999, 3899), '10000333', 'igdb', 1000);
-    const next = recordPrice(first, 1, price(4499, 3899), '10000333', 'igdb', 2000);
-    expect(next.history).toEqual([
+    const first = recordPrice(null, 1, one(5999, 3899), '10000333', 'igdb', 1000);
+    const next = recordPrice(first, 1, one(4499, 3899), '10000333', 'igdb', 2000);
+    expect(next.editions['P'].history).toEqual([
       { at: 2000, final: 4499, plusFinal: 3899 },
       { at: 1000, final: 5999, plusFinal: 3899 },
     ]);
-    expect(next.alertFrom).toEqual({ at: 1000, final: 5999, plusFinal: 3899 });
+    expect(next.editions['P'].alertFrom).toEqual({ at: 1000, final: 5999, plusFinal: 3899 });
+    expect(next.alertPending).toBe(true);
   });
 
   it('keeps the older alertFrom through a second change', () => {
-    const first = recordPrice(null, 1, price(5999, 3899), '10000333', 'igdb', 1000);
-    const second = recordPrice(first, 1, price(4499, null), '10000333', 'igdb', 2000);
-    const third = recordPrice(second, 1, price(3999, null), '10000333', 'igdb', 3000);
-    expect(third.history).toHaveLength(3);
-    expect(third.alertFrom).toEqual({ at: 1000, final: 5999, plusFinal: 3899 });
+    const first = recordPrice(null, 1, one(5999, 3899), '10000333', 'igdb', 1000);
+    const second = recordPrice(first, 1, one(4499, null), '10000333', 'igdb', 2000);
+    const third = recordPrice(second, 1, one(3999, null), '10000333', 'igdb', 3000);
+    expect(third.editions['P'].history).toHaveLength(3);
+    expect(third.editions['P'].alertFrom).toEqual({ at: 1000, final: 5999, plusFinal: 3899 });
   });
 
-  it('shows no current price when the page could not be read, keeping the history', () => {
-    const first = recordPrice(null, 1, price(5999, 3899), '10000333', 'igdb', 1000);
+  it('sets alertFrom only on the edition whose price changed', () => {
+    const first = recordPrice(
+      null,
+      1,
+      editions(price(5999, null, 'A'), price(7999, null, 'B')),
+      '10000333',
+      'igdb',
+      1000,
+    );
+    const next = recordPrice(
+      first,
+      1,
+      editions(price(4999, null, 'A'), price(7999, null, 'B')),
+      '10000333',
+      'igdb',
+      2000,
+    );
+    expect(next.editions['A'].alertFrom).toEqual({ at: 1000, final: 5999, plusFinal: null });
+    expect(next.editions['B'].alertFrom).toBeNull();
+    expect(next.editions['B'].history).toHaveLength(1);
+    expect(next.alertPending).toBe(true);
+  });
+
+  it("keeps a missing edition's history and alert, with no current price", () => {
+    const first = recordPrice(
+      null,
+      1,
+      editions(price(5999, null, 'A'), price(7999, null, 'B')),
+      '10000333',
+      'igdb',
+      1000,
+    );
+    const dropped = recordPrice(
+      first,
+      1,
+      editions(price(5999, null, 'A'), price(6999, null, 'B')),
+      '10000333',
+      'igdb',
+      2000,
+    );
+    const next = recordPrice(
+      dropped,
+      1,
+      editions(price(5999, null, 'A')),
+      '10000333',
+      'igdb',
+      3000,
+    );
+    expect(next.editions['B'].current).toBeNull();
+    expect(next.editions['B'].history).toEqual(dropped.editions['B'].history);
+    expect(next.editions['B'].alertFrom).toEqual(dropped.editions['B'].alertFrom);
+    expect(next.editions['B'].alertFrom).not.toBeNull();
+    expect(next.order).toEqual(['A', 'B']);
+    expect(next.alertPending).toBe(true);
+  });
+
+  it("drops every current price when the page can't be read, keeping histories", () => {
+    const first = recordPrice(
+      null,
+      1,
+      editions(price(5999, 3899, 'A'), price(7999, null, 'B')),
+      '10000333',
+      'igdb',
+      1000,
+    );
     const failed = recordPrice(first, 1, null, '10000333', 'igdb', 2000);
-    expect(failed.current).toBeNull();
-    expect(failed.history).toEqual(first.history);
-    expect(failed.alertFrom).toEqual(first.alertFrom);
+    expect(failed.editions['A'].current).toBeNull();
+    expect(failed.editions['B'].current).toBeNull();
+    expect(failed.editions['A'].history).toEqual(first.editions['A'].history);
+    expect(failed.editions['B'].history).toEqual(first.editions['B'].history);
+    expect(failed.defaultProductId).toBe('A');
+    expect(failed.order).toEqual(['A', 'B']);
     expect(failed.checkedAt).toBe(2000);
   });
 
-  it('records no history for a game with no price and no record', () => {
+  it('records no editions for a game with no price and no record', () => {
     const none = recordPrice(null, 1, null, null, null, 1000);
-    expect(none.history).toEqual([]);
+    expect(none.editions).toEqual({});
+    expect(none.order).toEqual([]);
+    expect(none.defaultProductId).toBeNull();
     expect(none.conceptId).toBeNull();
-    expect(none.current).toBeNull();
+    expect(none.alertPending).toBe(false);
+  });
+});
+
+describe('chooseEdition', () => {
+  const list = [
+    { productId: 'A', current: null },
+    { productId: 'B', current: 'b' },
+    { productId: 'C', current: 'c' },
+  ];
+
+  it('is the pick when it has a current price', () => {
+    expect(chooseEdition(list, 'B', 'C')?.productId).toBe('C');
+  });
+
+  it('is the default when the pick has no current price or is unknown', () => {
+    expect(chooseEdition(list, 'B', 'A')?.productId).toBe('B');
+    expect(chooseEdition(list, 'B', 'Z')?.productId).toBe('B');
+    expect(chooseEdition(list, 'B', null)?.productId).toBe('B');
+  });
+
+  it('is the first priced edition when the default has no price', () => {
+    expect(chooseEdition(list, 'A', null)?.productId).toBe('B');
+  });
+
+  it('is null when nothing has a price', () => {
+    expect(chooseEdition([{ productId: 'A', current: null }], 'A', 'A')).toBeNull();
+    expect(chooseEdition([], null, null)).toBeNull();
+  });
+});
+
+describe('isPriceRecord', () => {
+  it('treats an old-shape record as missing', () => {
+    expect(isPriceRecord({ current: null, history: [] })).toBe(false);
+    expect(isPriceRecord(undefined)).toBe(false);
+    expect(isPriceRecord(recordPrice(null, 1, one(5999, null), '1', 'igdb', 1))).toBe(true);
   });
 });
 
 describe('isPriceStale', () => {
   const now = 100 * DAY;
-  const withConcept = recordPrice(null, 1, price(5999, null), '10000333', 'igdb', now - 19 * HOUR);
+  const withConcept = recordPrice(null, 1, one(5999, null), '10000333', 'igdb', now - 19 * HOUR);
 
   it('is fresh at 19 hours and stale at 20', () => {
     expect(isPriceStale({ ...withConcept, checkedAt: now - 19 * HOUR }, now)).toBe(false);
@@ -98,7 +232,7 @@ describe('isPriceStale', () => {
   it('drops retryAt once a check succeeds', () => {
     const failed = { ...withConcept, retryAt: now + HOUR };
     expect(
-      recordPrice(failed, 1, price(5999, null), '10000333', 'igdb', now).retryAt,
+      recordPrice(failed, 1, one(5999, null), '10000333', 'igdb', now).retryAt,
     ).toBeUndefined();
   });
 
@@ -197,11 +331,11 @@ function alertDb(docs: Record<string, object>, beforeUpdate: (path: string) => v
   const collection = (path: string): never =>
     ({
       doc: (id: string) => docRef(`${path}/${id}`),
-      where: (field: string) => ({
+      where: (field: string, _op: string, value: unknown) => ({
         get: async () => ({
           docs: [...data.keys()]
             .filter((p) => p.startsWith(`${path}/`))
-            .filter((p) => (data.get(p) as Record<string, unknown>)[field] != null)
+            .filter((p) => (data.get(p) as Record<string, unknown>)[field] === value)
             .map(snap),
         }),
       }),
@@ -221,19 +355,27 @@ function alertDb(docs: Record<string, object>, beforeUpdate: (path: string) => v
 describe('runPriceAlerts', () => {
   const was: PricePoint = { at: 1, final: 4799, plusFinal: 4799 };
   const record = (now: PricePoint, from: PricePoint = was): PsPriceRecord => ({
-    ...recordPrice(null, 7, price(5999, null), '10000333', 'igdb', 1),
+    ...recordPrice(null, 7, one(5999, null), '10000333', 'igdb', 1),
     igdbId: 7,
-    current: {
-      ...price(now.final ?? 0, now.plusFinal),
-      price: { base: 5999, final: now.final ?? 0, discount: '-20%', endsAt: null },
-      plusPrice:
-        now.plusFinal === null || now.plusFinal === now.final
-          ? null
-          : { base: 5999, final: now.plusFinal, discount: '-35%', endsAt: null },
+    alertPending: true,
+    editions: {
+      P: {
+        productId: 'P',
+        current: {
+          ...price(now.final ?? 0, now.plusFinal),
+          price: { base: 5999, final: now.final ?? 0, discount: '-20%', endsAt: null },
+          plusPrice:
+            now.plusFinal === null || now.plusFinal === now.final
+              ? null
+              : { base: 5999, final: now.plusFinal, discount: '-35%', endsAt: null },
+        },
+        history: [now, from],
+        alertFrom: from,
+      },
     },
-    history: [now, from],
-    alertFrom: from,
   });
+  const alertFromOf = (data: Map<string, unknown>) =>
+    (data.get('psPrices/7') as PsPriceRecord).editions['P'].alertFrom;
   const wishlist = { igdbId: 7, name: 'Elden Ring', coverId: 'c', status: 'wishlist' };
   const run = async (
     docs: Record<string, object>,
@@ -258,7 +400,8 @@ describe('runPriceAlerts', () => {
     };
     const first = await run(docs);
     expect(first.sent).toEqual(['ann: €38.99 (-35%) with PS Plus']);
-    expect((first.data.get('psPrices/7') as PsPriceRecord).alertFrom).toBeNull();
+    expect(alertFromOf(first.data)).toBeNull();
+    expect((first.data.get('psPrices/7') as PsPriceRecord).alertPending).toBe(false);
     const second = await run(Object.fromEntries(first.data) as Record<string, object>);
     expect(second.sent).toEqual([]);
   });
@@ -299,7 +442,7 @@ describe('runPriceAlerts', () => {
       'users/dan': {},
     });
     expect(sent).toEqual([]);
-    expect((data.get('psPrices/7') as PsPriceRecord).alertFrom).toBeNull();
+    expect(alertFromOf(data)).toBeNull();
   });
 
   it('does not alert a price rise', async () => {
@@ -340,7 +483,7 @@ describe('runPriceAlerts', () => {
         throw new Error('push failed');
       };
       await runPriceAlerts(db, 10, failing);
-      expect((data.get('psPrices/7') as PsPriceRecord).alertFrom).toBeNull();
+      expect(alertFromOf(data)).toBeNull();
       const sent: string[] = [];
       await runPriceAlerts(db, 10, async (_ref, payload) => {
         sent.push(payload.body);
@@ -363,7 +506,7 @@ describe('runPriceAlerts', () => {
       });
       expect(sent).toEqual([]);
       expect(result.sent).toBe(0);
-      expect((data.get('psPrices/7') as PsPriceRecord).alertFrom).not.toBeNull();
+      expect(alertFromOf(data)).not.toBeNull();
     });
   });
 });

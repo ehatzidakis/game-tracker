@@ -53,10 +53,11 @@ const record = (igdbId: number, checkedAt: number): PsPriceRecord => ({
   conceptId: '1',
   foundBy: 'igdb',
   lookedUpAt: checkedAt,
-  current: null,
-  history: [],
+  defaultProductId: null,
+  order: [],
+  editions: {},
+  alertPending: false,
   checkedAt,
-  alertFrom: null,
 });
 
 describe('PS price queue', () => {

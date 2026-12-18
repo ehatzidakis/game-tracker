@@ -63,6 +63,7 @@ import {
 import { BrowseService } from '../../core/browse';
 import { attachSwipe, reducedMotion, type SwipeDir } from '../../shared/swipe';
 import { describeCheck, OpenCriticService } from '../../core/opencritic';
+import { chooseEdition } from '../../../../api/_lib/ps-price-record.js';
 import { euros, historyRows, priceTag, PsPriceService, saleLines } from '../../core/ps-price';
 import type { OpenCriticScore } from '../../../../api/_lib/opencritic-match.js';
 import { PLAYSTATION } from '../../shared/event-icon';
@@ -873,10 +874,15 @@ export class GamePage {
   /** Whether the PlayStation account has PS Plus: false greys the Plus prices (unknown counts as yes). */
   protected readonly hasPlus = computed(() => this.library.settings().psn?.plus);
   /** The header's price: what you'd pay, null when there's none to show. */
-  protected readonly priceTag = computed(() => priceTag(this.priceQuery.data(), this.hasPlus()));
-  protected readonly saleLines = computed(() => saleLines(this.priceQuery.data()));
-  protected readonly historyRows = computed(() => historyRows(this.priceQuery.data()));
-  protected readonly priceCurrent = computed(() => this.priceQuery.data()?.current ?? null);
+  /** The edition the header shows: the default one until the picker (a later step) lands. */
+  private readonly shownEdition = computed(() => {
+    const view = this.priceQuery.data();
+    return view ? chooseEdition(view.editions, view.defaultProductId, null) : null;
+  });
+  protected readonly priceTag = computed(() => priceTag(this.shownEdition(), this.hasPlus()));
+  protected readonly saleLines = computed(() => saleLines(this.shownEdition()));
+  protected readonly historyRows = computed(() => historyRows(this.shownEdition()));
+  protected readonly priceCurrent = computed(() => this.shownEdition()?.current ?? null);
   /** A PS4/PS5 game's price is on its way: the button row keeps its room so nothing moves. */
   protected readonly priceSlot = computed(
     () => this.onPlayStation() && !this.preview() && this.priceQuery.isPending(),

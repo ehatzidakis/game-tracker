@@ -1,7 +1,7 @@
 // Links your PlayStation account: POST /api/psn { onlineId } with the Firebase ID token checks it
 // with PlayStation and saves it on users/{uid} (field "psn"). DELETE /api/psn unlinks it.
-// GET /api/psn?game=<igdbId> gives a game's Greek PS Store price and its history (a PsPriceView),
-// from the shared store, looked up again when it's a day old; with no concept, conceptId is null.
+// GET /api/psn?game=<igdbId> gives a game's Greek PS Store price and its history for every edition
+// (a PsPriceView), from the shared store, looked up again when it's a day old; with no concept, conceptId is null.
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { adminDb } from './_lib/admin.js';
@@ -19,8 +19,18 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const record = await psPriceFor(adminDb(), game);
     const view: PsPriceView = record
-      ? { conceptId: record.conceptId, current: record.current, history: record.history }
-      : { conceptId: null, current: null, history: [] };
+      ? {
+          conceptId: record.conceptId,
+          defaultProductId: record.defaultProductId,
+          editions: record.order
+            .filter((id) => record.editions[id])
+            .map((id) => ({
+              productId: id,
+              current: record.editions[id].current,
+              history: record.editions[id].history,
+            })),
+        }
+      : { conceptId: null, defaultProductId: null, editions: [] };
     return json(view);
   } catch (error) {
     console.error(error);

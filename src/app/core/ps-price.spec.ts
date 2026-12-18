@@ -1,12 +1,12 @@
-import type { PsPriceView } from '../../../api/_lib/models.js';
+import type { EditionView } from '../../../api/_lib/models.js';
 import type { StorePrice } from '../../../api/_lib/ps-store.js';
 import { euros, historyRows, priceTag, saleLines } from './ps-price';
 
 const noon = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d, 12);
 
-function view(over: Partial<StorePrice> = {}, history: PsPriceView['history'] = []): PsPriceView {
+function view(over: Partial<StorePrice> = {}, history: EditionView['history'] = []): EditionView {
   return {
-    conceptId: '10000333',
+    productId: 'EP1',
     current: {
       conceptId: '10000333',
       productId: 'EP1',
@@ -114,7 +114,7 @@ describe('priceTag', () => {
 
   it('gives nothing without a price', () => {
     expect(priceTag(view({ price: null }), true)).toBeNull();
-    expect(priceTag({ conceptId: null, current: null, history: [] }, true)).toBeNull();
+    expect(priceTag({ current: null, history: [] }, true)).toBeNull();
     expect(priceTag(undefined, true)).toBeNull();
   });
 });

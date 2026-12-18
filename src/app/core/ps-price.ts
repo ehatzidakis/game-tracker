@@ -1,7 +1,10 @@
 import { inject, Injectable } from '@angular/core';
-import type { PsPriceView } from '../../../api/_lib/models.js';
+import type { EditionView, PsPriceView } from '../../../api/_lib/models.js';
 import type { StoreOffer } from '../../../api/_lib/ps-store.js';
 import { AuthService } from './auth.service';
+
+/** The one edition the header, sale lines and history are about. */
+type ShownEdition = Pick<EditionView, 'current' | 'history'>;
 
 /** What the header shows beside the store button. */
 export interface PriceTag {
@@ -42,7 +45,7 @@ const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric'
 const END = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 
 /** What a game costs beside its store button; null when there's no price to show. */
-export function priceTag(view: PsPriceView | null | undefined, plus?: boolean): PriceTag | null {
+export function priceTag(view: ShownEdition | null | undefined, plus?: boolean): PriceTag | null {
   const current = view?.current;
   if (!current) return null;
   if (current.free) return { now: 'Free', was: null, discount: null, plus: null, plusPrice: null };
@@ -72,7 +75,7 @@ export function priceTag(view: PsPriceView | null | undefined, plus?: boolean): 
 }
 
 /** One line for each sale on now: "-35% with PS Plus · ends 31 Dec". */
-export function saleLines(view: PsPriceView | null | undefined): SaleLine[] {
+export function saleLines(view: ShownEdition | null | undefined): SaleLine[] {
   const current = view?.current;
   if (!current) return [];
   const line = (offer: StoreOffer | null, plus: boolean): SaleLine | null =>
@@ -86,7 +89,7 @@ export function saleLines(view: PsPriceView | null | undefined): SaleLine[] {
 }
 
 /** The recorded changes, newest first, then the store's launch price. */
-export function historyRows(view: PsPriceView | null | undefined): HistoryRow[] {
+export function historyRows(view: ShownEdition | null | undefined): HistoryRow[] {
   if (!view) return [];
   const rows: HistoryRow[] = view.history.map((p) => ({
     key: String(p.at),

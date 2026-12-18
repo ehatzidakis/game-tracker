@@ -1,7 +1,7 @@
 // The pure half of a game's PS Store price record: what a check changes, and when one is due.
 // Kept apart from ps-prices.ts (which talks to IGDB, PlayStation and Firestore) so it tests alone.
-import type { PricePoint, PsPriceRecord } from './models.js';
-import type { StorePrice } from './ps-store.js';
+import type { EditionRecord, PricePoint, PsPriceRecord } from './models.js';
+import type { StoreEditions, StorePrice } from './ps-store.js';
 
 const HOUR = 3_600_000;
 /** A price is checked again after this long. */
@@ -16,16 +16,40 @@ const pointOf = (price: StorePrice | null): Pick<PricePoint, 'final' | 'plusFina
   plusFinal: price?.plusPrice?.final ?? null,
 });
 
+/** One edition after a check: a changed price goes on the front of its history. */
+function nextEdition(
+  before: EditionRecord | undefined,
+  productId: string,
+  price: StorePrice,
+  now: number,
+): EditionRecord {
+  const point = { at: now, ...pointOf(price) };
+  const last = before?.history[0];
+  if (!before || !last) {
+    return { productId, current: price, history: [point], alertFrom: before?.alertFrom ?? null };
+  }
+  if (last.final === point.final && last.plusFinal === point.plusFinal) {
+    return { ...before, current: price };
+  }
+  return {
+    productId,
+    current: price,
+    history: [point, ...before.history],
+    alertFrom: before.alertFrom ?? last,
+  };
+}
+
 /**
- * The record after a check. `price` null means the page couldn't be read (or the game isn't
- * sold): the current price is dropped (nothing is shown rather than a stale price), the history
- * stays and the check time moves. A changed price goes on the front of
- * the history, and `alertFrom` keeps the price before the oldest change not yet alerted.
+ * The record after a check. `found` null means the page couldn't be read (or the game isn't
+ * sold): every current price is dropped (nothing is shown rather than a stale price), the
+ * histories stay and the check time moves. Each edition is handled alone: a changed price goes on
+ * the front of its history, and `alertFrom` keeps the price before the oldest change not yet
+ * alerted. An edition missing from the page keeps its history and `alertFrom`, with no current price.
  */
 export function recordPrice(
   record: PsPriceRecord | null,
   igdbId: number,
-  price: StorePrice | null,
+  found: StoreEditions | null,
   conceptId: string | null,
   foundBy: PsPriceRecord['foundBy'],
   now: number,
@@ -35,35 +59,43 @@ export function recordPrice(
     conceptId: null,
     foundBy: null,
     lookedUpAt: now,
-    current: null,
-    history: [],
+    defaultProductId: null,
+    order: [],
+    editions: {},
+    alertPending: false,
     checkedAt: now,
-    alertFrom: null,
   };
+  const listed = found?.editions ?? [];
+  const listedIds = new Set(listed.map((e) => e.productId));
+  const editions: Record<string, EditionRecord> = {};
+  // Gone from the page: no price now, history and pending alert kept.
+  for (const [id, edition] of Object.entries(base.editions)) {
+    if (!listedIds.has(id)) editions[id] = { ...edition, current: null };
+  }
+  for (const price of listed) {
+    editions[price.productId] = nextEdition(
+      base.editions[price.productId],
+      price.productId,
+      price,
+      now,
+    );
+  }
   const next: PsPriceRecord = {
     ...base,
     conceptId: conceptId ?? base.conceptId,
     foundBy: conceptId ? foundBy : base.foundBy,
+    defaultProductId: found ? found.defaultProductId : base.defaultProductId,
+    order: [...listed.map((e) => e.productId), ...base.order.filter((id) => !listedIds.has(id))],
+    editions,
+    alertPending: Object.values(editions).some((e) => e.alertFrom !== null),
     checkedAt: now,
   };
   // This check worked, so any wait set by an earlier failed one is over.
   delete next.retryAt;
-  if (!price) {
-    // Nothing readable: show nothing rather than a stale price; the history stays.
-    next.current = null;
-    return next;
-  }
-  next.current = price;
-  const point = { at: now, ...pointOf(price) };
-  const last = base.history[0];
-  if (!last) {
-    next.history = [point];
-  } else if (last.final !== point.final || last.plusFinal !== point.plusFinal) {
-    next.history = [point, ...base.history];
-    next.alertFrom = base.alertFrom ?? last;
-  }
   return next;
 }
+
+const hasPrice = (record: PsPriceRecord) => Object.values(record.editions).some((e) => e.current);
 
 /**
  * Checked 20 hours ago or more (2 hours when the page showed no price); with no concept, looked up
@@ -72,5 +104,30 @@ export function recordPrice(
 export function isPriceStale(record: PsPriceRecord, now: number): boolean {
   if (record.retryAt !== undefined && now < record.retryAt) return false;
   if (!record.conceptId) return now - record.lookedUpAt >= CONCEPT_RETRY_MS;
-  return now - record.checkedAt >= (record.current ? PRICE_STALE_MS : EMPTY_STALE_MS);
+  return now - record.checkedAt >= (hasPrice(record) ? PRICE_STALE_MS : EMPTY_STALE_MS);
+}
+
+/** Whether a stored document has the per-edition shape (older ones are read as missing). */
+export function isPriceRecord(data: unknown): data is PsPriceRecord {
+  const record = data as Partial<PsPriceRecord> | null | undefined;
+  return (
+    !!record &&
+    typeof record.editions === 'object' &&
+    record.editions !== null &&
+    Array.isArray(record.order)
+  );
+}
+
+/**
+ * The pick if it has a current price, else the default if it has one, else the first in order
+ * with one; null if none.
+ */
+export function chooseEdition<T extends { productId: string; current: unknown }>(
+  editions: T[],
+  defaultProductId: string | null,
+  pick: string | null | undefined,
+): T | null {
+  const priced = (id: string | null | undefined) =>
+    id ? editions.find((e) => e.productId === id && e.current) : undefined;
+  return priced(pick) ?? priced(defaultProductId) ?? editions.find((e) => e.current) ?? null;
 }

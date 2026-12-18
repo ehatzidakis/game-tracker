@@ -1,4 +1,4 @@
-import { psPriceFor } from '../../../api/_lib/ps-prices.js';
+import { isPriceRecord, psPriceFor } from '../../../api/_lib/ps-prices.js';
 import type { PsPriceRecord } from '../../../api/_lib/models.js';
 
 const HOUR = 3_600_000;
@@ -30,20 +30,29 @@ const stored: PsPriceRecord = {
   conceptId: '10000333',
   foundBy: 'igdb',
   lookedUpAt: now - 100 * HOUR,
-  current: {
-    conceptId: '10000333',
-    productId: 'P',
-    edition: 'ELDEN RING PS4 & PS5',
-    free: false,
-    price: { base: 5999, final: 5999, discount: null, endsAt: null },
-    plusPrice: null,
-    launch: null,
-    lowest30: null,
+  defaultProductId: 'P',
+  order: ['P'],
+  editions: {
+    P: {
+      productId: 'P',
+      current: {
+        conceptId: '10000333',
+        productId: 'P',
+        edition: 'ELDEN RING PS4 & PS5',
+        free: false,
+        price: { base: 5999, final: 5999, discount: null, endsAt: null },
+        plusPrice: null,
+        launch: null,
+        lowest30: null,
+      },
+      history: [{ at: now - 100 * HOUR, final: 5999, plusFinal: null }],
+      alertFrom: null,
+    },
   },
-  history: [{ at: now - 100 * HOUR, final: 5999, plusFinal: null }],
+  alertPending: false,
   checkedAt: now - 30 * HOUR,
-  alertFrom: null,
 };
+const edition = stored.editions['P'];
 
 const igdbGame = [
   {
@@ -94,7 +103,7 @@ describe('psPriceFor when the lookup goes wrong', () => {
     igdbStatus = 500;
     const { db, data } = fakeDb({ 'psPrices/119133': stored });
     const first = await psPriceFor(db, 119133, now);
-    expect(first).toMatchObject({ current: stored.current, history: stored.history });
+    expect(first).toMatchObject({ editions: stored.editions });
     expect(first?.retryAt).toBe(now + HOUR);
     expect((data.get('psPrices/119133') as PsPriceRecord).retryAt).toBe(now + HOUR);
 
@@ -114,8 +123,8 @@ describe('psPriceFor when the lookup goes wrong', () => {
     const { db } = fakeDb({ 'psPrices/119133': stored });
     const record = await psPriceFor(db, 119133, now);
     expect(storeCalls).toBe(1);
-    expect(record?.current).toEqual(stored.current);
-    expect(record?.history).toEqual(stored.history);
+    expect(record?.editions['P'].current).toEqual(edition.current);
+    expect(record?.editions['P'].history).toEqual(edition.history);
     expect(record?.retryAt).toBe(now + HOUR);
   });
 
@@ -123,7 +132,7 @@ describe('psPriceFor when the lookup goes wrong', () => {
     storeFetch = async () => new Response('busy', { status: 503 });
     const { db } = fakeDb({ 'psPrices/119133': stored });
     const record = await psPriceFor(db, 119133, now);
-    expect(record?.current).toEqual(stored.current);
+    expect(record?.editions['P'].current).toEqual(edition.current);
   });
 
   it('saves nothing for a first lookup the store does not answer, so the next visit tries again', async () => {
@@ -136,8 +145,25 @@ describe('psPriceFor when the lookup goes wrong', () => {
   it('shows no price when the page loads but carries none', async () => {
     const { db } = fakeDb({ 'psPrices/119133': stored });
     const record = await psPriceFor(db, 119133, now);
-    expect(record?.current).toBeNull();
-    expect(record?.history).toEqual(stored.history);
+    expect(record?.editions['P'].current).toBeNull();
+    expect(record?.editions['P'].history).toEqual(edition.history);
     expect(record?.checkedAt).toBe(now);
+  });
+
+  it('rebuilds an old-shape stored record in the new shape', async () => {
+    const oldShape = {
+      igdbId: 119133,
+      conceptId: '10000333',
+      foundBy: 'igdb',
+      lookedUpAt: now - 100 * HOUR,
+      current: edition.current,
+      history: edition.history,
+      checkedAt: now - 30 * HOUR,
+      alertFrom: null,
+    };
+    const { db, data } = fakeDb({ 'psPrices/119133': oldShape });
+    const record = await psPriceFor(db, 119133, now);
+    expect(isPriceRecord(record)).toBe(true);
+    expect(isPriceRecord(data.get('psPrices/119133'))).toBe(true);
   });
 });
