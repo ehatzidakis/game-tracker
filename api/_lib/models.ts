@@ -140,6 +140,8 @@ export interface TrackedGame {
    * Yours: the daily job and the sync never write it. Read it with cardArt().
    */
   artworkId?: string | null;
+  /** The PS Store edition (a product id) whose price, history and alerts you see; missing: the default. */
+  psEdition?: string | null;
   genres: string[];
   developer: string | null;
   /** IGDB platform IDs the game is on. */

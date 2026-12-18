@@ -1,4 +1,4 @@
-import type { PricePoint, PsPriceRecord } from '../../../api/_lib/models.js';
+import type { EditionRecord, PricePoint, PsPriceRecord } from '../../../api/_lib/models.js';
 import {
   chooseEdition,
   isPriceRecord,
@@ -296,6 +296,13 @@ describe('priceDropNotice', () => {
     expect(priceDropNotice(game, current, false)?.body).toBe('€47.99 (-20%)');
   });
 
+  it('leads with the edition name when one is given', () => {
+    const current: StorePrice = { ...sale(7999, '-20%') };
+    expect(priceDropNotice(game, current, true, 'Deluxe Edition')?.body).toBe(
+      'Deluxe Edition: €79.99 (-20%)',
+    );
+  });
+
   it('is null with nothing to pay', () => {
     expect(priceDropNotice(game, { ...price(5999, null), price: null }, true)).toBeNull();
   });
@@ -452,6 +459,126 @@ describe('runPriceAlerts', () => {
       'users/ann/games/7': wishlist,
     });
     expect(sent).toEqual([]);
+  });
+
+  describe('by edition', () => {
+    const point = (final: number): PricePoint => ({ at: 1, final, plusFinal: final });
+    const NAMES: Record<string, string> = {
+      A: 'ELDEN RING PS4 & PS5',
+      B: 'ELDEN RING Deluxe Edition PS4 & PS5',
+      C: 'ELDEN RING Collector Edition PS5',
+    };
+    /** An edition now at `final`; `from` set means it dropped from there and is waiting to alert. */
+    const edition = (
+      id: string,
+      final: number | null,
+      from: number | null = null,
+    ): EditionRecord => ({
+      productId: id,
+      current:
+        final === null
+          ? null
+          : { ...price(final, null, id), edition: NAMES[id], price: offer(final, 7999) },
+      history: final === null ? [] : from === null ? [point(final)] : [point(final), point(from)],
+      alertFrom: from === null ? null : point(from),
+    });
+    const many = (...eds: EditionRecord[]): PsPriceRecord => ({
+      ...record(was),
+      defaultProductId: 'A',
+      order: eds.map((e) => e.productId),
+      editions: Object.fromEntries(eds.map((e) => [e.productId, e])),
+      alertPending: eds.some((e) => e.alertFrom !== null),
+    });
+    const pickedBy = (pick?: string) => ({ ...wishlist, ...(pick ? { psEdition: pick } : {}) });
+    const editionsOf = (data: Map<string, unknown>) =>
+      (data.get('psPrices/7') as PsPriceRecord).editions;
+
+    it('alerts a user about the edition they picked', async () => {
+      const { sent } = await run({
+        'psPrices/7': many(edition('A', 5999), edition('B', 5999, 7999)),
+        'users/ann': {},
+        'users/ann/games/7': pickedBy('B'),
+        'users/bob': {},
+        'users/bob/games/7': pickedBy(),
+      });
+      expect(sent).toEqual(['ann: Deluxe Edition: €59.99']);
+    });
+
+    it('keeps the euro sign real in a named-edition body', async () => {
+      const { sent } = await run({
+        'psPrices/7': many(edition('A', 5999), edition('B', 5999, 7999)),
+        'users/ann': {},
+        'users/ann/games/7': pickedBy('B'),
+      });
+      expect(sent[0].split(': ')[2].charCodeAt(0)).toBe(0x20ac);
+    });
+
+    it('alerts a user without a pick about the default edition, with the body as before', async () => {
+      const { sent } = await run({
+        'psPrices/7': many(edition('A', 4999, 5999), edition('B', 7999)),
+        'users/ann': {},
+        'users/ann/games/7': pickedBy(),
+        'users/bob': {},
+        'users/bob/games/7': pickedBy('B'),
+      });
+      expect(sent).toEqual(['ann: €49.99']);
+    });
+
+    it('uses the default for a pick that has no price now', async () => {
+      const { sent } = await run({
+        'psPrices/7': many(edition('A', 4999, 5999), edition('C', null)),
+        'users/ann': {},
+        'users/ann/games/7': pickedBy('C'),
+      });
+      expect(sent).toEqual(['ann: €49.99']);
+    });
+
+    it('sends the default-edition user nothing for a change on an edition nobody picked', async () => {
+      const { sent, data } = await run({
+        'psPrices/7': many(edition('A', 5999), edition('B', 5999, 7999)),
+        'users/ann': {},
+        'users/ann/games/7': pickedBy(),
+      });
+      expect(sent).toEqual([]);
+      expect(editionsOf(data)['B'].alertFrom).toBeNull();
+    });
+
+    it('clears every edition alertFrom and alertPending, even when the send throws', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { db, data } = alertDb({
+        'psPrices/7': many(edition('A', 4999, 5999), edition('B', 5999, 7999)),
+        'users/ann': {},
+        'users/ann/games/7': pickedBy('B'),
+      });
+      await runPriceAlerts(db, 10, async () => {
+        throw new Error('push failed');
+      });
+      expect(editionsOf(data)['A'].alertFrom).toBeNull();
+      expect(editionsOf(data)['B'].alertFrom).toBeNull();
+      expect((data.get('psPrices/7') as PsPriceRecord).alertPending).toBe(false);
+    });
+
+    it('never alerts for a switch of pick', async () => {
+      // Nothing is pending (B was cheaper all along): the query returns no record.
+      const { sent } = await run({
+        'psPrices/7': many(edition('A', 5999), edition('B', 4999)),
+        'users/ann': {},
+        'users/ann/games/7': pickedBy('B'),
+      });
+      expect(sent).toEqual([]);
+    });
+
+    it('skips a pending document of the wrong shape and still handles the others', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { sent } = await run({
+        'psPrices/9': { igdbId: 9, alertPending: true },
+        'psPrices/7': many(edition('A', 4999, 5999)),
+        'users/ann': {},
+        'users/ann/games/7': pickedBy(),
+      });
+      expect(sent).toEqual(['ann: €49.99']);
+      expect(error).toHaveBeenCalled();
+    });
   });
 
   describe('when something goes wrong', () => {

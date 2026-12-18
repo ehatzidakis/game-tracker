@@ -12,6 +12,7 @@ import { psnAccessToken } from './psn.js';
 import {
   normaliseStoreName,
   parseConceptEditions,
+  shortEditionName,
   storeIdsOf,
   type StoreEditions,
   type StorePrice,
@@ -232,6 +233,7 @@ export function priceDropNotice(
   game: Pick<TrackedGame, 'igdbId' | 'name' | 'coverId'>,
   current: StorePrice,
   plus: boolean | undefined,
+  editionName?: string | null,
 ): PushPayload | null {
   const everyone = current.price;
   const member = plus !== false && current.plusPrice;
@@ -240,7 +242,7 @@ export function priceDropNotice(
   const discount = offer.discount ? ` (${offer.discount})` : '';
   return {
     title: `${game.name} is cheaper`,
-    body: `${euros(offer.final)}${discount}${offer === member ? ' with PS Plus' : ''}`,
+    body: `${editionName ? `${editionName}: ` : ''}${euros(offer.final)}${discount}${offer === member ? ' with PS Plus' : ''}`,
     url: `/game/${game.igdbId}`,
     tag: `price-${game.igdbId}`,
     icon: coverIcon(game.coverId),
@@ -250,9 +252,11 @@ export function priceDropNotice(
 type Send = (userRef: DocumentReference, payload: PushPayload) => Promise<number>;
 
 /**
- * Sends the price drops not yet alerted: each record with `alertFrom` set is checked against every
- * user's Wishlist copy (never a pre-order, never when `priceAlerts` is off). It is cleared first,
- * so a change alerts at most once (a crash can lose an alert, never repeat one). A Plus-only drop reaches only accounts known to have PS Plus.
+ * Sends the price drops not yet alerted: each record with `alertPending` set is checked against
+ * every user's Wishlist copy (never a pre-order, never when `priceAlerts` is off), comparing only
+ * the edition that person follows (their pick if it has a price, else the default). The record's
+ * alerts are cleared first, so a change alerts at most once (a crash can lose an alert, never
+ * repeat one). A Plus-only drop reaches only accounts known to have PS Plus.
  */
 export async function runPriceAlerts(db: Firestore, _now = Date.now(), send: Send = sendToUser) {
   const pending = await db.collection('psPrices').where('alertPending', '==', true).get();
@@ -262,15 +266,18 @@ export async function runPriceAlerts(db: Firestore, _now = Date.now(), send: Sen
   );
   let sent = 0;
   for (const doc of pending.docs) {
-    const record = doc.data() as PsPriceRecord;
-    const edition = record.defaultProductId ? record.editions[record.defaultProductId] : undefined;
-    const latest = edition?.history[0];
+    const data = doc.data();
+    if (!isPriceRecord(data)) {
+      console.error(`Price alerts for ${doc.id} skipped: not a per-edition record`);
+      continue;
+    }
+    const record = data;
     // Cleared before sending: a crash can lose an alert but never repeat one. The precondition
     // makes a game-page refresh that rewrote the record meanwhile win; it is left for next run.
-    const cleared = Object.fromEntries(
-      Object.entries(record.editions).map(([id, e]) => [id, { ...e, alertFrom: null }]),
-    );
     try {
+      const cleared = Object.fromEntries(
+        Object.entries(record.editions).map(([id, e]) => [id, { ...e, alertFrom: null }]),
+      );
       await doc.ref.update(
         { editions: cleared, alertPending: false },
         { lastUpdateTime: doc.updateTime },
@@ -279,22 +286,29 @@ export async function runPriceAlerts(db: Firestore, _now = Date.now(), send: Sen
       console.error(`Price alerts for ${record.igdbId} skipped`, error);
       continue;
     }
-    // Task 3 makes this follow each user's pick; for now everyone is told about the default.
-    const alertFrom = edition?.alertFrom;
-    const current = edition?.current;
-    if (!alertFrom || !current || !latest) continue;
+    const inOrder = record.order.map((id) => record.editions[id]).filter(Boolean);
     for (const { ref, settings } of users) {
       try {
         if (settings.priceAlerts === false) continue;
         const snap = await ref.collection('games').doc(String(record.igdbId)).get();
         const game = snap.exists ? (snap.data() as TrackedGame) : null;
         if (!game || game.status !== 'wishlist' || game.preordered) continue;
+        // This person's edition: their pick if it has a price, else the default.
+        const edition = chooseEdition(inOrder, record.defaultProductId, game.psEdition);
+        const alertFrom = edition?.alertFrom;
+        const current = edition?.current;
+        const latest = edition?.history[0];
+        if (!edition || !alertFrom || !current || !latest) continue;
         // Unknown counts as not a member here: only what everyone pays can alert them.
         const member = settings.psn?.plus === true;
         const before = payable(alertFrom, member);
         const after = payable(latest, member);
         if (before === null || after === null || after >= before) continue;
-        const notice = priceDropNotice(game, current, member);
+        const named =
+          edition.productId === record.defaultProductId
+            ? null
+            : shortEditionName(current.edition, game.name);
+        const notice = priceDropNotice(game, current, member, named);
         if (notice) sent += await send(ref, notice);
       } catch (error) {
         console.error(`Price alert for ${record.igdbId} to ${ref.id} failed`, error);
