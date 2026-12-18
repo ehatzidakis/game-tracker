@@ -935,13 +935,77 @@ describe('GamePage', () => {
       });
     });
 
-    it('opens the Greek store page from the price record, even without an IGDB link', async () => {
-      const { el } = await withPrice(priced());
-      const link = el.querySelector(
-        'header a[aria-label="PlayStation Store"]',
-      ) as HTMLAnchorElement;
-      expect(link.getAttribute('href')).toBe(
+    const storeLink = (el: HTMLElement) =>
+      el.querySelector('header a[aria-label="PlayStation Store"]') as HTMLAnchorElement | null;
+    const withDlcPrice = (
+      psPrice: PsPriceView | Promise<PsPriceView>,
+      main: TrackedGame = mainGame(),
+    ) =>
+      render(
+        ownedDlc({}),
+        dlcDetails,
+        NO_OPENCRITIC,
+        [main],
+        [],
+        {},
+        undefined,
+        false,
+        undefined,
+        [],
+        psPrice,
+      );
+
+    it("a game's button prefers the price's storeUrl over IGDB's link", async () => {
+      const igdb = 'https://store.playstation.com/en-gb/concept/1';
+      const { el } = await render(
+        tracked({ psStoreUrl: igdb }),
+        { ...details, websites: [{ url: igdb, type: { type: 'Playstation' } }] },
+        NO_OPENCRITIC,
+        [],
+        [],
+        {},
+        undefined,
+        false,
+        undefined,
+        [],
+        priced(),
+      );
+      expect(storeLink(el)!.getAttribute('href')).toBe(
         'https://store.playstation.com/en-gr/concept/10000333',
+      );
+    });
+
+    it('a DLC page links its store button to the add-on page from the price', async () => {
+      const { el } = await withDlcPrice({
+        ...priced(),
+        storeUrl: 'https://store.playstation.com/en-gr/product/EP9000-PPSA1_00-ADDON',
+      });
+      expect(storeLink(el)!.getAttribute('href')).toBe(
+        'https://store.playstation.com/en-gr/product/EP9000-PPSA1_00-ADDON',
+      );
+    });
+
+    it("a DLC whose add-on wasn't found links to the main game's Greek page", async () => {
+      const { el } = await withDlcPrice({
+        conceptId: '10000333',
+        storeUrl: 'https://store.playstation.com/en-gr/concept/10000333',
+        defaultProductId: null,
+        editions: [],
+      });
+      expect(storeLink(el)!.getAttribute('href')).toBe(
+        'https://store.playstation.com/en-gr/concept/10000333',
+      );
+      expect(pill(el)).toBeNull();
+    });
+
+    it("while the price loads, a DLC page links to its main game's store page from the library", async () => {
+      const main = {
+        ...mainGame(),
+        psStoreUrl: 'https://store.playstation.com/en-gb/concept/777',
+      };
+      const { el } = await withDlcPrice(new Promise<PsPriceView>(() => {}), main);
+      expect(storeLink(el)!.getAttribute('href')).toBe(
+        'https://store.playstation.com/en-gb/concept/777',
       );
     });
   });

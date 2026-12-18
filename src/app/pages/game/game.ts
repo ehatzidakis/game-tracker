@@ -858,11 +858,13 @@ export class GamePage {
    * library copy has it before IGDB's details load, so it shows with the name it sits under.
    */
   protected readonly psStoreUrl = computed(() => {
-    // The Greek store page the price comes from wins; else IGDB's link.
-    const concept = this.priceQuery.data()?.conceptId;
-    if (concept) return `https://store.playstation.com/en-gr/concept/${concept}`;
+    // The Greek page the price comes from wins (a DLC's add-on, else its main game's concept);
+    // else IGDB's link; else a DLC borrows its main game's link from your library.
+    const fromPrice = this.priceQuery.data()?.storeUrl;
+    if (fromPrice) return fromPrice;
     const d = this.details.data();
-    return d ? psStoreUrlOf(d) : (this.tracked()?.psStoreUrl ?? null);
+    const own = d ? psStoreUrlOf(d) : (this.tracked()?.psStoreUrl ?? null);
+    return own ?? this.mainGame()?.psStoreUrl ?? null;
   });
 
   /** On PS4 or PS5 (IGDB's platforms, or your copy's while they load): the store has a price. */
