@@ -94,3 +94,83 @@ describe('storeIdsOf', () => {
     expect(storeIdsOf('https://example.com/concept/1')).toBeNull();
   });
 });
+
+describe('parseConceptPage CTA rules', () => {
+  const ID = 'EP0700-PPSA04609_00-ELDENRING0000000';
+  const cta = (applicability: string, over: Record<string, unknown>) => ({
+    id: 'x',
+    type: 'X',
+    price: {
+      basePriceValue: 5999,
+      discountedValue: 5999,
+      displayDiscountText: null,
+      serviceBranding: ['NONE'],
+      endTime: null,
+      applicability,
+      isFree: false,
+      isTiedToSubscription: false,
+      ...over,
+    },
+  });
+  /** The Elden Ring fixture with its CTAs replaced, in the given order. */
+  const withCtas = (ctas: { key: string; value: unknown }[]): string => {
+    const copy = JSON.parse(JSON.stringify(er)) as typeof er;
+    const cache = copy.cache as Record<string, unknown>;
+    for (const key of Object.keys(cache)) if (key.startsWith('GameCTA:')) delete cache[key];
+    for (const { key, value } of ctas) cache[key] = value;
+    return page(copy);
+  };
+  const key = (type: string, sku: string, n = 0) => `GameCTA:${type}:ADD_TO_CART:${sku}:R${n}`;
+
+  it('ignores a membership-included PS_PLUS CTA as a Plus price', () => {
+    const html = withCtas([
+      { key: key('ADD_TO_CART', `${ID}-E005`), value: cta('APPLICABLE', {}) },
+      {
+        key: key('UPSELL_PS_PLUS_FREE', `${ID}-E005`),
+        value: cta('UPSELL', {
+          serviceBranding: ['PS_PLUS'],
+          discountedValue: 0,
+          isFree: true,
+          isTiedToSubscription: true,
+          displayDiscountText: 'Included',
+        }),
+      },
+    ]);
+    expect(parseConceptPage(html, 'Elden Ring')?.plusPrice).toBeNull();
+  });
+
+  it('does not take a non-APPLICABLE, non-UPSELL CTA as the everyone price', () => {
+    const html = withCtas([
+      { key: key('PREORDER', `${ID}-E005`), value: cta('NOT_APPLICABLE', {}) },
+    ]);
+    expect(parseConceptPage(html, 'Elden Ring')).toBeNull();
+  });
+
+  it('does not mix in a product whose id extends this one', () => {
+    const html = withCtas([
+      {
+        key: key('ADD_TO_CART', `${ID}-X-E002`),
+        value: cta('APPLICABLE', { basePriceValue: 100, discountedValue: 100 }),
+      },
+      { key: key('ADD_TO_CART', `${ID}-E005`), value: cta('APPLICABLE', {}) },
+    ]);
+    expect(parseConceptPage(html, 'Elden Ring')?.price?.final).toBe(5999);
+  });
+
+  it('takes the lowest valid offers whatever the order', () => {
+    const plus = (n: number, final: number) => ({
+      key: key('UPSELL_PS_PLUS_DISCOUNT', `${ID}-E00${n}`, n),
+      value: cta('UPSELL', { serviceBranding: ['PS_PLUS'], discountedValue: final }),
+    });
+    const all = (n: number, final: number) => ({
+      key: key('ADD_TO_CART', `${ID}-E00${n}`, n),
+      value: cta('APPLICABLE', { discountedValue: final }),
+    });
+    const ctas = [all(1, 5999), all(5, 4999), plus(1, 3999), plus(5, 2999)];
+    for (const order of [ctas, [...ctas].reverse()]) {
+      const found = parseConceptPage(withCtas(order), 'Elden Ring');
+      expect(found?.price?.final).toBe(4999);
+      expect(found?.plusPrice?.final).toBe(2999);
+    }
+  });
+});

@@ -38,6 +38,7 @@ interface StorePriceBlock {
   endTime?: string | null;
   applicability?: string;
   isFree?: boolean;
+  isTiedToSubscription?: boolean;
   history?: {
     launchPrice?: { price?: string; startDate?: string } | null;
     lowestRecentPrice?: string | null;
@@ -120,6 +121,12 @@ function offerOf(block: StorePriceBlock): StoreOffer | null {
   };
 }
 
+/** The product id inside a GameCTA key ("GameCTA:TYPE:ACTION:{productId}-E005:REWARD"). */
+function skuProductOf(key: string): string | null {
+  const sku = key.split(':')[3];
+  return sku ? sku.replace(/-E\d+$/, '') : null;
+}
+
 /** The priced CTAs of a product. Its own `webctas` can be inline copies without a price, so the cache is searched by id too. */
 function pricesOf(cache: Cache, productId: string, product: Entry): StorePriceBlock[] {
   const keys = new Set<string>();
@@ -128,7 +135,7 @@ function pricesOf(cache: Cache, productId: string, product: Entry): StorePriceBl
     if (ref) keys.add(ref);
   }
   for (const key of Object.keys(cache)) {
-    if (key.startsWith('GameCTA:') && key.includes(`:${productId}-`)) keys.add(key);
+    if (key.startsWith('GameCTA:') && skuProductOf(key) === productId) keys.add(key);
   }
   const blocks: StorePriceBlock[] = [];
   for (const key of keys) {
@@ -158,14 +165,19 @@ export function parseConceptPage(html: string, gameName: string): StorePrice | n
   const productId = chosenKey.slice('Product:'.length);
 
   const blocks = pricesOf(cache, productId, product);
-  const everyone = blocks.find(
-    (block) => block.applicability !== 'UPSELL' && offerOf(block) !== null,
-  );
-  const plus = blocks.find(
-    (block) =>
-      block.applicability === 'UPSELL' &&
-      block.serviceBranding?.includes('PS_PLUS') &&
-      offerOf(block) !== null,
+  const lowest = (found: StorePriceBlock[]): StorePriceBlock | undefined =>
+    found.sort((x, y) => (x.discountedValue ?? 0) - (y.discountedValue ?? 0))[0];
+  const priced = blocks.filter((block) => offerOf(block) !== null);
+  const everyone = lowest(priced.filter((block) => block.applicability === 'APPLICABLE'));
+  const plus = lowest(
+    priced.filter(
+      (block) =>
+        block.applicability === 'UPSELL' &&
+        block.serviceBranding?.includes('PS_PLUS') &&
+        !block.isFree &&
+        !block.isTiedToSubscription &&
+        (block.discountedValue ?? 0) > 0,
+    ),
   );
   const free = everyone?.isFree === true;
   const price = free || !everyone ? null : offerOf(everyone);
