@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import type { EditionView, PsPriceView } from '../../../api/_lib/models.js';
-import type { StoreOffer } from '../../../api/_lib/ps-store.js';
+import { shortEditionName, type StoreOffer } from '../../../api/_lib/ps-store.js';
 import { AuthService } from './auth.service';
 
 /** The one edition the header, sale lines and history are about. */
@@ -107,6 +107,44 @@ export function historyRows(view: ShownEdition | null | undefined): HistoryRow[]
     });
   }
   return rows;
+}
+
+/** One row of the edition list in the price panel. */
+export interface EditionRow {
+  productId: string;
+  /** shortEditionName, or the store name minus platform tags when two rows would read the same. */
+  name: string;
+  /** "€59.99", or "Free". */
+  price: string;
+  discount: string | null;
+  /** The PS Plus price when lower, e.g. "€38.99". */
+  plusPrice: string | null;
+  picked: boolean;
+}
+
+/** One row per edition with a current price, in the store's order; [] when fewer than two. */
+export function editionRows(
+  view: PsPriceView | null | undefined,
+  pickedId: string | null,
+  gameName: string,
+): EditionRow[] {
+  const priced = (view?.editions ?? []).filter(
+    (e) => e.current && (e.current.free || e.current.price),
+  );
+  if (priced.length < 2) return [];
+  const short = priced.map((e) => shortEditionName(e.current!.edition, gameName));
+  return priced.map((e, i) => {
+    const current = e.current!;
+    const twin = short.some((s, j) => j !== i && s === short[i]);
+    return {
+      productId: e.productId,
+      name: twin ? shortEditionName(current.edition, '') : short[i],
+      price: current.free ? 'Free' : euros(current.price!.final),
+      discount: current.free ? null : current.price!.discount,
+      plusPrice: current.plusPrice ? euros(current.plusPrice.final) : null,
+      picked: e.productId === pickedId,
+    };
+  });
 }
 
 /** The game's Greek PS Store price and history, from our server (which reads the store). */

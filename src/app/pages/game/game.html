@@ -147,8 +147,59 @@
       aria-label="PS Store price"
       class="mt-4 rounded-xl bg-group px-4 py-3 text-[15px] leading-5"
     >
+      @if (editionRows().length) {
+        <!-- Each edition's price; your pick is what the header, history and alerts are about. -->
+        <p class="text-[13px] leading-4.5 text-muted">Editions</p>
+        <div role="radiogroup" aria-label="Edition" class="num -mx-4 mt-1 mb-2 divide-y divide-sep">
+          @for (row of editionRows(); track row.productId) {
+            <button
+              type="button"
+              role="radio"
+              class="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2 text-left active:bg-pressed"
+              [attr.aria-checked]="row.picked"
+              (click)="pickEdition(row.productId)"
+            >
+              <span
+                class="inline-grid size-5 shrink-0 place-items-center rounded-full border"
+                [class.border-accent]="row.picked"
+                [class.border-faint]="!row.picked"
+                aria-hidden="true"
+              >
+                @if (row.picked) {
+                  <span class="size-2.5 rounded-full bg-accent"></span>
+                }
+              </span>
+              <span class="min-w-0 flex-1 basis-40 font-semibold wrap-break-word">{{
+                row.name
+              }}</span>
+              <span class="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5">
+                <span>{{ row.price }}</span>
+                @if (row.discount) {
+                  <span class="font-semibold text-accent">{{ row.discount }}</span>
+                }
+                @if (row.plusPrice) {
+                  <span
+                    class="inline-flex items-center gap-1"
+                    [class.text-faint]="hasPlus() === false"
+                  >
+                    {{ row.plusPrice }}
+                    <span
+                      class="inline-grid size-4 place-items-center rounded-full border border-current"
+                    >
+                      <svg lucidePlus [size]="10" [strokeWidth]="3.5"></svg>
+                    </span>
+                    <span class="sr-only">PS Plus</span>
+                  </span>
+                }
+              </span>
+            </button>
+          }
+        </div>
+      }
       @if (priceCurrent(); as current) {
-        <p class="font-semibold">{{ current.edition }}</p>
+        @if (!editionRows().length) {
+          <p class="font-semibold">{{ current.edition }}</p>
+        }
         @for (line of saleLines(); track line.text) {
           <p
             class="num mt-1"

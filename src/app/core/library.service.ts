@@ -57,8 +57,41 @@ export type GameEdits = Partial<
     | 'sold'
     | 'soldFor'
     | 'hltb'
+    | 'psEdition'
   >
 >;
+
+/** The record written when a game is added to your library. */
+export function newTrackedGame(
+  game: IgdbSyncGame,
+  status: Status,
+  completion: Completion | null,
+  parent: { id: number; name: string } | null,
+  myPlatform: PlatformKey,
+  now: number,
+  extras: Pick<TrackedGame, 'psEdition'> = {},
+): TrackedGame {
+  return {
+    igdbId: game.id,
+    ...syncedFields(game, myPlatform, now),
+    status,
+    completion,
+    myPlatform,
+    hoursPlayed: null,
+    rating: null,
+    notes: '',
+    notify: false,
+    addedAt: now,
+    purchasedAt: null,
+    startedAt: null,
+    shelvedAt: null,
+    completedAt: null,
+    updatedAt: now,
+    ...(parent ? { parentId: parent.id, parentName: parent.name } : {}),
+    ...(extras.psEdition ? { psEdition: extras.psEdition } : {}),
+    ...statusStamps({ status: 'wishlist' } as TrackedGame, status, now),
+  };
+}
 
 /** Your games and settings, kept live from Firestore (and its on-device cache). */
 /**
@@ -146,28 +179,11 @@ export class LibraryService {
     status: Status,
     completion: Completion | null = null,
     parent: { id: number; name: string } | null = null,
+    extras: Pick<TrackedGame, 'psEdition'> = {},
   ): void {
     const now = Date.now();
     const myPlatform = (parent && this.byId().get(parent.id)?.myPlatform) ?? this.platformFor(game);
-    const tracked: TrackedGame = {
-      igdbId: game.id,
-      ...syncedFields(game, myPlatform, now),
-      status,
-      completion,
-      myPlatform,
-      hoursPlayed: null,
-      rating: null,
-      notes: '',
-      notify: false,
-      addedAt: now,
-      purchasedAt: null,
-      startedAt: null,
-      shelvedAt: null,
-      completedAt: null,
-      updatedAt: now,
-      ...(parent ? { parentId: parent.id, parentName: parent.name } : {}),
-      ...statusStamps({ status: 'wishlist' } as TrackedGame, status, now),
-    };
+    const tracked = newTrackedGame(game, status, completion, parent, myPlatform, now, extras);
     this.write(setDoc(this.gameDoc(game.id), tracked), addedTo(status));
   }
 

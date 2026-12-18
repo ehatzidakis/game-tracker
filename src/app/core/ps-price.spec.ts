@@ -1,6 +1,6 @@
 import type { EditionView } from '../../../api/_lib/models.js';
 import type { StorePrice } from '../../../api/_lib/ps-store.js';
-import { euros, historyRows, priceTag, saleLines } from './ps-price';
+import { editionRows, euros, historyRows, priceTag, saleLines } from './ps-price';
 
 const noon = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d, 12);
 
@@ -126,6 +126,99 @@ describe('saleLines', () => {
       { text: '-35% with PS Plus · ends 31 Dec', plus: true },
     ]);
     expect(saleLines(view())).toEqual([]);
+  });
+});
+
+describe('editionRows', () => {
+  const edition = (
+    productId: string,
+    name: string,
+    final: number | null,
+    plusFinal: number | null = null,
+  ): EditionView => {
+    const base = view(
+      final === null
+        ? {}
+        : {
+            price: { base: final, final, discount: null, endsAt: null },
+            plusPrice: plusFinal
+              ? { base: final, final: plusFinal, discount: '-35%', endsAt: null }
+              : null,
+          },
+    );
+    return {
+      productId,
+      current: final === null ? null : { ...base.current!, productId, edition: name },
+      history: [],
+    };
+  };
+  const eldenRing = {
+    conceptId: '10000333',
+    defaultProductId: 'A',
+    editions: [
+      edition('A', 'ELDEN RING PS4 & PS5', 5999, 3899),
+      edition('B', 'ELDEN RING Shadow of the Erdtree Edition PS4 & PS5', 7999),
+      edition('C', 'ELDEN RING Deluxe', null),
+    ],
+  };
+
+  it('lists each priced edition with a short name and marks the pick', () => {
+    const rows = editionRows(eldenRing, 'B', 'ELDEN RING');
+    expect(rows).toEqual([
+      {
+        productId: 'A',
+        name: 'ELDEN RING',
+        price: '€59.99',
+        discount: null,
+        plusPrice: '€38.99',
+        picked: false,
+      },
+      {
+        productId: 'B',
+        name: 'Shadow of the Erdtree Edition',
+        price: '€79.99',
+        discount: null,
+        plusPrice: null,
+        picked: true,
+      },
+    ]);
+  });
+
+  it('shows Free for a free edition and the sale percentage', () => {
+    const free = edition('F', 'Game Free', 1);
+    free.current = { ...free.current!, free: true, price: null };
+    const sold = edition('S', 'Game Sale', 1000);
+    sold.current!.price = { base: 2000, final: 1000, discount: '-50%', endsAt: null };
+    const rows = editionRows(
+      { conceptId: '1', defaultProductId: 'F', editions: [free, sold] },
+      null,
+      '',
+    );
+    expect(rows.map((r) => [r.price, r.discount])).toEqual([
+      ['Free', null],
+      ['€10.00', '-50%'],
+    ]);
+  });
+
+  it('is empty with fewer than two priced editions', () => {
+    const one = { ...eldenRing, editions: [eldenRing.editions[0], eldenRing.editions[2]] };
+    expect(editionRows(one, 'A', 'ELDEN RING')).toEqual([]);
+    expect(editionRows(undefined, null, 'ELDEN RING')).toEqual([]);
+  });
+
+  it('falls back to the store names, less platform tags, when two rows read the same', () => {
+    const twin = {
+      conceptId: '1',
+      defaultProductId: 'A',
+      editions: [
+        edition('A', 'Game Deluxe PS4', 4000),
+        edition('B', 'Game Deluxe (PS4™ & PS5™)', 5000),
+      ],
+    };
+    expect(editionRows(twin, null, 'Game').map((r) => r.name)).toEqual([
+      'Game Deluxe',
+      'Game Deluxe',
+    ]);
   });
 });
 

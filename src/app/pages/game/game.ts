@@ -64,7 +64,14 @@ import { BrowseService } from '../../core/browse';
 import { attachSwipe, reducedMotion, type SwipeDir } from '../../shared/swipe';
 import { describeCheck, OpenCriticService } from '../../core/opencritic';
 import { chooseEdition } from '../../../../api/_lib/ps-price-record.js';
-import { euros, historyRows, priceTag, PsPriceService, saleLines } from '../../core/ps-price';
+import {
+  editionRows,
+  euros,
+  historyRows,
+  priceTag,
+  PsPriceService,
+  saleLines,
+} from '../../core/ps-price';
 import type { OpenCriticScore } from '../../../../api/_lib/opencritic-match.js';
 import { PLAYSTATION } from '../../shared/event-icon';
 import { LibraryService } from '../../core/library.service';
@@ -873,12 +880,23 @@ export class GamePage {
   }));
   /** Whether the PlayStation account has PS Plus: false greys the Plus prices (unknown counts as yes). */
   protected readonly hasPlus = computed(() => this.library.settings().psn?.plus);
-  /** The header's price: what you'd pay, null when there's none to show. */
-  /** The edition the header shows: the default one until the picker (a later step) lands. */
+  /** The edition picked on this visit for a game that isn't in your library (yet). */
+  protected readonly pagePick = signal<string | null>(null);
+  /** The edition the header, sale lines and history are about: your pick, else the default. */
   private readonly shownEdition = computed(() => {
     const view = this.priceQuery.data();
-    return view ? chooseEdition(view.editions, view.defaultProductId, null) : null;
+    return view
+      ? chooseEdition(
+          view.editions,
+          view.defaultProductId,
+          this.tracked()?.psEdition ?? this.pagePick(),
+        )
+      : null;
   });
+  /** The panel's edition list (two or more priced editions), with the shown one marked. */
+  protected readonly editionRows = computed(() =>
+    editionRows(this.priceQuery.data(), this.shownEdition()?.productId ?? null, this.name()),
+  );
   protected readonly priceTag = computed(() => priceTag(this.shownEdition(), this.hasPlus()));
   protected readonly saleLines = computed(() => saleLines(this.shownEdition()));
   protected readonly historyRows = computed(() => historyRows(this.shownEdition()));
@@ -950,6 +968,7 @@ export class GamePage {
       this.opened.set(new Set());
       this.openEditions.set(new Set());
       this.priceOpen.set(false);
+      this.pagePick.set(null);
       this.playingVideo.set(null);
     });
 
@@ -1066,7 +1085,18 @@ export class GamePage {
     if (!d) return;
     const dlc = this.isDlcPage();
     const choice = await this.sheet.addTo(d.name, this.released() ? 'backlog' : 'wishlist', dlc);
-    if (choice) this.library.add(d, choice.status, choice.completion, dlc ? this.parent() : null);
+    if (!choice) return;
+    const pick = this.pagePick();
+    const parent = dlc ? this.parent() : null;
+    if (pick) this.library.add(d, choice.status, choice.completion, parent, { psEdition: pick });
+    else this.library.add(d, choice.status, choice.completion, parent);
+  }
+
+  /** Picks the edition the price is about: saved on a library game, held for the visit otherwise. */
+  protected pickEdition(productId: string): void {
+    const t = this.tracked();
+    if (t) this.library.edit(t, { psEdition: productId });
+    else this.pagePick.set(productId);
   }
 
   /**

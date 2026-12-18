@@ -191,10 +191,13 @@ async function render(
           stores: computed(() => ['PlayStation Store', 'Amazon']),
           settings,
           refresh: () => refreshed.push(true),
-          edit: (_: TrackedGame, e: unknown) => edits.push(e),
+          edit: (t: TrackedGame, e: Partial<TrackedGame>) => {
+            edits.push(e);
+            games.update((all) => all.map((g) => (g.igdbId === t.igdbId ? { ...g, ...e } : g)));
+          },
           setPreordered: (_: TrackedGame, preordered: boolean) => edits.push({ preordered }),
-          add: (_: unknown, status: string, __: unknown, parent: unknown) =>
-            edits.push({ add: status, parent }),
+          add: (_: unknown, status: string, __: unknown, parent: unknown, extras?: unknown) =>
+            edits.push({ add: status, parent, ...(extras ? { extras } : {}) }),
           remove: () => edits.push({ removed: true }),
           setPlaying: (g: TrackedGame, playing: boolean) => edits.push({ playing, game: g.igdbId }),
           setStatus: (_: TrackedGame, status: unknown, completion?: unknown) =>
@@ -793,6 +796,131 @@ describe('GamePage', () => {
       expect(classes.contains('flex-wrap')).toBe(true);
       expect(classes.contains('min-h-9')).toBe(true);
       expect(classes.contains('whitespace-nowrap')).toBe(false);
+    });
+
+    describe('editions', () => {
+      const edition = (id: string, name: string, final: number | null, plusFinal?: number) => ({
+        productId: id,
+        current:
+          final === null
+            ? null
+            : {
+                conceptId: '10000333',
+                productId: id,
+                edition: name,
+                free: false,
+                price: { base: final, final, discount: null, endsAt: null },
+                plusPrice: plusFinal
+                  ? { base: final, final: plusFinal, discount: '-35%', endsAt: null }
+                  : null,
+                launch: null,
+                lowest30: null,
+              },
+        history: [],
+      });
+      const many = (): PsPriceView => ({
+        conceptId: '10000333',
+        defaultProductId: 'A',
+        editions: [
+          edition('A', 'Test Game PS4 & PS5', 5999, 3899),
+          edition('B', 'Test Game Shadow of the Erdtree Edition PS4 & PS5', 7999),
+          edition('C', 'Test Game Deluxe', null),
+        ],
+      });
+      /** Not in your library: the price waits for IGDB to say it's on PlayStation. */
+      const outside = async () => {
+        const r = await withPrice(many(), null as unknown as TrackedGame);
+        await new Promise((res) => setTimeout(res, 20));
+        await r.fixture.whenStable();
+        r.fixture.detectChanges();
+        return r;
+      };
+      const open = (r: Awaited<ReturnType<typeof withPrice>>) => {
+        pill(r.el)!.click();
+        r.fixture.detectChanges();
+        return r.el.querySelector('section[aria-label="PS Store price"]')!;
+      };
+      const radios = (panel: Element) => [
+        ...panel.querySelectorAll('[role="radiogroup"] [role="radio"]'),
+      ];
+      const tapB = (r: Awaited<ReturnType<typeof withPrice>>) => {
+        (radios(open(r))[1] as HTMLButtonElement).click();
+        r.fixture.detectChanges();
+      };
+
+      it('shows the editions in the price panel and marks yours', async () => {
+        const r = await withPrice(many(), tracked({ psEdition: 'B' }));
+        const panel = open(r);
+        const rows = radios(panel);
+        expect(rows.length).toBe(2);
+        expect(rows.map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+        expect(rows[1].textContent).toContain('Shadow of the Erdtree Edition');
+        expect(rows[1].textContent).toContain('€79.99');
+        expect(panel.querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe(
+          'Edition',
+        );
+      });
+
+      it('tapping an edition on a library game saves it and switches the header price', async () => {
+        const r = await withPrice(many(), tracked({}));
+        tapB(r);
+        expect(r.edits).toContainEqual({ psEdition: 'B' });
+        expect(pill(r.el)!.textContent).toContain('€79.99');
+      });
+
+      it('tapping an edition on a game outside the library switches the price without saving', async () => {
+        const r = await outside();
+        tapB(r);
+        expect(r.edits).toEqual([]);
+        expect(pill(r.el)!.textContent).toContain('€79.99');
+      });
+
+      it("saves the page's pick when the game is added on that visit", async () => {
+        const r = await outside();
+        tapB(r);
+        [...r.el.querySelectorAll('button')]
+          .find((b) => b.textContent!.includes('Add to Library'))!
+          .click();
+        r.sheet.finish('backlog');
+        await new Promise((res) => setTimeout(res));
+        expect(r.edits).toContainEqual(
+          expect.objectContaining({ add: 'backlog', extras: { psEdition: 'B' } }),
+        );
+      });
+
+      it('shows the default for a saved pick that has no price now', async () => {
+        const r = await withPrice(many(), tracked({ psEdition: 'C' }));
+        expect(pill(r.el)!.textContent).toContain('€38.99');
+        const rows = radios(open(r));
+        expect(rows.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+      });
+
+      it('shows no edition list with one edition, and keeps the edition name line', async () => {
+        const r = await withPrice(priced());
+        const panel = open(r);
+        expect(panel.querySelector('[role="radiogroup"]')).toBeNull();
+        expect(panel.textContent).toContain('ELDEN RING PS4 & PS5');
+      });
+
+      it("greys a non-member's Plus price in the edition rows", async () => {
+        const r = await withPrice(many(), tracked({}));
+        r.settings.set({
+          ...DEFAULT_SETTINGS,
+          psn: { onlineId: 'T', accountId: '1', games: true, trophies: true, plus: false },
+        } as typeof DEFAULT_SETTINGS);
+        r.fixture.detectChanges();
+        const first = radios(open(r))[0];
+        expect(first.querySelector('.text-faint')?.textContent).toContain('€38.99');
+      });
+
+      it('lets a long edition row wrap', async () => {
+        const r = await withPrice(many(), tracked({}));
+        const row = radios(open(r))[1];
+        expect(row.classList.contains('flex-wrap')).toBe(true);
+        expect(row.classList.contains('min-w-0') || !!row.querySelector('.min-w-0')).toBe(true);
+        expect(row.classList.contains('whitespace-nowrap')).toBe(false);
+        expect(row.querySelector('.truncate, .whitespace-nowrap')).toBeNull();
+      });
     });
 
     it('opens the Greek store page from the price record, even without an IGDB link', async () => {
