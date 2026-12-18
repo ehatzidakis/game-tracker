@@ -115,21 +115,15 @@
                 <span class="font-semibold text-accent">{{ tag.discount }}</span>
               }
               @if (tag.plus === 'on') {
-                <span
-                  class="inline-grid size-4 place-items-center rounded-full bg-accent text-black"
-                >
-                  <svg lucidePlus [size]="11" [strokeWidth]="3.5"></svg>
+                <span class="inline-flex">
+                  <app-ps-plus-icon />
                   <span class="sr-only">PS Plus price</span>
                 </span>
               }
               @if (tag.plus === 'greyed') {
                 <span class="inline-flex items-center gap-1 text-faint">
                   {{ tag.plusPrice }}
-                  <span
-                    class="inline-grid size-4 place-items-center rounded-full border border-current"
-                  >
-                    <svg lucidePlus [size]="10" [strokeWidth]="3.5"></svg>
-                  </span>
+                  <app-ps-plus-icon [greyed]="true" />
                   <span class="sr-only">PS Plus only</span>
                 </span>
               }
@@ -187,11 +181,7 @@
                     [class.text-faint]="hasPlus() === false"
                   >
                     {{ row.plusPrice }}
-                    <span
-                      class="inline-grid size-4 place-items-center rounded-full border border-current"
-                    >
-                      <svg lucidePlus [size]="10" [strokeWidth]="3.5"></svg>
-                    </span>
+                    <app-ps-plus-icon [greyed]="hasPlus() === false" />
                     <span class="sr-only">PS Plus</span>
                   </span>
                 }
@@ -234,11 +224,7 @@
                     [class.text-faint]="hasPlus() === false"
                   >
                     {{ row.plusPrice }}
-                    <span
-                      class="inline-grid size-4 place-items-center rounded-full border border-current"
-                    >
-                      <svg lucidePlus [size]="10" [strokeWidth]="3.5"></svg>
-                    </span>
+                    <app-ps-plus-icon [greyed]="hasPlus() === false" />
                     <span class="sr-only">PS Plus</span>
                   </span>
                 }

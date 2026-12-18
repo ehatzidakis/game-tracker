@@ -96,6 +96,7 @@ import {
 } from '../../shared/details-sheet';
 import { Grow } from '../../shared/fit-content';
 import { ScoreRing } from '../../shared/score-ring';
+import { PsPlusIcon } from '../../shared/ps-plus-icon';
 
 /** IGDB game types counted as remakes and remasters in a series (remake, remaster, expanded). */
 const REMADE_TYPES = [8, 9, 10];
@@ -124,6 +125,7 @@ interface Stat {
     RouterLink,
     Grow,
     ScoreRing,
+    PsPlusIcon,
     LucideStar,
     LucideUsers,
     LucideAward,
