@@ -200,7 +200,7 @@ export function payable(point: PricePoint, plus: boolean | undefined): number | 
   return point.plusFinal === null ? point.final : Math.min(point.final, point.plusFinal);
 }
 
-const euros = (cents: number) => `€${(cents / 100).toFixed(2)}`;
+const euros = (cents: number) => `â‚¬${(cents / 100).toFixed(2)}`;
 
 /** The push for a price drop, naming what that person pays; null when there's no price. */
 export function priceDropNotice(

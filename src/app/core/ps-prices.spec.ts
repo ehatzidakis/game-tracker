@@ -116,6 +116,11 @@ describe('priceDropNotice', () => {
     price: { base: 5999, final, discount, endsAt: null },
   });
 
+  it('starts the body with a real euro sign', () => {
+    const current: StorePrice = { ...price(5999, null), price: offer(3999) };
+    expect(priceDropNotice(game, current, true)?.body.charCodeAt(0)).toBe(0x20ac);
+  });
+
   it('names the PS Plus price and its discount', () => {
     const current: StorePrice = {
       ...sale(4799, '-20%'),
@@ -123,7 +128,7 @@ describe('priceDropNotice', () => {
     };
     expect(priceDropNotice(game, current, true)).toEqual({
       title: 'Elden Ring is cheaper',
-      body: '€38.99 (-35%) with PS Plus',
+      body: 'â‚¬38.99 (-35%) with PS Plus',
       url: '/game/7',
       tag: 'price-7',
       icon: 'https://images.igdb.com/igdb/image/upload/t_cover_small/co1.jpg',
@@ -135,7 +140,7 @@ describe('priceDropNotice', () => {
       ...sale(4799, '-20%'),
       plusPrice: { base: 5999, final: 3899, discount: '-35%', endsAt: null },
     };
-    expect(priceDropNotice(game, current, false)?.body).toBe('€47.99 (-20%)');
+    expect(priceDropNotice(game, current, false)?.body).toBe('â‚¬47.99 (-20%)');
   });
 
   it('is null with nothing to pay', () => {
@@ -222,7 +227,7 @@ describe('runPriceAlerts', () => {
       'users/ann/games/7': wishlist,
     };
     const first = await run(docs);
-    expect(first.sent).toEqual(['ann: €38.99 (-35%) with PS Plus']);
+    expect(first.sent).toEqual(['ann: â‚¬38.99 (-35%) with PS Plus']);
     expect((first.data.get('psPrices/7') as PsPriceRecord).alertFrom).toBeNull();
     const second = await run(Object.fromEntries(first.data) as Record<string, object>);
     expect(second.sent).toEqual([]);
@@ -249,7 +254,7 @@ describe('runPriceAlerts', () => {
       'users/bob': {},
       'users/bob/games/7': wishlist,
     });
-    expect(sent).toEqual(['ann: €39.99 (-20%)', 'bob: €39.99 (-20%)']);
+    expect(sent).toEqual(['ann: â‚¬39.99 (-20%)', 'bob: â‚¬39.99 (-20%)']);
   });
 
   it('skips pre-orders, other statuses, games not owned and turned-off alerts', async () => {
