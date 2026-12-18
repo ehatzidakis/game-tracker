@@ -57,10 +57,10 @@ describe('recordPrice', () => {
     expect(third.alertFrom).toEqual({ at: 1000, final: 5999, plusFinal: 3899 });
   });
 
-  it('keeps current and history when the page could not be read', () => {
+  it('shows no current price when the page could not be read, keeping the history', () => {
     const first = recordPrice(null, 1, price(5999, 3899), '10000333', 'igdb', 1000);
     const failed = recordPrice(first, 1, null, '10000333', 'igdb', 2000);
-    expect(failed.current).toEqual(first.current);
+    expect(failed.current).toBeNull();
     expect(failed.history).toEqual(first.history);
     expect(failed.alertFrom).toEqual(first.alertFrom);
     expect(failed.checkedAt).toBe(2000);
@@ -149,12 +149,15 @@ describe('priceDropNotice', () => {
 });
 
 /** Just enough Firestore for the alerts: psPrices (queried), users and their games. */
-function alertDb(docs: Record<string, object>) {
+function alertDb(docs: Record<string, object>, beforeUpdate: (path: string) => void = () => {}) {
   const data = new Map(Object.entries(docs).map(([k, v]) => [k, structuredClone(v)]));
+  /** Bumped on every write, like Firestore's updateTime. */
+  const versions = new Map<string, number>();
   const snap = (path: string) => ({
     id: path.split('/').pop()!,
     exists: data.has(path),
     data: () => (data.has(path) ? structuredClone(data.get(path)) : undefined),
+    updateTime: versions.get(path) ?? 0,
     ref: docRef(path),
   });
   const docRef = (path: string): never =>
@@ -162,7 +165,14 @@ function alertDb(docs: Record<string, object>) {
       id: path.split('/').pop(),
       path,
       get: async () => snap(path),
-      update: async (fields: object) => data.set(path, { ...data.get(path), ...fields }),
+      update: async (fields: object, precondition?: { lastUpdateTime?: number }) => {
+        beforeUpdate(path);
+        if (precondition && precondition.lastUpdateTime !== (versions.get(path) ?? 0)) {
+          throw new Error('FAILED_PRECONDITION');
+        }
+        versions.set(path, (versions.get(path) ?? 0) + 1);
+        data.set(path, { ...data.get(path), ...fields });
+      },
       collection: (name: string) => collection(`${path}/${name}`),
     }) as never;
   const collection = (path: string): never =>
@@ -185,7 +195,8 @@ function alertDb(docs: Record<string, object>) {
         return [...ids].map((id) => docRef(`${path}/${id}`));
       },
     }) as never;
-  return { db: { collection } as never, data };
+  const touch = (path: string) => versions.set(path, (versions.get(path) ?? 0) + 1);
+  return { db: { collection } as never, data, touch };
 }
 
 describe('runPriceAlerts', () => {
@@ -279,5 +290,61 @@ describe('runPriceAlerts', () => {
       'users/ann/games/7': wishlist,
     });
     expect(sent).toEqual([]);
+  });
+
+  describe('when something goes wrong', () => {
+    const two = {
+      'psPrices/7': everyoneDrop,
+      'users/ann': {},
+      'users/ann/games/7': wishlist,
+      'users/bob': {},
+      'users/bob/games/7': wishlist,
+    };
+    const flaky = (sent: string[]) => async (ref: unknown, payload: { body: string }) => {
+      const id = (ref as { id: string }).id;
+      if (id === 'ann') throw new Error('push failed');
+      sent.push(`${id}: ${payload.body}`);
+      return 1;
+    };
+    beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => undefined));
+
+    it('still sends to the next user when one send throws', async () => {
+      const { db } = alertDb(two);
+      const sent: string[] = [];
+      await runPriceAlerts(db, 10, flaky(sent));
+      expect(sent).toEqual(['bob: €39.99 (-20%)']);
+    });
+
+    it('clears alertFrom even when every send throws, so a second run sends nothing', async () => {
+      const { db, data } = alertDb(two);
+      const failing = async () => {
+        throw new Error('push failed');
+      };
+      await runPriceAlerts(db, 10, failing);
+      expect((data.get('psPrices/7') as PsPriceRecord).alertFrom).toBeNull();
+      const sent: string[] = [];
+      await runPriceAlerts(db, 10, async (_ref, payload) => {
+        sent.push(payload.body);
+        return 1;
+      });
+      expect(sent).toEqual([]);
+    });
+
+    it('skips a record a game-page refresh rewrote meanwhile, leaving it for the next run', async () => {
+      // The refresh lands between the read and the clearing.
+      let refreshed = (): void => {};
+      const { db, data, touch } = alertDb(two, (path) => {
+        if (path === 'psPrices/7') refreshed();
+      });
+      refreshed = () => touch('psPrices/7');
+      const sent: string[] = [];
+      const result = await runPriceAlerts(db, 10, async (_ref, payload) => {
+        sent.push(payload.body);
+        return 1;
+      });
+      expect(sent).toEqual([]);
+      expect(result.sent).toBe(0);
+      expect((data.get('psPrices/7') as PsPriceRecord).alertFrom).not.toBeNull();
+    });
   });
 });

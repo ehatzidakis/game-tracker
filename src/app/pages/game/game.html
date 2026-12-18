@@ -149,8 +149,14 @@
     >
       @if (priceCurrent(); as current) {
         <p class="font-semibold">{{ current.edition }}</p>
-        @for (line of saleLines(); track line) {
-          <p class="num mt-1 text-muted">{{ line }}</p>
+        @for (line of saleLines(); track line.text) {
+          <p
+            class="num mt-1"
+            [class.text-muted]="!(line.plus && hasPlus() === false)"
+            [class.text-faint]="line.plus && hasPlus() === false"
+          >
+            {{ line.text }}
+          </p>
         }
         <dl class="num mt-2 divide-y divide-sep">
           @if (current.lowest30 !== null && saleLines().length) {

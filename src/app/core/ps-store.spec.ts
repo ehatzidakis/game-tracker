@@ -12,7 +12,7 @@ const page = (fixture: unknown): string =>
 
 describe('parseConceptPage', () => {
   it('reads Elden Ring: the base price, the PS Plus sale and the history', () => {
-    const found = parseConceptPage(page(er), 'Elden Ring');
+    const found = parseConceptPage(page(er), 'Elden Ring', '10000333');
     expect(found).toMatchObject({
       conceptId: '10000333',
       productId: 'EP0700-PPSA04609_00-ELDENRING0000000',
@@ -27,7 +27,7 @@ describe('parseConceptPage', () => {
   });
 
   it('picks the edition named like the game and ignores GTA+ "Included"', () => {
-    const found = parseConceptPage(page(gta), 'Grand Theft Auto V');
+    const found = parseConceptPage(page(gta), 'Grand Theft Auto V', '201930');
     expect(found?.productId.endsWith('GTAVCROSSGENBUND')).toBe(true);
     expect(found?.edition).toBe('Grand Theft Auto V (PS4™ & PS5™)');
     expect(found?.price?.final).toBe(3999);
@@ -35,13 +35,36 @@ describe('parseConceptPage', () => {
   });
 
   it("falls back to the store's default product when no name matches", () => {
-    const found = parseConceptPage(page(gta), 'Something Else');
+    const found = parseConceptPage(page(gta), 'Something Else', '201930');
     expect(found?.productId.endsWith('GTAOSTANDALONE01')).toBe(true);
     expect(found?.price?.final).toBe(1999);
   });
 
   it('finds nothing in a page with no store data', () => {
-    expect(parseConceptPage('<html></html>', 'x')).toBeNull();
+    expect(parseConceptPage('<html></html>', 'x', '1')).toBeNull();
+  });
+
+  it('finds nothing when the page is for another concept than the one asked for', () => {
+    expect(parseConceptPage(page(er), 'Elden Ring', '201930')).toBeNull();
+  });
+
+  it('reads the asked-for concept even when another one comes first', () => {
+    const merged = {
+      cache: { ...(gta.cache as object), ...(er.cache as object) },
+    };
+    const first = parseConceptPage(page(merged), 'Elden Ring', '10000333');
+    expect(first?.conceptId).toBe('10000333');
+    expect(first?.price?.final).toBe(5999);
+    expect(parseConceptPage(page(merged), 'Grand Theft Auto V', '201930')?.price?.final).toBe(3999);
+  });
+
+  it('finds nothing unless the prices are in euros', () => {
+    const usd = JSON.parse(JSON.stringify(er)) as typeof er;
+    for (const entry of Object.values(usd.cache)) {
+      const block = (entry as { price?: { currencyCode?: string } }).price;
+      if (block?.currencyCode) block.currencyCode = 'USD';
+    }
+    expect(parseConceptPage(page(usd), 'Elden Ring', '10000333')).toBeNull();
   });
 
   it('finds nothing when no CTA carries a price', () => {
@@ -49,12 +72,12 @@ describe('parseConceptPage', () => {
     for (const [key, entry] of Object.entries(bare.cache)) {
       if (key.startsWith('GameCTA:')) delete (entry as { price?: unknown }).price;
     }
-    expect(parseConceptPage(page(bare), 'Elden Ring')).toBeNull();
+    expect(parseConceptPage(page(bare), 'Elden Ring', '10000333')).toBeNull();
   });
 
   it('survives a page whose script blobs are not all JSON', () => {
     const html = `<script type="application/json">{oops</script>${page(er)}`;
-    expect(parseConceptPage(html, 'Elden Ring')?.conceptId).toBe('10000333');
+    expect(parseConceptPage(html, 'Elden Ring', '10000333')?.conceptId).toBe('10000333');
   });
 });
 
@@ -103,6 +126,7 @@ describe('parseConceptPage CTA rules', () => {
     price: {
       basePriceValue: 5999,
       discountedValue: 5999,
+      currencyCode: 'EUR',
       displayDiscountText: null,
       serviceBranding: ['NONE'],
       endTime: null,
@@ -136,14 +160,14 @@ describe('parseConceptPage CTA rules', () => {
         }),
       },
     ]);
-    expect(parseConceptPage(html, 'Elden Ring')?.plusPrice).toBeNull();
+    expect(parseConceptPage(html, 'Elden Ring', '10000333')?.plusPrice).toBeNull();
   });
 
   it('does not take a non-APPLICABLE, non-UPSELL CTA as the everyone price', () => {
     const html = withCtas([
       { key: key('PREORDER', `${ID}-E005`), value: cta('NOT_APPLICABLE', {}) },
     ]);
-    expect(parseConceptPage(html, 'Elden Ring')).toBeNull();
+    expect(parseConceptPage(html, 'Elden Ring', '10000333')).toBeNull();
   });
 
   it('does not mix in a product whose id extends this one', () => {
@@ -154,7 +178,7 @@ describe('parseConceptPage CTA rules', () => {
       },
       { key: key('ADD_TO_CART', `${ID}-E005`), value: cta('APPLICABLE', {}) },
     ]);
-    expect(parseConceptPage(html, 'Elden Ring')?.price?.final).toBe(5999);
+    expect(parseConceptPage(html, 'Elden Ring', '10000333')?.price?.final).toBe(5999);
   });
 
   it('takes the lowest valid offers whatever the order', () => {
@@ -168,7 +192,7 @@ describe('parseConceptPage CTA rules', () => {
     });
     const ctas = [all(1, 5999), all(5, 4999), plus(1, 3999), plus(5, 2999)];
     for (const order of [ctas, [...ctas].reverse()]) {
-      const found = parseConceptPage(withCtas(order), 'Elden Ring');
+      const found = parseConceptPage(withCtas(order), 'Elden Ring', '10000333');
       expect(found?.price?.final).toBe(4999);
       expect(found?.plusPrice?.final).toBe(2999);
     }

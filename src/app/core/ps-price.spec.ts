@@ -121,7 +121,10 @@ describe('priceTag', () => {
 
 describe('saleLines', () => {
   it('gives each sale its own line and end date', () => {
-    expect(saleLines(stacked)).toEqual(['-20% · ends 28 Dec', '-35% with PS Plus · ends 31 Dec']);
+    expect(saleLines(stacked)).toEqual([
+      { text: '-20% · ends 28 Dec', plus: false },
+      { text: '-35% with PS Plus · ends 31 Dec', plus: true },
+    ]);
     expect(saleLines(view())).toEqual([]);
   });
 });

@@ -16,7 +16,8 @@ const pointOf = (price: StorePrice | null): Pick<PricePoint, 'final' | 'plusFina
 
 /**
  * The record after a check. `price` null means the page couldn't be read (or the game isn't
- * sold): what was known stays, only the check time moves. A changed price goes on the front of
+ * sold): the current price is dropped (nothing is shown rather than a stale price), the history
+ * stays and the check time moves. A changed price goes on the front of
  * the history, and `alertFrom` keeps the price before the oldest change not yet alerted.
  */
 export function recordPrice(
@@ -43,7 +44,11 @@ export function recordPrice(
     foundBy: conceptId ? foundBy : base.foundBy,
     checkedAt: now,
   };
-  if (!price) return next;
+  if (!price) {
+    // Nothing readable: show nothing rather than a stale price; the history stays.
+    next.current = null;
+    return next;
+  }
   next.current = price;
   const point = { at: now, ...pointOf(price) };
   const last = base.history[0];

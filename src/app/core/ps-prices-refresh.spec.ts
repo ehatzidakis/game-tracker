@@ -112,7 +112,8 @@ describe('psPriceFor when the lookup goes wrong', () => {
     const { db } = fakeDb({ 'psPrices/119133': stored });
     const record = await psPriceFor(db, 119133, now);
     expect(storeCalls).toBe(1);
-    expect(record?.current).toEqual(stored.current);
+    // Nothing readable: no current price is shown, but the history stays.
+    expect(record?.current).toBeNull();
     expect(record?.history).toEqual(stored.history);
     expect(record?.checkedAt).toBe(now);
   });

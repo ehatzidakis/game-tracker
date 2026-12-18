@@ -100,6 +100,22 @@ describe('PS price queue', () => {
     expect((data.get('meta/psPriceQueue') as PsPriceQueue).ids).toEqual([4]);
   });
 
+  it('stops starting lookups after 60 seconds and leaves the rest on the queue', async () => {
+    let time = 0;
+    const slow = vi.fn(async (_db: Firestore, igdbId: number, _stored: unknown, at: number) => {
+      time += 25_000;
+      return record(igdbId, at);
+    });
+    const { db, data } = fakeDb({
+      'meta/psPriceQueue': { builtAt: now - HOUR, ids: [1, 2, 3, 4, 5] } satisfies PsPriceQueue,
+    });
+    const result = await runPsPriceRefresh(db, now, 40, { refresh: slow, clock: () => time });
+    // Started at 0, 25 and 50 seconds; at 75 the budget is spent.
+    expect(slow.mock.calls.map((c) => c[1])).toEqual([1, 2, 3]);
+    expect(result).toMatchObject({ refreshed: 3, waiting: 2 });
+    expect((data.get('meta/psPriceQueue') as PsPriceQueue).ids).toEqual([4, 5]);
+  });
+
   it('keeps a game on the queue when its refresh fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const failing = vi.fn(async () => {

@@ -726,6 +726,30 @@ describe('GamePage', () => {
       expect(button.querySelector('.text-faint')?.textContent).toContain('€38.99');
     });
 
+    const plusLine = (r: Awaited<ReturnType<typeof withPrice>>) => {
+      pill(r.el)!.click();
+      r.fixture.detectChanges();
+      const lines = [...r.el.querySelectorAll('section[aria-label="PS Store price"] p')];
+      return lines.find((p) => p.textContent!.includes('with PS Plus'))!;
+    };
+
+    it('greys the Plus sale line in the panel for someone without PS Plus', async () => {
+      const r = await withPrice(priced());
+      r.settings.set({
+        ...DEFAULT_SETTINGS,
+        psn: { onlineId: 'T', accountId: '1', games: true, trophies: true, plus: false },
+      } as typeof DEFAULT_SETTINGS);
+      r.fixture.detectChanges();
+      expect(plusLine(r).classList.contains('text-faint')).toBe(true);
+    });
+
+    it('leaves the Plus sale line as it is when membership is unknown', async () => {
+      const r = await withPrice(priced());
+      const line = plusLine(r);
+      expect(line.classList.contains('text-faint')).toBe(false);
+      expect(line.classList.contains('text-muted')).toBe(true);
+    });
+
     it('leaves nothing beside the button when there is no price', async () => {
       const url = 'https://store.playstation.com/en-gb/concept/1';
       const { el } = await render(tracked({}), {

@@ -33,6 +33,7 @@ interface Ref {
 interface StorePriceBlock {
   basePriceValue?: number;
   discountedValue?: number;
+  currencyCode?: string;
   displayDiscountText?: string | null;
   serviceBranding?: string[];
   endTime?: string | null;
@@ -110,6 +111,8 @@ function isNumber(value: unknown): value is number {
 }
 
 function offerOf(block: StorePriceBlock): StoreOffer | null {
+  // The amounts are shown as euros, so any other currency is no price.
+  if (block.currencyCode !== 'EUR') return null;
   if (!isNumber(block.basePriceValue) || !isNumber(block.discountedValue)) return null;
   const ends = Number(block.endTime);
   return {
@@ -145,13 +148,19 @@ function pricesOf(cache: Cache, productId: string, product: Entry): StorePriceBl
   return blocks;
 }
 
-export function parseConceptPage(html: string, gameName: string): StorePrice | null {
+/**
+ * The price of the concept `conceptId` on its page; nothing when the page doesn't hold that
+ * concept (better no price than another game's).
+ */
+export function parseConceptPage(
+  html: string,
+  gameName: string,
+  conceptId: string,
+): StorePrice | null {
   const cache = mergedCache(html);
-  const conceptKey = Object.keys(cache).find(
-    (key) => key.startsWith('Concept:') && cache[key].defaultProduct,
-  );
-  if (!conceptKey) return null;
+  const conceptKey = `Concept:${conceptId}`;
   const concept = cache[conceptKey];
+  if (!concept?.defaultProduct) return null;
   const defaultKey = refOf(concept.defaultProduct);
   if (!defaultKey || !cache[defaultKey]) return null;
 
@@ -190,7 +199,7 @@ export function parseConceptPage(html: string, gameName: string): StorePrice | n
   const launchCents = launchPrice?.price ? moneyToCents(launchPrice.price) : null;
   const launchAt = launchPrice?.startDate ? Date.parse(launchPrice.startDate) : NaN;
   return {
-    conceptId: concept.id ?? conceptKey.slice('Concept:'.length),
+    conceptId,
     productId,
     edition: product.name ?? '',
     free,

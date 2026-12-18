@@ -18,6 +18,9 @@ const PS5 = 167;
 /** IGDB `external_games` source for the PlayStation Store; its uid is the concept id. */
 const PS_STORE_SOURCE = 36;
 
+/** A refresh run stops starting new lookups after this long, to end inside the function's limit. */
+const LOOKUP_BUDGET_MS = 60_000;
+
 /** Every store request gives up after this long. */
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -140,7 +143,7 @@ export async function lookUpPrice(
     supported: true,
     conceptId: found.conceptId,
     foundBy: found.foundBy,
-    price: html ? parseConceptPage(html, game.name) : null,
+    price: html ? parseConceptPage(html, game.name, found.conceptId) : null,
   };
 }
 
@@ -226,8 +229,8 @@ type Send = (userRef: DocumentReference, payload: PushPayload) => Promise<number
 
 /**
  * Sends the price drops not yet alerted: each record with `alertFrom` set is checked against every
- * user's Wishlist copy (never a pre-order, never when `priceAlerts` is off), then cleared, so a
- * change alerts once. A Plus-only drop reaches only accounts known to have PS Plus.
+ * user's Wishlist copy (never a pre-order, never when `priceAlerts` is off). It is cleared first,
+ * so a change alerts at most once (a crash can lose an alert, never repeat one). A Plus-only drop reaches only accounts known to have PS Plus.
  */
 export async function runPriceAlerts(db: Firestore, _now = Date.now(), send: Send = sendToUser) {
   const pending = await db.collection('psPrices').where('alertFrom', '!=', null).get();
@@ -239,8 +242,17 @@ export async function runPriceAlerts(db: Firestore, _now = Date.now(), send: Sen
   for (const doc of pending.docs) {
     const record = doc.data() as PsPriceRecord;
     const latest = record.history[0];
-    if (record.alertFrom && record.current && latest) {
-      for (const { ref, settings } of users) {
+    // Cleared before sending: a crash can lose an alert but never repeat one. The precondition
+    // makes a game-page refresh that rewrote the record meanwhile win; it is left for next run.
+    try {
+      await doc.ref.update({ alertFrom: null }, { lastUpdateTime: doc.updateTime });
+    } catch (error) {
+      console.error(`Price alerts for ${record.igdbId} skipped`, error);
+      continue;
+    }
+    if (!record.alertFrom || !record.current || !latest) continue;
+    for (const { ref, settings } of users) {
+      try {
         if (settings.priceAlerts === false) continue;
         const snap = await ref.collection('games').doc(String(record.igdbId)).get();
         const game = snap.exists ? (snap.data() as TrackedGame) : null;
@@ -252,9 +264,10 @@ export async function runPriceAlerts(db: Firestore, _now = Date.now(), send: Sen
         if (before === null || after === null || after >= before) continue;
         const notice = priceDropNotice(game, record.current, member);
         if (notice) sent += await send(ref, notice);
+      } catch (error) {
+        console.error(`Price alert for ${record.igdbId} to ${ref.id} failed`, error);
       }
     }
-    await doc.ref.update({ alertFrom: null });
   }
   return { pending: pending.docs.length, sent };
 }
@@ -293,8 +306,10 @@ export async function runPsPriceRefresh(
   {
     rebuild = false,
     refresh = refreshPrice,
-  }: { rebuild?: boolean; refresh?: typeof refreshPrice } = {},
+    clock = Date.now,
+  }: { rebuild?: boolean; refresh?: typeof refreshPrice; clock?: () => number } = {},
 ) {
+  const startedAt = clock();
   let queue: PsPriceQueue | null = null;
   if (!rebuild) {
     const snap = await queueRef(db).get();
@@ -317,7 +332,8 @@ export async function runPsPriceRefresh(
       done.add(id);
       continue;
     }
-    if (refreshed + failed >= maxFetches) continue;
+    // No new lookup once the time budget is spent; what's left waits for the next run.
+    if (refreshed + failed >= maxFetches || clock() - startedAt >= LOOKUP_BUDGET_MS) continue;
     try {
       await refresh(db, id, stored, now);
       done.add(id);

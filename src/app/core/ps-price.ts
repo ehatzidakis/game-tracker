@@ -17,6 +17,12 @@ export interface PriceTag {
 }
 
 /** One line of the price history. */
+/** A sale line in the price panel; `plus` marks the PS Plus one (greyed for non-members). */
+export interface SaleLine {
+  text: string;
+  plus: boolean;
+}
+
 export interface HistoryRow {
   key: string;
   /** "18 Dec 2026", or "Launch · Feb 2022". */
@@ -66,16 +72,17 @@ export function priceTag(view: PsPriceView | null | undefined, plus?: boolean): 
 }
 
 /** One line for each sale on now: "-35% with PS Plus · ends 31 Dec". */
-export function saleLines(view: PsPriceView | null | undefined): string[] {
+export function saleLines(view: PsPriceView | null | undefined): SaleLine[] {
   const current = view?.current;
   if (!current) return [];
-  const line = (offer: StoreOffer | null, suffix: string) =>
+  const line = (offer: StoreOffer | null, plus: boolean): SaleLine | null =>
     offer?.discount
-      ? `${offer.discount}${suffix}${offer.endsAt ? ` · ends ${END.format(offer.endsAt)}` : ''}`
+      ? {
+          text: `${offer.discount}${plus ? ' with PS Plus' : ''}${offer.endsAt ? ` · ends ${END.format(offer.endsAt)}` : ''}`,
+          plus,
+        }
       : null;
-  return [line(current.price, ''), line(current.plusPrice, ' with PS Plus')].filter(
-    (l) => l !== null,
-  );
+  return [line(current.price, false), line(current.plusPrice, true)].filter((l) => l !== null);
 }
 
 /** The recorded changes, newest first, then the store's launch price. */
