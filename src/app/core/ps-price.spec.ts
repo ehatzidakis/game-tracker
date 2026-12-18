@@ -154,6 +154,7 @@ describe('editionRows', () => {
   };
   const eldenRing = {
     conceptId: '10000333',
+    storeUrl: 'https://store.playstation.com/en-gr/concept/10000333',
     defaultProductId: 'A',
     editions: [
       edition('A', 'ELDEN RING PS4 & PS5', 5999, 3899),
@@ -190,7 +191,12 @@ describe('editionRows', () => {
     const sold = edition('S', 'Game Sale', 1000);
     sold.current!.price = { base: 2000, final: 1000, discount: '-50%', endsAt: null };
     const rows = editionRows(
-      { conceptId: '1', defaultProductId: 'F', editions: [free, sold] },
+      {
+        conceptId: '1',
+        storeUrl: 'https://store.playstation.com/en-gr/concept/1',
+        defaultProductId: 'F',
+        editions: [free, sold],
+      },
       null,
       '',
     );
@@ -209,6 +215,7 @@ describe('editionRows', () => {
   it('falls back to the store names, less platform tags, when two rows read the same', () => {
     const twin = {
       conceptId: '1',
+      storeUrl: 'https://store.playstation.com/en-gr/concept/1',
       defaultProductId: 'A',
       editions: [
         edition('A', 'Game Deluxe PS4', 4000),

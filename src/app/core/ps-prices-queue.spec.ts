@@ -58,6 +58,8 @@ const record = (igdbId: number, checkedAt: number): PsPriceRecord => ({
   editions: {},
   alertPending: false,
   checkedAt,
+  addOnId: null,
+  addOnOf: null,
 });
 
 describe('PS price queue', () => {

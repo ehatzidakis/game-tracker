@@ -151,6 +151,7 @@ async function render(
     conceptId: null,
     defaultProductId: null,
     editions: [],
+    storeUrl: null,
   },
 ) {
   const games = signal(game ? [game, ...others] : others);
@@ -680,6 +681,7 @@ describe('GamePage', () => {
       over: Partial<NonNullable<PsPriceView['editions'][number]['current']>> = {},
     ): PsPriceView => ({
       conceptId: '10000333',
+      storeUrl: 'https://store.playstation.com/en-gr/concept/10000333',
       defaultProductId: 'EP1',
       editions: [
         {
@@ -820,6 +822,7 @@ describe('GamePage', () => {
       });
       const many = (): PsPriceView => ({
         conceptId: '10000333',
+        storeUrl: 'https://store.playstation.com/en-gr/concept/10000333',
         defaultProductId: 'A',
         editions: [
           edition('A', 'Test Game PS4 & PS5', 5999, 3899),

@@ -10,15 +10,21 @@ import { QUEUE_HORIZON_MS } from './opencritic-match.js';
 import { chooseEdition, isPriceRecord, isPriceStale, recordPrice } from './ps-price-record.js';
 import { psnAccessToken } from './psn.js';
 import {
+  addOnNameMatches,
+  addOnsFromSearch,
   normaliseStoreName,
   parseConceptEditions,
+  parseProductPage,
   shortEditionName,
   storeIdsOf,
+  type AddOnHit,
   type StoreEditions,
   type StorePrice,
 } from './ps-store.js';
 
 export { chooseEdition, isPriceRecord, isPriceStale, recordPrice };
+
+const STORE_URL = 'https://store.playstation.com/en-gr';
 
 const PS4 = 48;
 const PS5 = 167;
@@ -47,7 +53,13 @@ interface IgdbStoreGame {
   platforms?: number[];
   websites?: { url: string; type?: { type: string } }[];
   external_games?: { uid: string; external_game_source?: number }[];
+  /** 1 DLC/add-on, 2 expansion, 13 pack (with a `parent_game`, these are sold as add-ons). */
+  game_type?: number;
+  parent_game?: IgdbStoreGame;
 }
+
+/** IGDB game types that are sold as add-ons of their `parent_game`. */
+const ADD_ON_TYPES = [1, 2, 13];
 
 /**
  * A store page's HTML; null when the store says there's no such page. Throws when the store
@@ -110,7 +122,7 @@ async function conceptBySearch(
 
 /** Finds the store concept for a game: IGDB's own link first, then its websites, then a search. */
 export async function findConcept(
-  game: IgdbStoreGame,
+  game: Pick<IgdbStoreGame, 'name' | 'websites' | 'external_games'>,
   token: () => Promise<{ accessToken: string }>,
 ): Promise<{ conceptId: string; foundBy: FoundBy } | null> {
   const external = game.external_games?.find((e) => e.external_game_source === PS_STORE_SOURCE);
@@ -129,38 +141,139 @@ export async function findConcept(
   return searched ? { conceptId: searched, foundBy: 'search' } : null;
 }
 
+/**
+ * PlayStation's add-on search (the same account and token as the game search). Throws when it
+ * doesn't answer properly, so that is a failed check and never "no such add-on".
+ */
+async function searchAddOns(
+  term: string,
+  token: () => Promise<{ accessToken: string }>,
+): Promise<AddOnHit[]> {
+  const auth = { accessToken: (await token()).accessToken };
+  // psn-api only types its social domain; the others work the same way.
+  const reply = await makeUniversalSearch(auth, term, 'MobileAddOns' as 'SocialAllAccounts');
+  if (!Array.isArray((reply as { domainResponses?: unknown } | null)?.domainResponses)) {
+    throw new Error(`PSN add-on search for "${term}" gave no results list`);
+  }
+  return addOnsFromSearch(reply);
+}
+
+/** The add-on's price from its Greek product page, only when the page is under `conceptId`. */
+async function addOnPage(productId: string, conceptId: string): Promise<StoreEditions | null> {
+  const html = await fetchPage(`${STORE_URL}/product/${productId}`);
+  const found = html ? parseProductPage(html, productId) : null;
+  return found && found.conceptId === conceptId ? found : null;
+}
+
+/** IGDB's own EU link to the add-on (`EP…` product ids; the US `UP…` ids don't work here). */
+function igdbAddOnLink(game: IgdbStoreGame): string | null {
+  for (const site of game.websites ?? []) {
+    const ids = storeIdsOf(site.url);
+    if (ids && 'productId' in ids && ids.productId.startsWith('EP')) return ids.productId;
+  }
+  return null;
+}
+
+/**
+ * The add-on of `game` under the main game's `conceptId`: IGDB's link if it checks out, else the
+ * add-on search for its name (and, when the name lacks the main game's, "<main> <name>" if that
+ * first search found nothing). A hit must be under the same concept, named alike, and its product
+ * page must be under that concept too.
+ */
+async function findAddOn(
+  game: IgdbStoreGame,
+  main: IgdbStoreGame,
+  conceptId: string,
+  token: () => Promise<{ accessToken: string }>,
+): Promise<{ productId: string; found: StoreEditions } | null> {
+  const linked = igdbAddOnLink(game);
+  if (linked) {
+    const found = await addOnPage(linked, conceptId);
+    if (found) return { productId: linked, found };
+  }
+  const terms = [game.name];
+  if (!normaliseStoreName(game.name).startsWith(normaliseStoreName(main.name))) {
+    terms.push(`${main.name} ${game.name}`);
+  }
+  for (const term of terms) {
+    for (const hit of await searchAddOns(term, token)) {
+      if (hit.conceptId !== conceptId || !addOnNameMatches(hit.name, game.name, main.name))
+        continue;
+      const found = await addOnPage(hit.productId, conceptId);
+      if (found) return { productId: hit.productId, found };
+    }
+  }
+  return null;
+}
+
 export interface PriceLookup {
   /** False when the game isn't on PS4 or PS5 (nothing was looked up). */
   supported: boolean;
   conceptId: string | null;
   foundBy: PsPriceRecord['foundBy'];
   editions: StoreEditions | null;
+  /** The add-on's product id when a DLC's add-on was found; null otherwise. */
+  addOnId: string | null;
+  /** The main game's IGDB id when the game took the add-on path; null for games. */
+  addOnOf: number | null;
 }
 
 /**
  * The concept and the current price of a game, without touching Firestore. `knownConcept` (from
- * a stored record) skips the concept search. Throws when IGDB or the store can't be reached.
+ * a stored record) skips the concept search, and its `addOnId` the add-on search. A DLC (IGDB
+ * game with a parent and type 1, 2 or 13) is priced from its add-on's product page under the main
+ * game's concept. Throws when IGDB, PlayStation's search or the store can't be reached.
  */
 export async function lookUpPrice(
   igdbId: number,
-  knownConcept: { conceptId: string; foundBy: PsPriceRecord['foundBy'] } | null,
+  knownConcept: {
+    conceptId: string;
+    foundBy: PsPriceRecord['foundBy'];
+    addOnId: string | null;
+  } | null,
   token: () => Promise<{ accessToken: string }>,
 ): Promise<PriceLookup> {
+  const parent =
+    'parent_game.name, parent_game.platforms, parent_game.websites.url, parent_game.external_games.uid, parent_game.external_games.external_game_source';
   const [game] = await igdbQuery<IgdbStoreGame[]>(
     'games',
-    `fields name, platforms, websites.url, websites.type.type, external_games.uid, external_games.external_game_source; where id = ${igdbId}; limit 1;`,
+    `fields name, game_type, platforms, websites.url, websites.type.type, external_games.uid, external_games.external_game_source, ${parent}; where id = ${igdbId}; limit 1;`,
   );
+  const none = { conceptId: null, foundBy: null, editions: null, addOnId: null, addOnOf: null };
   if (!game || !game.platforms?.some((p) => p === PS4 || p === PS5)) {
-    return { supported: false, conceptId: null, foundBy: null, editions: null };
+    return { supported: false, ...none };
   }
-  const found = knownConcept ?? (await findConcept(game, token));
-  if (!found) return { supported: true, conceptId: null, foundBy: null, editions: null };
-  const html = await fetchPage(`https://store.playstation.com/en-gr/concept/${found.conceptId}`);
+
+  const main =
+    game.parent_game && ADD_ON_TYPES.includes(game.game_type ?? 0) ? game.parent_game : null;
+  const found = knownConcept ?? (await findConcept(main ?? game, token));
+  if (!main) {
+    if (!found) return { supported: true, ...none };
+    const html = await fetchPage(`${STORE_URL}/concept/${found.conceptId}`);
+    return {
+      supported: true,
+      conceptId: found.conceptId,
+      foundBy: found.foundBy,
+      editions: html ? parseConceptEditions(html, game.name, found.conceptId) : null,
+      addOnId: null,
+      addOnOf: null,
+    };
+  }
+
+  if (!found) return { supported: true, ...none, addOnOf: main.id };
+  const addOn = knownConcept?.addOnId
+    ? {
+        productId: knownConcept.addOnId,
+        found: await addOnPage(knownConcept.addOnId, found.conceptId),
+      }
+    : await findAddOn(game, main, found.conceptId, token);
   return {
     supported: true,
     conceptId: found.conceptId,
     foundBy: found.foundBy,
-    editions: html ? parseConceptEditions(html, game.name, found.conceptId) : null,
+    editions: addOn?.found ?? null,
+    addOnId: addOn?.productId ?? null,
+    addOnOf: main.id,
   };
 }
 
@@ -171,7 +284,9 @@ export async function refreshPrice(
   stored: PsPriceRecord | null,
   now: number,
 ): Promise<PsPriceRecord> {
-  const known = stored?.conceptId ? { conceptId: stored.conceptId, foundBy: stored.foundBy } : null;
+  const known = stored?.conceptId
+    ? { conceptId: stored.conceptId, foundBy: stored.foundBy, addOnId: stored.addOnId }
+    : null;
   const looked = await lookUpPrice(igdbId, known, () => psnAccessToken(db, now));
   const record = recordPrice(
     stored,
@@ -180,9 +295,11 @@ export async function refreshPrice(
     looked.conceptId,
     looked.foundBy,
     now,
+    looked.addOnId,
+    looked.addOnOf,
   );
-  // A concept search that came up empty counts as a lookup, so it isn't repeated for 7 days.
-  if (!known) record.lookedUpAt = now;
+  // A concept or add-on search that came up empty counts as a lookup, so it isn't repeated for 7 days.
+  if (!known || (looked.addOnOf !== null && !known.addOnId)) record.lookedUpAt = now;
   await priceRef(db, igdbId).set(record);
   return record;
 }

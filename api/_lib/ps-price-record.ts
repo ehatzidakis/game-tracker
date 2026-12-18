@@ -1,6 +1,6 @@
 // The pure half of a game's PS Store price record: what a check changes, and when one is due.
 // Kept apart from ps-prices.ts (which talks to IGDB, PlayStation and Firestore) so it tests alone.
-import type { EditionRecord, PricePoint, PsPriceRecord } from './models.js';
+import type { EditionRecord, PricePoint, PsPriceRecord, PsPriceView } from './models.js';
 import type { StoreEditions, StorePrice } from './ps-store.js';
 
 const HOUR = 3_600_000;
@@ -53,6 +53,8 @@ export function recordPrice(
   conceptId: string | null,
   foundBy: PsPriceRecord['foundBy'],
   now: number,
+  addOnId: string | null = null,
+  addOnOf: number | null = null,
 ): PsPriceRecord {
   const base: PsPriceRecord = record ?? {
     igdbId,
@@ -64,6 +66,8 @@ export function recordPrice(
     editions: {},
     alertPending: false,
     checkedAt: now,
+    addOnId: null,
+    addOnOf: null,
   };
   const listed = found?.editions ?? [];
   const listedIds = new Set(listed.map((e) => e.productId));
@@ -89,6 +93,8 @@ export function recordPrice(
     editions,
     alertPending: Object.values(editions).some((e) => e.alertFrom !== null),
     checkedAt: now,
+    addOnId,
+    addOnOf,
   };
   // This check worked, so any wait set by an earlier failed one is over.
   delete next.retryAt;
@@ -98,11 +104,15 @@ export function recordPrice(
 const hasPrice = (record: PsPriceRecord) => Object.values(record.editions).some((e) => e.current);
 
 /**
- * Checked 20 hours ago or more (2 hours when the page showed no price); with no concept, looked up
- * 7 days ago or more. After a failed check, never before its `retryAt`.
+ * Checked 20 hours ago or more (2 hours when the page showed no price); with no concept, or a DLC
+ * whose add-on wasn't found, looked up 7 days ago or more. After a failed check, never before its
+ * `retryAt`.
  */
 export function isPriceStale(record: PsPriceRecord, now: number): boolean {
   if (record.retryAt !== undefined && now < record.retryAt) return false;
+  if (record.addOnOf !== null && record.addOnId === null) {
+    return now - record.lookedUpAt >= CONCEPT_RETRY_MS;
+  }
   if (!record.conceptId) return now - record.lookedUpAt >= CONCEPT_RETRY_MS;
   return now - record.checkedAt >= (hasPrice(record) ? PRICE_STALE_MS : EMPTY_STALE_MS);
 }
@@ -114,8 +124,33 @@ export function isPriceRecord(data: unknown): data is PsPriceRecord {
     !!record &&
     typeof record.editions === 'object' &&
     record.editions !== null &&
-    Array.isArray(record.order)
+    Array.isArray(record.order) &&
+    // Written by every new record (null for games): one without it predates add-ons.
+    record.addOnId !== undefined
   );
+}
+
+const STORE_URL = 'https://store.playstation.com/en-gr';
+
+/** What the game page gets for a record (null: nothing is known). */
+export function priceViewOf(record: PsPriceRecord | null): PsPriceView {
+  if (!record) return { conceptId: null, defaultProductId: null, editions: [], storeUrl: null };
+  return {
+    conceptId: record.conceptId,
+    defaultProductId: record.defaultProductId,
+    editions: record.order
+      .filter((id) => record.editions[id])
+      .map((id) => ({
+        productId: id,
+        current: record.editions[id].current,
+        history: record.editions[id].history,
+      })),
+    storeUrl: record.addOnId
+      ? `${STORE_URL}/product/${record.addOnId}`
+      : record.conceptId
+        ? `${STORE_URL}/concept/${record.conceptId}`
+        : null,
+  };
 }
 
 /**

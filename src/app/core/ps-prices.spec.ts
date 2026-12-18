@@ -3,6 +3,7 @@ import {
   chooseEdition,
   isPriceRecord,
   isPriceStale,
+  priceViewOf,
   recordPrice,
 } from '../../../api/_lib/ps-price-record.js';
 import { payable, priceDropNotice, runPriceAlerts } from '../../../api/_lib/ps-prices.js';
@@ -219,6 +220,66 @@ describe('isPriceRecord', () => {
     expect(isPriceRecord(undefined)).toBe(false);
     expect(isPriceRecord(recordPrice(null, 1, one(5999, null), '1', 'igdb', 1))).toBe(true);
   });
+
+  it('reads a record without addOnId as missing', () => {
+    const { addOnId: _dropped, ...before } = recordPrice(null, 1, one(5999, null), '1', 'igdb', 1);
+    expect(isPriceRecord(before)).toBe(false);
+    expect(isPriceRecord({ ...before, addOnId: null })).toBe(true);
+    expect(isPriceRecord({ ...before, addOnId: 'EP1-X' })).toBe(true);
+  });
+});
+
+describe('recordPrice for an add-on', () => {
+  it('writes null add-on fields for a game', () => {
+    const record = recordPrice(null, 1, one(5999, null), '10000333', 'igdb', 1000);
+    expect(record.addOnId).toBeNull();
+    expect(record.addOnOf).toBeNull();
+  });
+
+  it("writes the add-on's product id and its main game's IGDB id", () => {
+    const record = recordPrice(
+      null,
+      404917,
+      one(999, null),
+      '10011556',
+      'igdb',
+      1000,
+      'EP1-X',
+      320137,
+    );
+    expect(record).toMatchObject({ addOnId: 'EP1-X', addOnOf: 320137, conceptId: '10011556' });
+    const missing = recordPrice(record, 404917, null, '10011556', 'igdb', 2000, null, 320137);
+    expect(missing).toMatchObject({ addOnId: null, addOnOf: 320137 });
+  });
+});
+
+describe('priceViewOf', () => {
+  it('opens the add-on page, else the concept page, else nothing', () => {
+    const game = recordPrice(null, 1, one(5999, null), '10000333', 'igdb', 1000);
+    expect(priceViewOf(game).storeUrl).toBe('https://store.playstation.com/en-gr/concept/10000333');
+    const addOn = { ...game, addOnId: 'EP1-X', addOnOf: 9 };
+    expect(priceViewOf(addOn).storeUrl).toBe('https://store.playstation.com/en-gr/product/EP1-X');
+    const none = recordPrice(null, 1, null, null, null, 1000);
+    expect(priceViewOf(none).storeUrl).toBeNull();
+    expect(priceViewOf(null)).toEqual({
+      conceptId: null,
+      defaultProductId: null,
+      editions: [],
+      storeUrl: null,
+    });
+  });
+
+  it('lists the editions in order', () => {
+    const record = recordPrice(
+      null,
+      1,
+      editions(price(5999, null, 'A'), price(7999, null, 'B')),
+      '10000333',
+      'igdb',
+      1000,
+    );
+    expect(priceViewOf(record).editions.map((e) => e.productId)).toEqual(['A', 'B']);
+  });
 });
 
 describe('isPriceStale', () => {
@@ -253,6 +314,29 @@ describe('isPriceStale', () => {
     const none = recordPrice(null, 1, null, null, null, now - 6 * DAY);
     expect(isPriceStale({ ...none, lookedUpAt: now - 6 * DAY }, now)).toBe(false);
     expect(isPriceStale({ ...none, lookedUpAt: now - 7 * DAY }, now)).toBe(true);
+  });
+
+  it("searches again for a DLC's missing add-on only 7 days after the last lookup", () => {
+    const missing = recordPrice(null, 1, null, '10011556', 'igdb', now, null, 9);
+    // Not the 2-hour recheck of an empty page: the add-on search waits 7 days.
+    expect(
+      isPriceStale({ ...missing, checkedAt: now - 3 * HOUR, lookedUpAt: now - 6 * DAY }, now),
+    ).toBe(false);
+    expect(
+      isPriceStale({ ...missing, checkedAt: now - 3 * HOUR, lookedUpAt: now - 7 * DAY }, now),
+    ).toBe(true);
+    const waiting = { ...missing, lookedUpAt: now - 8 * DAY, retryAt: now + HOUR };
+    expect(isPriceStale(waiting, now)).toBe(false);
+  });
+
+  it('keeps the usual rechecks for an add-on that was found', () => {
+    const found = recordPrice(null, 1, one(999, null), '10011556', 'igdb', now, 'EP1-X', 9);
+    expect(
+      isPriceStale({ ...found, lookedUpAt: now - 30 * DAY, checkedAt: now - 19 * HOUR }, now),
+    ).toBe(false);
+    expect(
+      isPriceStale({ ...found, lookedUpAt: now - 30 * DAY, checkedAt: now - 20 * HOUR }, now),
+    ).toBe(true);
   });
 });
 

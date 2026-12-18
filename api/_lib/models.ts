@@ -539,6 +539,10 @@ export interface PsPriceRecord {
   checkedAt: number;
   /** After a check that failed (the store or IGDB didn't answer): not checked again before this. */
   retryAt?: number;
+  /** The add-on's product id when this game is a DLC sold under its main game's concept; null otherwise. */
+  addOnId: string | null;
+  /** The main game's IGDB id when this game took the add-on path; null for games. */
+  addOnOf: number | null;
 }
 
 export type EditionView = Pick<EditionRecord, 'productId' | 'current' | 'history'>;
@@ -549,4 +553,6 @@ export interface PsPriceView {
   defaultProductId: string | null;
   /** In `order`. */
   editions: EditionView[];
+  /** The Greek store page to open: the add-on's product page, else the concept page; null with neither. */
+  storeUrl: string | null;
 }
