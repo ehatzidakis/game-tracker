@@ -10,6 +10,7 @@ import {
   exchangeAccessCodeForAuthTokens,
   exchangeNpssoForAccessCode,
   exchangeRefreshTokenForAuthTokens,
+  getProfileFromAccountId,
   getProfileFromUserName,
   getTitleTrophyGroups,
   getUserPlayedGames,
@@ -43,7 +44,7 @@ import {
   type IgdbCandidate,
   type IgdbFound,
 } from './psn-igdb.js';
-import { platinumMoves, platinumUpdate, psnUpdates, shouldAlert } from './psn-sync.js';
+import { platinumMoves, platinumUpdate, psnUpdates, shouldAlert, withPlus } from './psn-sync.js';
 import {
   gamesWithoutLists,
   listsByTitleId,
@@ -388,6 +389,7 @@ export async function syncPsnUser(
       await batch.commit();
     }
     await announcePlatinums(userRef, moves, completed, byId);
+    await refreshPlus(db, userRef, read.link, now);
     state = {
       at: now,
       ok: true,
@@ -427,6 +429,26 @@ export async function syncPsnUser(
   }
   await userRef.set({ psnSync: state }, { merge: true });
   return state;
+}
+
+/**
+ * Keeps users/{uid}.psn.plus (PS Plus membership) up to date from the user's PlayStation profile.
+ * A profile that can't be read is logged and ignored: it never fails the sync.
+ */
+async function refreshPlus(
+  db: Firestore,
+  userRef: DocumentReference,
+  link: PsnLink,
+  now: number,
+): Promise<void> {
+  try {
+    const auth = { accessToken: (await psnAccessToken(db, now)).accessToken };
+    const { isPlus } = await getProfileFromAccountId(auth, link.accountId);
+    const next = withPlus(link, isPlus === true);
+    if (next) await userRef.set({ psn: next }, { merge: true });
+  } catch (error) {
+    console.error(`PSN PS Plus check for ${link.accountId} failed`, error);
+  }
 }
 
 /**
@@ -587,6 +609,7 @@ export async function checkPsnAccount(
     games,
     trophies,
     linkedAt: now,
+    plus: profile.plus === 1,
   };
 }
 

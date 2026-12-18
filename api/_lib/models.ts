@@ -344,6 +344,8 @@ export interface PsnLink {
   games: boolean;
   trophies: boolean;
   linkedAt: number;
+  /** Whether the account has PS Plus (kept up to date by the sync); missing means unknown. */
+  plus?: boolean;
 }
 
 /**

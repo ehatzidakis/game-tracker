@@ -1,4 +1,4 @@
-import type { PlaystationData, TrackedGame } from '../../../api/_lib/models.js';
+import type { PlaystationData, PsnLink, TrackedGame } from '../../../api/_lib/models.js';
 import type { PsnGame, PsnMatch } from '../../../api/_lib/psn-match.js';
 import {
   listsForPlatform,
@@ -7,6 +7,7 @@ import {
   platinumUpdate,
   psnUpdates,
   shouldAlert,
+  withPlus,
   type TrophyListData,
 } from '../../../api/_lib/psn-sync.js';
 
@@ -589,5 +590,28 @@ describe('listsForPlatform', () => {
     expect(shown.otherLists).toEqual([
       { trophies: list('P5', 'PS5', 13, 20), groups: g5, groupsReadFor: 'r5' },
     ]);
+  });
+});
+
+describe('withPlus', () => {
+  const link: PsnLink = {
+    onlineId: 'Tatius94',
+    accountId: '1',
+    games: true,
+    trophies: true,
+    linkedAt: 1,
+  };
+
+  it('adds plus to a link that never had it', () => {
+    expect(withPlus(link, true)).toEqual({ ...link, plus: true });
+  });
+
+  it('returns null when nothing changed', () => {
+    expect(withPlus({ ...link, plus: true }, true)).toBeNull();
+    expect(withPlus({ ...link, plus: false }, false)).toBeNull();
+  });
+
+  it('flips true to false', () => {
+    expect(withPlus({ ...link, plus: true }, false)).toEqual({ ...link, plus: false });
   });
 });
