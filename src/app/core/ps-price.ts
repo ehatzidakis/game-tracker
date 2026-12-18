@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import type { EditionView, PricePoint, PsPriceView } from '../../../api/_lib/models.js';
-import { percentOff, shortEditionName, type StoreOffer } from '../../../api/_lib/ps-store.js';
+import { editionLabel, percentOff, type StoreOffer } from '../../../api/_lib/ps-store.js';
 import { AuthService } from './auth.service';
 
 /** The one edition the header, sale lines and history are about. */
@@ -127,7 +127,7 @@ export function historyRows(view: ShownEdition | null | undefined): HistoryRow[]
 /** One row of the edition list in the price panel. */
 export interface EditionRow {
   productId: string;
-  /** shortEditionName, or the store name as written when two rows would read the same. */
+  /** editionLabel, or the store name as written when two rows would read the same. */
   name: string;
   /** "€59.99", or "Free". */
   price: string;
@@ -147,7 +147,7 @@ export function editionRows(
     (e) => e.current && (e.current.free || e.current.price),
   );
   if (priced.length < 2) return [];
-  const short = priced.map((e) => shortEditionName(e.current!.edition, gameName));
+  const short = priced.map((e) => editionLabel(e.current!, gameName));
   return priced.map((e, i) => {
     const current = e.current!;
     const twin = short.some((s, j) => j !== i && s === short[i]);

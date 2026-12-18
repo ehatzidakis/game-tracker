@@ -1,6 +1,7 @@
 import {
   addOnNameMatches,
   addOnsFromSearch,
+  editionLabel,
   moneyToCents,
   normaliseStoreName,
   parseConceptEditions,
@@ -167,7 +168,86 @@ describe('shortEditionName', () => {
       'Grand Theft Auto V',
       'Grand Theft Auto VI: Ultimate Edition',
     ],
+    [
+      'S.T.A.L.K.E.R. 2: Heart of Chornobyl — Ultimate Edition',
+      'S.T.A.L.K.E.R. 2: Heart of Chornobyl',
+      'Ultimate Edition',
+    ],
   ])('%s -> %s', (edition, game, short) => expect(shortEditionName(edition, game)).toBe(short));
+});
+
+describe('editionLabel', () => {
+  it.each([
+    ['Lords of the Fallen II', 'Ultimate Edition', 'Lords of the Fallen II', 'Ultimate Edition'],
+    ['Lords of the Fallen II', undefined, 'Lords of the Fallen II', 'Lords of the Fallen II'],
+    [
+      'Tomb Raider: Legacy of Atlantis',
+      'Standard Edition',
+      'Tomb Raider: Legacy of Atlantis',
+      'Standard Edition',
+    ],
+    ['ELDEN RING PS4 & PS5', 'Standard Edition', 'Elden Ring', 'Standard Edition'],
+    [
+      'ELDEN RING Shadow of the Erdtree Edition PS4 & PS5',
+      'SOTE Edition',
+      'Elden Ring',
+      'Shadow of the Erdtree Edition',
+    ],
+    [
+      'S.T.A.L.K.E.R. 2: Heart of Chornobyl — Deluxe Edition',
+      'Deluxe Edition',
+      'S.T.A.L.K.E.R. 2: Heart of Chornobyl',
+      'Deluxe Edition',
+    ],
+  ])('%s (%s) in %s -> %s', (edition, editionName, game, label) =>
+    expect(editionLabel({ edition, editionName }, game)).toBe(label),
+  );
+});
+
+describe('edition names on the store page', () => {
+  const BASE = 'EP0700-PPSA04609_00-ELDENRING0000000';
+  const SOTE = 'EP0700-PPSA04609_00-ELDENRINGSOTEE00';
+  /** The Elden Ring fixture with products renamed (title, store edition name), the default last. */
+  const renamed = (names: Record<string, [string, string]>): string => {
+    const copy = JSON.parse(JSON.stringify(er)) as typeof er;
+    const cache = copy.cache as Record<string, Record<string, unknown>>;
+    for (const [id, [name, edition]] of Object.entries(names)) {
+      cache[`Product:${id}`] = {
+        ...cache[`Product:${id}`],
+        name,
+        edition: { __typename: 'ProductEdition', name: edition },
+      };
+    }
+    const concept = cache['Concept:10000333'] as { products: { __ref: string }[] };
+    concept.products = [
+      ...concept.products.filter((r) => r.__ref !== `Product:${BASE}`),
+      { __ref: `Product:${BASE}` },
+    ];
+    return page(copy);
+  };
+
+  it("reads the store's edition name, and none when it's blank", () => {
+    const found = parseConceptEditions(
+      renamed({ [BASE]: ['ELDEN RING', ''], [SOTE]: ['ELDEN RING', 'SOTE Edition'] }),
+      'Elden Ring',
+      '10000333',
+    )!;
+    const by = (id: string) => found.editions.find((e) => e.productId === id)!;
+    expect(by(SOTE).editionName).toBe('SOTE Edition');
+    expect(by(BASE).editionName).toBeUndefined();
+  });
+
+  it("prefers the store's main edition when several are named like the game", () => {
+    const found = parseConceptEditions(
+      renamed({
+        [BASE]: ['ELDEN RING', 'Standard Edition'],
+        [SOTE]: ['ELDEN RING', 'SOTE Edition'],
+      }),
+      'Elden Ring',
+      '10000333',
+    );
+    expect(found?.defaultProductId).toBe(BASE);
+  });
 });
 
 describe('normaliseStoreName', () => {
