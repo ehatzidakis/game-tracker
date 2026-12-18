@@ -468,6 +468,22 @@ describe('GamePage', () => {
     expect(remake?.getAttribute('href')).toBe('/game/481');
   });
 
+  it('links to the PlayStation Store under the makers, when IGDB has the store page', async () => {
+    const url = 'https://store.playstation.com/en-gb/concept/1';
+    const { el } = await render(tracked({}), {
+      ...details,
+      websites: [{ url, type: { type: 'Playstation' } }],
+    });
+    const link = el.querySelector('header a[aria-label="PlayStation Store"]') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe(url);
+    expect(link.target).toBe('_blank');
+  });
+
+  it('shows no PlayStation Store logo for a game without a store page', async () => {
+    const { el } = await render(tracked({}));
+    expect(el.querySelector('header a[aria-label="PlayStation Store"]')).toBeNull();
+  });
+
   it('shows no remake link on an ordinary game', async () => {
     const { el } = await render(null);
     expect([...el.querySelectorAll('a')].some((a) => a.textContent!.includes('Remake of'))).toBe(

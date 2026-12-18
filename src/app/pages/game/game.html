@@ -73,6 +73,21 @@
           }
         </p>
       }
+      <!-- Its PlayStation Store page, one tap from the top. Under the makers, so the name and
+           the lines under it rise over the artwork. -->
+      @if (psStoreUrl(); as url) {
+        <a
+          [href]="url"
+          target="_blank"
+          rel="noopener"
+          class="glass-button mt-2.5 grid size-9 place-items-center rounded-full text-white active:scale-95"
+          aria-label="PlayStation Store"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+            <path [attr.d]="playstationLogo" />
+          </svg>
+        </a>
+      }
     </div>
   </header>
 

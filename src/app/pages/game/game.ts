@@ -817,6 +817,10 @@ export class GamePage {
     const d = this.details.data();
     return d ? linksOf(d) : [];
   });
+  /** The game's PlayStation Store page, for the logo under its name; null if IGDB has none. */
+  protected readonly psStoreUrl = computed(
+    () => this.links().find((l) => l.label === 'PlayStation Store')?.url ?? null,
+  );
 
   protected readonly maxPlaying = MAX_PLAYING;
   protected readonly coverUrl = coverUrl;
