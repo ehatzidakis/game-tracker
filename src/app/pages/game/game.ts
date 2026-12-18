@@ -908,6 +908,7 @@ export class GamePage {
     effect(() => {
       this.gameId();
       this.opened.set(new Set());
+      this.openEditions.set(new Set());
       this.playingVideo.set(null);
     });
 

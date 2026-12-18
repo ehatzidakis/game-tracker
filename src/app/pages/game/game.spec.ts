@@ -569,6 +569,61 @@ describe('GamePage', () => {
     );
   });
 
+  it('starts its editions closed again when the page comes back to the game', async () => {
+    const editions: Edition[] = [
+      { id: 1, name: 'Deluxe Edition', summary: 'Includes the base game' },
+    ];
+    const { el, fixture } = await render(
+      tracked({}),
+      details,
+      NO_OPENCRITIC,
+      [],
+      [],
+      {},
+      undefined,
+      false,
+      Promise.resolve(),
+      editions,
+    );
+    const unfold = () => {
+      const heading = el.querySelector(
+        'section[aria-label="Editions"] h2 button',
+      ) as HTMLButtonElement;
+      if (heading.getAttribute('aria-expanded') !== 'true') heading.click();
+      fixture.detectChanges();
+      return el.querySelector(
+        'section[aria-label="Editions"] .grouped > .row',
+      ) as HTMLButtonElement;
+    };
+    unfold().click();
+    fixture.detectChanges();
+
+    // Off to one of its DLC on the same screen, then back.
+    for (const id of ['8', '7']) {
+      fixture.componentRef.setInput('id', id);
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r, 20));
+      await fixture.whenStable();
+    }
+    expect(unfold().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('shows no Editions section when IGDB cannot list them', async () => {
+    TestBed.overrideProvider(IgdbService, {
+      useValue: {
+        game: async () => ({ ...details, award_entries: undefined }),
+        eventsOf: async () => [],
+        awardsOfGame: async () => ({}),
+        editionsOf: async () => {
+          throw new Error('IGDB is down');
+        },
+      },
+    });
+    const { el } = await render(tracked({}));
+    expect(el.querySelector('section[aria-label="Editions"]')).toBeNull();
+    expect(el.querySelector('h1')).not.toBeNull();
+  });
+
   it('shows no PlayStation Store logo for a game without a store page', async () => {
     const { el } = await render(tracked({}));
     expect(el.querySelector('header a[aria-label="PlayStation Store"]')).toBeNull();
