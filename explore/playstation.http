@@ -1,0 +1,92 @@
+# PlayStation: trophies, played games and playtime, read with the spare account's login.
+# How to use:
+#   1. Run `npm run explore:tokens` (the PlayStation token lasts an hour: run it again on a 401).
+#   2. Put your PSN name below, then send "Find the account" first: the others use its answer.
+#   3. Send any other request. The answer opens beside this file.
+# Go easy: these calls use the spare account the app's sync relies on.
+# The app's own calls are in api/_lib/psn.ts and api/psn-trophies.ts (through the psn-api package).
+
+@base = https://m.np.playstation.com/api
+@token = {{$dotenv PSN_TOKEN}}
+# Your PSN name (as shown on your profile).
+@onlineId = Tatius94
+# A game's trophy list id, from "Your trophy lists" below (npCommunicationId, like NPWR12345_00).
+@list = NPWR00000_00
+# trophy2 for a PS5 list, trophy for PS4 and older (npServiceName in "Your trophy lists").
+@service = trophy2
+@accountId = {{account.response.body.profile.accountId}}
+
+### Find the account (send this first)
+# @name account
+GET https://us-prof.np.community.playstation.net/userProfile/v1/users/{{onlineId}}/profile2?fields=accountId,onlineId,currentOnlineId,npId,avatarUrls,plus,aboutMe,languagesUsed,trophySummary(@default,level,progress,earnedTrophies),isOfficiallyVerified
+Authorization: Bearer {{token}}
+
+### Your trophy level and totals
+GET {{base}}/trophy/v1/users/{{accountId}}/trophySummary
+Authorization: Bearer {{token}}
+Accept-Language: en-GB
+
+### Your trophy lists, last played first (each game's npCommunicationId, progress, counts)
+GET {{base}}/trophy/v1/users/{{accountId}}/trophyTitles?limit=50
+Authorization: Bearer {{token}}
+Accept-Language: en-GB
+
+### Your played games (playtime, play count, first and last played, images, categories)
+GET {{base}}/gamelist/v2/users/{{accountId}}/titles?categories=ps4_game,ps5_native_game&limit=50&offset=0
+Authorization: Bearer {{token}}
+Accept-Language: en-GB
+
+### A game's trophy groups (the game and each add-on), with your progress in each
+GET {{base}}/trophy/v1/users/{{accountId}}/npCommunicationIds/{{list}}/trophyGroups?npServiceName={{service}}
+Authorization: Bearer {{token}}
+Accept-Language: en-GB
+
+### A game's trophies: names, descriptions, icons, grades, hidden or not
+GET {{base}}/trophy/v1/npCommunicationIds/{{list}}/trophyGroups/all/trophies?npServiceName={{service}}
+Authorization: Bearer {{token}}
+Accept-Language: en-GB
+
+### Your side of the same trophies: earned or not, when, rarity, progress towards it
+GET {{base}}/trophy/v1/users/{{accountId}}/npCommunicationIds/{{list}}/trophyGroups/all/trophies?npServiceName={{service}}
+Authorization: Bearer {{token}}
+Accept-Language: en-GB
+
+# ---------------------------------------------------------------------------------------------
+# Not used by the app yet.
+# ---------------------------------------------------------------------------------------------
+
+### Online or not, and what's being played right now (may need the spare account as a friend)
+GET {{base}}/userProfile/v1/internal/users/{{accountId}}/basicPresences?type=primary
+Authorization: Bearer {{token}}
+Accept-Language: en-GB
+
+### Friends list (account ids; may need the spare account as a friend, or a public friends list)
+GET {{base}}/userProfile/v1/internal/users/{{accountId}}/friends?limit=50
+Authorization: Bearer {{token}}
+
+### Search PlayStation accounts by name (the only kind of search psn-api knows)
+POST {{base}}/search/v1/universalSearch
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"searchTerm": "{{onlineId}}", "domainRequests": [{"domain": "SocialAllAccounts"}]}
+
+# The next three only ever show the LOGGED-IN account (the spare one, so mostly empty): seeing
+# yours would mean the app logging in with your own NPSSO. Your region needs no call: it's in the
+# npId of "Find the account" (psn-api's getUserRegion decodes it).
+
+### Recently played, with images (the logged-in account only)
+GET https://web.np.playstation.com/api/graphql/v1/op?operationName=getUserGameList&variables=%7B%22limit%22%3A50%2C%22categories%22%3A%22ps4_game%2Cps5_native_game%22%7D&extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22e780a6d8b921ef0c59ec01ea5c5255671272ca0d819edb61320914cf7a78b3ae%22%7D%7D
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept-Language: en-GB
+
+### Bought games, digital and PS Plus (the logged-in account only)
+GET https://web.np.playstation.com/api/graphql/v1/op?operationName=getPurchasedGameList&variables=%7B%22isActive%22%3Atrue%2C%22platform%22%3A%5B%22ps4%22%2C%22ps5%22%5D%2C%22size%22%3A48%2C%22start%22%3A0%2C%22sortBy%22%3A%22ACTIVE_DATE%22%2C%22sortDirection%22%3A%22desc%22%7D&extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22827a423f6a8ddca4107ac01395af2ec0eafd8396fc7fa204aaf9b7ed2eefa168%22%7D%7D
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept-Language: en-GB
+
+### Consoles linked to the account (the logged-in account only)
+GET https://dms.api.playstation.com/api/v1/devices/accounts/me?includeFields=device,systemData&platform=PS5,PS4,PS3,PSVita
+Authorization: Bearer {{token}}

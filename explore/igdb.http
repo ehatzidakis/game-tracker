@@ -1,0 +1,138 @@
+# IGDB: every game, company and event the app shows.
+# How to use: run `npm run explore:tokens` once (the token lasts about two months), then click
+# "Send Request" above any request. The answer opens beside this file.
+# IGDB's query language: `fields` (* = everything, `cover.*` = a linked thing in full), `where`,
+# `search`, `sort`, `limit` (max 500). Docs: https://api-docs.igdb.com
+# The app only asks for some fields (api/_lib/igdb-sync.ts and buildDetailsQuery in
+# src/app/core/igdb.ts): compare with what comes back here to spot unused data.
+
+@igdb = https://api.igdb.com/v4
+@clientId = {{$dotenv TWITCH_CLIENT_ID}}
+@token = {{$dotenv TWITCH_TOKEN}}
+# Elden Ring. Change it to any game's id (from a search below, or the number in the app's /game/… link).
+@game = 119133
+
+### Search games by name (ids, names and every top-level field)
+POST {{igdb}}/games
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+search "Elden Ring"; fields *; limit 5;
+
+### One game with its linked things expanded (companies, websites, release dates, modes…)
+POST {{igdb}}/games
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields *, cover.*, artworks.*, screenshots.*, videos.*, websites.*, release_dates.*,
+  involved_companies.*, involved_companies.company.name, genres.name, themes.name,
+  game_modes.name, player_perspectives.name, platforms.name, age_ratings.*,
+  multiplayer_modes.*, language_supports.*, language_supports.language.name,
+  game_localizations.*, keywords.name, franchises.name, collections.name,
+  external_games.*, game_engines.name, alternative_names.*;
+where id = {{game}};
+
+### How long to beat (IGDB's own times, in seconds: hastily, normally, completely)
+POST {{igdb}}/game_time_to_beats
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields *; where game_id = {{game}};
+
+### The game on other stores and sites (Steam, PlayStation Store, Xbox… ids and links)
+POST {{igdb}}/external_games
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields *, external_game_source.name, platform.name; where game = {{game}}; limit 50;
+
+### Characters in the game (many games have none: try another id)
+POST {{igdb}}/characters
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields *, mug_shot.*; where games = ({{game}}); limit 50;
+
+### What's popular right now (scores by type: see the next request for what each type means)
+POST {{igdb}}/popularity_primitives
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields game_id, value, popularity_type, calculated_at; sort value desc; limit 20;
+
+### The kinds of popularity IGDB measures (visits, wanted to play, playing, Steam players…)
+POST {{igdb}}/popularity_types
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields *; limit 50;
+
+### A company in full (FromSoftware: 1012)
+POST {{igdb}}/companies
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields *, logo.*, websites.*, parent.name, status.name, company_size.name;
+where id = 1012;
+
+### Gaming events (showcases), newest first
+POST {{igdb}}/events
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields *, event_logo.*, event_networks.*, games.name, videos.*;
+sort start_time desc; limit 10;
+
+### Recent and upcoming releases on PS5 (167), soonest first from today
+POST {{igdb}}/release_dates
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields *, game.name; where platform = 167 & date > {{$timestamp}}; sort date asc; limit 30;
+
+# ---------------------------------------------------------------------------------------------
+# Not used by the app yet.
+# ---------------------------------------------------------------------------------------------
+
+### Editions of a game and what each includes (few games have this: Conan Exiles, 16999, does)
+POST {{igdb}}/game_versions
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields *, game.name, games.name, features.*, features.values.*; where game = 16999;
+
+### Console models and their release dates (PS5's: 273 the original, 724 the Pro)
+POST {{igdb}}/platform_versions
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields *, platform_version_release_dates.*, companies.company.name, platform_logo.*, main_manufacturer.company.name;
+where id = (273, 724);
+
+### Regional titles and covers (Japanese name, other regions' box art)
+POST {{igdb}}/game_localizations
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields *, region.name, cover.*; where game = {{game}};
+
+### Languages: audio, subtitles and interface, per language
+POST {{igdb}}/language_supports
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields language.name, language.native_name, language_support_type.name; where game = {{game}}; limit 200;
+
+### Other names a game goes by (abbreviations, stylised and foreign titles: GTA V is 1020)
+POST {{igdb}}/alternative_names
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}
+
+fields *; where game = (1020, {{game}});
+
+### Webhooks: IGDB telling the app when a game changes, instead of the daily job asking
+# This only lists the ones set up (none yet). Making one is a POST to /games/webhooks with a
+# URL of ours: https://api-docs.igdb.com/#webhooks
+GET {{igdb}}/webhooks
+Client-ID: {{clientId}}
+Authorization: Bearer {{token}}

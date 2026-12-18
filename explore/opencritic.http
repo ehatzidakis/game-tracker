@@ -1,0 +1,40 @@
+# OpenCritic (through RapidAPI): scores, tiers, reviews.
+# How to use: run `npm run explore:tokens` once, then click "Send Request".
+# Careful: the free plan allows 200 requests and only 25 searches a day, shared with the app's own
+# score lookups (api/_lib/opencritic.ts). Each search here is one the app can't make today.
+# The answer's headers show what's left (x-ratelimit-requests-remaining, …-searches-remaining).
+
+@host = opencritic-api.p.rapidapi.com
+@key = {{$dotenv RAPIDAPI_KEY}}
+# Elden Ring's OpenCritic id (from a search's answer, or the number in an opencritic.com link).
+@game = 12090
+
+### A game in full: score, tier, % recommended, platforms, companies, images, top critics…
+GET https://{{host}}/game/{{game}}
+X-RapidAPI-Key: {{key}}
+X-RapidAPI-Host: {{host}}
+
+### Search by name (uses one of the 25 daily searches)
+GET https://{{host}}/game/search?criteria=elden%20ring
+X-RapidAPI-Key: {{key}}
+X-RapidAPI-Host: {{host}}
+
+### A game's reviews (outlet, author, score, snippet, link)
+GET https://{{host}}/reviews/game/{{game}}
+X-RapidAPI-Key: {{key}}
+X-RapidAPI-Host: {{host}}
+
+### Popular games right now
+GET https://{{host}}/game/popular
+X-RapidAPI-Key: {{key}}
+X-RapidAPI-Host: {{host}}
+
+### Upcoming games
+GET https://{{host}}/game/upcoming
+X-RapidAPI-Key: {{key}}
+X-RapidAPI-Host: {{host}}
+
+### Hall of Fame for a year
+GET https://{{host}}/game/hall-of-fame/2025
+X-RapidAPI-Key: {{key}}
+X-RapidAPI-Host: {{host}}
