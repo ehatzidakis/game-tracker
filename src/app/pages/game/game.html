@@ -224,6 +224,9 @@
             <div class="flex justify-between gap-3 py-1.5">
               <dt [class.text-muted]="row.key === 'launch'">{{ row.label }}</dt>
               <dd class="flex items-center gap-1.5">
+                @if (row.discount) {
+                  <span class="font-semibold text-accent">{{ row.discount }}</span>
+                }
                 {{ row.price }}
                 @if (row.plusPrice) {
                   <span

@@ -11,10 +11,14 @@ const EMPTY_STALE_MS = 2 * HOUR;
 /** A game with no store concept is looked for again after this long. */
 const CONCEPT_RETRY_MS = 7 * 24 * HOUR;
 
-const pointOf = (price: StorePrice | null): Pick<PricePoint, 'final' | 'plusFinal'> => ({
-  final: price?.price?.final ?? null,
-  plusFinal: price?.plusPrice?.final ?? null,
-});
+const pointOf = (price: StorePrice | null): Pick<PricePoint, 'final' | 'plusFinal' | 'base'> => {
+  const everyone = price?.price;
+  return {
+    final: everyone?.final ?? null,
+    plusFinal: price?.plusPrice?.final ?? null,
+    ...(everyone && everyone.final < everyone.base ? { base: everyone.base } : {}),
+  };
+};
 
 /** One edition after a check: a changed price goes on the front of its history. */
 function nextEdition(

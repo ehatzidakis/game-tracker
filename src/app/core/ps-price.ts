@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
-import type { EditionView, PsPriceView } from '../../../api/_lib/models.js';
-import { shortEditionName, type StoreOffer } from '../../../api/_lib/ps-store.js';
+import type { EditionView, PricePoint, PsPriceView } from '../../../api/_lib/models.js';
+import { percentOff, shortEditionName, type StoreOffer } from '../../../api/_lib/ps-store.js';
 import { AuthService } from './auth.service';
 
 /** The one edition the header, sale lines and history are about. */
@@ -30,6 +30,8 @@ export interface HistoryRow {
   key: string;
   /** "18 Dec 2026", or "Launch · Feb 2022". */
   label: string;
+  /** The sale percentage of `price`, e.g. "-40%". */
+  discount: string | null;
   price: string;
   /** The PS Plus price, when it was lower. */
   plusPrice: string | null;
@@ -43,6 +45,11 @@ export function euros(cents: number): string {
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' });
 const END = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+
+/** The sale percentage, "-40%": the store's label, worked out when the store left it empty. */
+function labelOf(offer: StoreOffer): string | null {
+  return offer.final < offer.base ? offer.discount || percentOff(offer.base, offer.final) : null;
+}
 
 /** What a game costs beside its store button; null when there's no price to show. */
 export function priceTag(view: ShownEdition | null | undefined, plus?: boolean): PriceTag | null {
@@ -58,7 +65,7 @@ export function priceTag(view: ShownEdition | null | undefined, plus?: boolean):
     return {
       now: euros(offer.final),
       was: wasOf(offer),
-      discount: offer.discount,
+      discount: labelOf(offer),
       plus: 'on',
       plusPrice: null,
     };
@@ -68,7 +75,7 @@ export function priceTag(view: ShownEdition | null | undefined, plus?: boolean):
   return {
     now: euros(everyone.final),
     was: offer ? null : wasOf(everyone),
-    discount: everyone.discount,
+    discount: labelOf(everyone),
     plus: offer ? 'greyed' : null,
     plusPrice: offer ? euros(offer.final) : null,
   };
@@ -78,30 +85,38 @@ export function priceTag(view: ShownEdition | null | undefined, plus?: boolean):
 export function saleLines(view: ShownEdition | null | undefined): SaleLine[] {
   const current = view?.current;
   if (!current) return [];
-  const line = (offer: StoreOffer | null, plus: boolean): SaleLine | null =>
-    offer?.discount
-      ? {
-          text: `${offer.discount}${plus ? ' with PS Plus' : ''}${offer.endsAt ? ` · ends ${END.format(offer.endsAt)}` : ''}`,
-          plus,
-        }
-      : null;
+  const line = (offer: StoreOffer | null, plus: boolean): SaleLine | null => {
+    const label = offer ? labelOf(offer) : null;
+    if (!offer || !label) return null;
+    const ends = offer.endsAt ? ` · ends ${END.format(offer.endsAt)}` : '';
+    return { text: `${label}${plus ? ' with PS Plus' : ''}${ends}`, plus };
+  };
   return [line(current.price, false), line(current.plusPrice, true)].filter((l) => l !== null);
 }
 
 /** The recorded changes, newest first, then the store's launch price. */
 export function historyRows(view: ShownEdition | null | undefined): HistoryRow[] {
   if (!view) return [];
-  const rows: HistoryRow[] = view.history.map((p) => ({
-    key: String(p.at),
-    label: DAY.format(p.at),
-    price: p.free ? 'Free' : p.final === null ? 'Not for sale' : euros(p.final),
-    plusPrice: p.plusFinal === null ? null : euros(p.plusFinal),
-  }));
+  const now = view.current?.price;
+  // Points saved before the full price was kept: the newest one is today's price, so use today's.
+  const baseOf = (p: PricePoint, i: number) =>
+    p.base ?? (i === 0 && now && p.final === now.final ? now.base : null);
+  const rows: HistoryRow[] = view.history.map((p, i) => {
+    const base = baseOf(p, i);
+    return {
+      key: String(p.at),
+      label: DAY.format(p.at),
+      discount: base !== null && p.final !== null ? percentOff(base, p.final) : null,
+      price: p.free ? 'Free' : p.final === null ? 'Not for sale' : euros(p.final),
+      plusPrice: p.plusFinal === null ? null : euros(p.plusFinal),
+    };
+  });
   const launch = view.current?.launch;
   if (launch) {
     rows.push({
       key: 'launch',
       label: `Launch · ${MONTH.format(launch.at)}`,
+      discount: null,
       price: euros(launch.price),
       plusPrice: null,
     });
@@ -140,7 +155,7 @@ export function editionRows(
       productId: e.productId,
       name: twin ? current.edition : short[i],
       price: current.free ? 'Free' : euros(current.price!.final),
-      discount: current.free ? null : current.price!.discount,
+      discount: current.free ? null : labelOf(current.price!),
       plusPrice: current.plusPrice ? euros(current.plusPrice.final) : null,
       picked: e.productId === pickedId,
     };

@@ -252,6 +252,32 @@ describe('parseConceptEditions CTA rules', () => {
     expect(defaultOf(parseConceptEditions(html, 'Elden Ring', '10000333'))?.plusPrice).toBeNull();
   });
 
+  it('works out the sale percentage when the store leaves its label empty', () => {
+    for (const text of ['', null]) {
+      const html = withCtas([
+        {
+          key: key('ADD_TO_CART', `${ID}-E005`),
+          value: cta('APPLICABLE', { discountedValue: 3599, displayDiscountText: text }),
+        },
+      ]);
+      expect(defaultOf(parseConceptEditions(html, 'Elden Ring', '10000333'))?.price?.discount).toBe(
+        '-40%',
+      );
+    }
+  });
+
+  it("keeps the store's own sale label when it gives one", () => {
+    const html = withCtas([
+      {
+        key: key('ADD_TO_CART', `${ID}-E005`),
+        value: cta('APPLICABLE', { discountedValue: 3599, displayDiscountText: '-41%' }),
+      },
+    ]);
+    expect(defaultOf(parseConceptEditions(html, 'Elden Ring', '10000333'))?.price?.discount).toBe(
+      '-41%',
+    );
+  });
+
   it('does not take a non-APPLICABLE, non-UPSELL CTA as the everyone price', () => {
     const html = withCtas([
       { key: key('PREORDER', `${ID}-E005`), value: cta('NOT_APPLICABLE', {}) },

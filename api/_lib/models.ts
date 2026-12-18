@@ -509,6 +509,8 @@ export interface PricePoint {
   /** Null: not for sale. */
   final: number | null;
   plusFinal: number | null;
+  /** The full price, set only while the everyone price is on sale (for the history's "-40%"). */
+  base?: number;
   /** Set only when the edition is free (final stays null, so alerts ignore it). */
   free?: true;
 }

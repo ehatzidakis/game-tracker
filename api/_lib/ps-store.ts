@@ -113,6 +113,12 @@ function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+/** A sale as "-40%", from the full and the sale price; null when nothing is off. */
+export function percentOff(base: number, final: number): string | null {
+  const off = base > 0 ? Math.round((1 - final / base) * 100) : 0;
+  return off > 0 ? `-${off}%` : null;
+}
+
 function offerOf(block: StorePriceBlock): StoreOffer | null {
   // The amounts are shown as euros, so any other currency is no price.
   if (block.currencyCode !== 'EUR') return null;
@@ -121,8 +127,11 @@ function offerOf(block: StorePriceBlock): StoreOffer | null {
   return {
     base: block.basePriceValue,
     final: block.discountedValue,
+    // The store sometimes leaves its label empty during a sale, so work it out then.
     discount:
-      block.discountedValue < block.basePriceValue ? (block.displayDiscountText ?? null) : null,
+      block.discountedValue < block.basePriceValue
+        ? block.displayDiscountText || percentOff(block.basePriceValue, block.discountedValue)
+        : null,
     endsAt: block.endTime && Number.isFinite(ends) ? ends : null,
   };
 }

@@ -87,11 +87,23 @@ describe('recordPrice', () => {
     const first = recordPrice(null, 1, one(5999, 3899), '10000333', 'igdb', 1000);
     const next = recordPrice(first, 1, one(4499, 3899), '10000333', 'igdb', 2000);
     expect(next.editions['P'].history).toEqual([
-      { at: 2000, final: 4499, plusFinal: 3899 },
+      { at: 2000, final: 4499, plusFinal: 3899, base: 5999 },
       { at: 1000, final: 5999, plusFinal: 3899 },
     ]);
     expect(next.editions['P'].alertFrom).toEqual({ at: 1000, final: 5999, plusFinal: 3899 });
     expect(next.alertPending).toBe(true);
+  });
+
+  it('saves the full price on a point only while the price is on sale', () => {
+    const first = recordPrice(null, 1, one(5999, null), '10000333', 'igdb', 1000);
+    const sale = recordPrice(first, 1, one(3599, null), '10000333', 'igdb', 2000);
+    expect(sale.editions['P'].history[0]).toEqual({
+      at: 2000,
+      final: 3599,
+      plusFinal: null,
+      base: 5999,
+    });
+    expect('base' in sale.editions['P'].history[1]).toBe(false);
   });
 
   it('keeps the older alertFrom through a second change', () => {

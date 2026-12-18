@@ -60,6 +60,13 @@ describe('priceTag', () => {
     }
   });
 
+  it('works out the percentage of a saved sale whose store label was empty', () => {
+    const unlabelled = { base: 5999, final: 3599, discount: '', endsAt: noon(2027, 1, 1) };
+    const v = view({ price: unlabelled });
+    expect(priceTag(v)?.discount).toBe('-40%');
+    expect(saleLines(v).map((l) => l.text)).toEqual(['-40% · ends 1 Jan']);
+  });
+
   it('leads a member (or an unknown user) with the Plus price', () => {
     const expected = {
       now: '€38.99',
@@ -242,6 +249,30 @@ describe('historyRows', () => {
       ['2 Dec 2026', '€59.99', null],
       ['Launch · Feb 2022', '€69.99', null],
     ]);
+  });
+
+  it('shows the sale percentage on a sale point', () => {
+    const rows = historyRows(
+      view({ launch: { price: 5999, at: noon(2025, 11, 20) } }, [
+        { at: noon(2026, 12, 18), final: 3599, plusFinal: null, base: 5999 },
+        { at: noon(2026, 12, 2), final: 5999, plusFinal: null },
+      ]),
+    );
+    expect(rows.map((r) => [r.label, r.discount, r.price])).toEqual([
+      ['18 Dec 2026', '-40%', '€35.99'],
+      ['2 Dec 2026', null, '€59.99'],
+      ['Launch · Nov 2025', null, '€59.99'],
+    ]);
+  });
+
+  it("takes the newest point's percentage from today's sale when the point has no full price", () => {
+    const rows = historyRows(
+      view({ price: { base: 5999, final: 3599, discount: '-40%', endsAt: null } }, [
+        { at: noon(2026, 12, 18), final: 3599, plusFinal: null },
+        { at: noon(2026, 12, 2), final: 3599, plusFinal: null },
+      ]),
+    );
+    expect(rows.map((r) => r.discount)).toEqual(['-40%', null]);
   });
 
   it('reads a free point as Free and a priceless one as Not for sale', () => {
