@@ -42,6 +42,7 @@ const counts = { bronze: 0, silver: 0, gold: 0, platinum: 0 };
 const main = {
   igdbId: 1,
   name: 'Resident Evil Village',
+  coverId: 'co1',
   status: 'completed',
   playstation: {
     playSeconds: 0,
@@ -61,6 +62,7 @@ const main = {
 const dlc = {
   igdbId: 2,
   name: 'Shadows of Rose',
+  coverId: 'co2',
   parentId: 1,
   status: 'completed',
   playstation: {
@@ -173,6 +175,21 @@ describe('TrophiesPage', () => {
     localStorage.setItem('trophies.sort', 'newest');
     const { el } = await render(1, RARITY);
     expect(sortSelect(el).value).toBe('rarest');
+  });
+
+  it('shows the cover beside the totals instead of a title', async () => {
+    const { el } = await render(1);
+    expect(el.querySelector('h1')).toBeNull();
+    const card = el.querySelector('section[aria-label="Trophies earned"]')!;
+    expect(card.querySelector('app-cover img')?.getAttribute('src')).toContain('co1');
+    expect(card.textContent).toContain('50%');
+  });
+
+  it('shows the main game’s cover on a DLC’s page, beside its totals', async () => {
+    const { el } = await render(2);
+    const card = el.querySelector('section[aria-label="Trophies earned"]')!;
+    expect(card.querySelector('app-cover img')?.getAttribute('src')).toContain('co1');
+    expect(card.textContent).toContain('50%');
   });
 
   it('offers the three sorts', async () => {

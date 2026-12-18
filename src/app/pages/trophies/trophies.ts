@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { LucideArrowUpDown, LucideCircleCheck, LucideEyeOff, LucideTrophy } from '@lucide/angular';
-import type { TrophyCounts } from '../../../../api/_lib/models.js';
+import { cardArt, type TrophyCounts } from '../../../../api/_lib/models.js';
 import { trophiesFromMain } from '../../../../api/_lib/psn-groups.js';
 import {
   orderTrophyLists,
@@ -10,6 +10,7 @@ import {
 import { LibraryService } from '../../core/library.service';
 import { PsnService } from '../../core/psn.service';
 import { remember, remembered } from '../../core/remembered';
+import { Cover } from '../../shared/cover';
 import { SheetPicker } from '../../shared/sheet-picker';
 
 export type TrophyFilter = 'all' | 'earned' | 'left';
@@ -68,40 +69,45 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
  */
 @Component({
   selector: 'app-trophies',
-  imports: [LucideTrophy, LucideEyeOff, LucideCircleCheck, LucideArrowUpDown, SheetPicker],
+  imports: [LucideTrophy, LucideEyeOff, LucideCircleCheck, LucideArrowUpDown, SheetPicker, Cover],
   template: `
-    <h1 class="large-title">Trophies</h1>
-    @if (game(); as g) {
-      <p class="-mt-1 text-[15px] leading-5 text-muted">{{ g.name }}</p>
-    }
-
-    <!-- The totals, as on the game's Trophies card. -->
+    <!-- The game's cover beside its totals (as on its Trophies card), in place of a title: the
+         top bar says "Trophies" once you scroll. -->
     @if (summary(); as tr) {
-      <section class="grouped mt-4 px-4 py-3" aria-label="Trophies earned">
-        <div class="num flex items-baseline justify-between gap-3">
-          <p class="flex items-center gap-1.5 text-[17px] leading-5.5 font-semibold">
-            <svg lucideTrophy [size]="16" [strokeWidth]="2.25" class="shrink-0 self-center"></svg>
-            {{ tr.earned }}<span class="text-[13px] font-normal text-muted">/{{ tr.of }}</span>
-          </p>
-          <p class="text-[17px] leading-5.5 font-semibold">{{ tr.progress }}%</p>
-        </div>
-        <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden="true">
-          <div class="h-full rounded-full bg-label" [style.width.%]="tr.progress"></div>
-        </div>
-        <p
-          class="num mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[15px] leading-5 text-muted"
-        >
-          @for (g of tr.grades; track g.grade) {
-            <span class="flex items-center gap-1" [attr.aria-label]="g.earned + ' ' + g.grade">
-              <span class="flex shrink-0" [class]="'trophy-' + g.grade" aria-hidden="true">
-                <svg lucideTrophy [size]="14" [strokeWidth]="2.25"></svg>
+      <section class="grouped flex items-center gap-4 p-3" aria-label="Trophies earned">
+        <app-cover
+          class="w-22 shrink-0"
+          [coverId]="tr.cover.id"
+          [artwork]="tr.cover.artwork"
+          [name]="tr.name"
+          [eager]="true"
+        />
+        <div class="min-w-0 flex-1">
+          <div class="num flex items-baseline justify-between gap-3">
+            <p class="flex items-center gap-1.5 text-[17px] leading-5.5 font-semibold">
+              <svg lucideTrophy [size]="16" [strokeWidth]="2.25" class="shrink-0 self-center"></svg>
+              {{ tr.earned }}<span class="text-[13px] font-normal text-muted">/{{ tr.of }}</span>
+            </p>
+            <p class="text-[17px] leading-5.5 font-semibold">{{ tr.progress }}%</p>
+          </div>
+          <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+            <div class="h-full rounded-full bg-label" [style.width.%]="tr.progress"></div>
+          </div>
+          <p
+            class="num mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[15px] leading-5 text-muted"
+          >
+            @for (g of tr.grades; track g.grade) {
+              <span class="flex items-center gap-1" [attr.aria-label]="g.earned + ' ' + g.grade">
+                <span class="flex shrink-0" [class]="'trophy-' + g.grade" aria-hidden="true">
+                  <svg lucideTrophy [size]="14" [strokeWidth]="2.25"></svg>
+                </span>
+                <span aria-hidden="true"
+                  >{{ g.earned }}<span class="text-faint">/{{ g.of }}</span></span
+                >
               </span>
-              <span aria-hidden="true"
-                >{{ g.earned }}<span class="text-faint">/{{ g.of }}</span></span
-              >
-            </span>
-          }
-        </p>
+            }
+          </p>
+        </div>
       </section>
     }
 
@@ -343,7 +349,7 @@ export class TrophiesPage {
 
   /**
    * The card's totals, from the library (so they show before PlayStation answers): the list
-   * shown's; a DLC's main game's.
+   * shown's; a DLC's main game's, with its cover, so the art and the numbers are the same game's.
    */
   protected readonly summary = computed(() => {
     const g = this.game();
@@ -354,7 +360,14 @@ export class TrophiesPage {
     const grades = (['platinum', 'gold', 'silver', 'bronze'] as const)
       .filter((grade) => t.defined[grade] > 0)
       .map((grade) => ({ grade, earned: t.earned[grade], of: t.defined[grade] }));
-    return { earned: sum(t.earned), of: sum(t.defined), progress: t.progress, grades };
+    return {
+      earned: sum(t.earned),
+      of: sum(t.defined),
+      progress: t.progress,
+      grades,
+      cover: cardArt(from),
+      name: from.name,
+    };
   });
 
   /** Every list's trophies: each list is its own set on PlayStation, so both count. */
