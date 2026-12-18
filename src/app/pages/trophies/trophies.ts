@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
-import { LucideCircleCheck, LucideEyeOff, LucideTrophy } from '@lucide/angular';
+import { LucideArrowUpDown, LucideCircleCheck, LucideEyeOff, LucideTrophy } from '@lucide/angular';
 import type { TrophyCounts } from '../../../../api/_lib/models.js';
 import { trophiesFromMain } from '../../../../api/_lib/psn-groups.js';
 import {
@@ -9,17 +9,38 @@ import {
 } from '../../../../api/_lib/psn-trophies.js';
 import { LibraryService } from '../../core/library.service';
 import { PsnService } from '../../core/psn.service';
+import { remember, remembered } from '../../core/remembered';
+import { SheetPicker } from '../../shared/sheet-picker';
 
 export type TrophyFilter = 'all' | 'earned' | 'left';
 
-/** Not earned first, then the rarest (unknown rarity last), then PlayStation's own order. */
-export function sortTrophies(trophies: readonly TrophyItem[]): TrophyItem[] {
-  return [...trophies].sort(
-    (a, b) =>
-      Number(a.earned) - Number(b.earned) ||
-      (a.rate ?? Infinity) - (b.rate ?? Infinity) ||
-      a.id - b.id,
-  );
+export type TrophySort = 'rarest' | 'common' | 'playstation';
+
+/** The sort button's choices, in its menu's order; Rarest first is the default. */
+export const TROPHY_SORTS: readonly { key: TrophySort; label: string }[] = [
+  { key: 'rarest', label: 'Rarest first' },
+  { key: 'common', label: 'Most common first' },
+  { key: 'playstation', label: "PlayStation's order" },
+];
+
+/** Where the sort is kept on this device. */
+const SORT_KEY = 'trophies.sort';
+
+/**
+ * By how many players have each trophy, earned or not: the fewest first (rarest) or the most
+ * (common). Either way trophies without a rarity come last and ties keep PlayStation's own order,
+ * which 'playstation' is alone.
+ */
+export function sortTrophies(trophies: readonly TrophyItem[], sort: TrophySort): TrophyItem[] {
+  const sign = sort === 'common' ? -1 : 1;
+  return [...trophies].sort((a, b) => {
+    if (sort !== 'playstation' && a.rate !== b.rate) {
+      if (a.rate === null) return 1;
+      if (b.rate === null) return -1;
+      return sign * (a.rate - b.rate);
+    }
+    return a.id - b.id;
+  });
 }
 
 export function filterTrophies(
@@ -39,14 +60,15 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
 /**
  * A game's trophies (game/:id/trophies, from the Trophies card on its page): the totals as on
  * the card, a filter, then every trophy by part of the game (the game itself, then each add-on),
- * with its description, when you earned it or how far along you are, its grade and how rare it is.
+ * with its description, when you earned it or how far along you are, its grade and how rare it is,
+ * sorted by rarity (rarest or most common first) or in PlayStation's order.
  * A game with more than one trophy list (PS4 and PS5) shows each under its platform, the one shown
  * first. A DLC's page shows its main game's lists, its own list and group first.
  * Read from PlayStation each time it opens (api/psn-trophies.ts).
  */
 @Component({
   selector: 'app-trophies',
-  imports: [LucideTrophy, LucideEyeOff, LucideCircleCheck],
+  imports: [LucideTrophy, LucideEyeOff, LucideCircleCheck, LucideArrowUpDown, SheetPicker],
   template: `
     <h1 class="large-title">Trophies</h1>
     @if (game(); as g) {
@@ -84,18 +106,38 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
     }
 
     @if (lists()) {
-      <div class="segmented mt-4" role="radiogroup" aria-label="Show">
-        @for (f of filters(); track f.key) {
-          <button
-            type="button"
-            role="radio"
-            class="num"
-            [attr.aria-checked]="filter() === f.key"
-            (click)="filter.set(f.key)"
+      <div class="mt-4 flex items-center gap-2">
+        <div class="segmented flex-1" role="radiogroup" aria-label="Show">
+          @for (f of filters(); track f.key) {
+            <button
+              type="button"
+              role="radio"
+              class="num"
+              [attr.aria-checked]="filter() === f.key"
+              (click)="filter.set(f.key)"
+            >
+              {{ f.label }} {{ f.count }}
+            </button>
+          }
+        </div>
+        <!-- By rarity, or PlayStation's order: the Library's picker, on a round button. -->
+        <label
+          class="relative grid size-8 shrink-0 place-items-center rounded-full bg-group text-accent active:bg-pressed"
+        >
+          <span class="sr-only">Sort trophies</span>
+          <svg lucideArrowUpDown [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
+          <!-- 16px or more so iOS doesn't zoom in when it opens. -->
+          <select
+            sheetPicker
+            aria-label="Sort trophies"
+            class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full text-base opacity-0"
+            (change)="setSort($event)"
           >
-            {{ f.label }} {{ f.count }}
-          </button>
-        }
+            @for (s of sorts; track s.key) {
+              <option [value]="s.key" [selected]="s.key === sort()">{{ s.label }}</option>
+            }
+          </select>
+        </label>
       </div>
 
       @for (group of groups(); track group.key) {
@@ -275,6 +317,15 @@ export class TrophiesPage {
   protected readonly lists = signal<TrophyListView[] | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly filter = signal<TrophyFilter>('all');
+  protected readonly sorts = TROPHY_SORTS;
+  /** Rarest first unless you picked another sort on this device. */
+  protected readonly sort = signal<TrophySort>(
+    remembered(
+      SORT_KEY,
+      'rarest',
+      TROPHY_SORTS.map((s) => s.key),
+    ),
+  );
   /** Hidden trophies you've tapped to see, by list and id: ids repeat across lists (not kept). */
   protected readonly revealed = signal<ReadonlySet<string>>(new Set());
 
@@ -341,7 +392,7 @@ export class TrophiesPage {
           name: g.name,
           earned: g.trophies.filter((t) => t.earned).length,
           total: g.trophies.length,
-          trophies: sortTrophies(filterTrophies(g.trophies, this.filter())),
+          trophies: sortTrophies(filterTrophies(g.trophies, this.filter()), this.sort()),
         })),
       )
       .filter(
@@ -381,6 +432,12 @@ export class TrophiesPage {
     } catch (error) {
       this.error.set((error as Error).message);
     }
+  }
+
+  protected setSort(event: Event): void {
+    const sort = (event.target as HTMLSelectElement).value as TrophySort;
+    this.sort.set(sort);
+    remember(SORT_KEY, sort);
   }
 
   protected reveal(key: string): void {

@@ -4,7 +4,7 @@ import type { TrackedGame } from '../../../../api/_lib/models.js';
 import type { TrophyItem, TrophyListView } from '../../../../api/_lib/psn-trophies.js';
 import { LibraryService } from '../../core/library.service';
 import { PsnService } from '../../core/psn.service';
-import { TrophiesPage } from './trophies';
+import { sortTrophies, TrophiesPage } from './trophies';
 
 const trophy = (id: number, extra: Partial<TrophyItem> = {}): TrophyItem => ({
   id,
@@ -114,7 +114,76 @@ const sections = (el: HTMLElement) =>
     .map((s) => s.getAttribute('aria-label')!)
     .filter((label) => label !== 'Trophies earned');
 
+describe('sortTrophies', () => {
+  const t = (id: number, rate: number | null, earned = false) => trophy(id, { rate, earned });
+  const ids = (xs: TrophyItem[]) => xs.map((x) => x.id);
+  const xs = [t(1, 40), t(2, null), t(3, 0.5, true), t(4, 12), t(5, 12)];
+
+  it('sorts rarest first, earned or not, unknown rarity last, ties in PlayStation’s order', () => {
+    expect(ids(sortTrophies(xs, 'rarest'))).toEqual([3, 4, 5, 1, 2]);
+  });
+
+  it('sorts most common first, unknown rarity still last, ties still in PlayStation’s order', () => {
+    expect(ids(sortTrophies(xs, 'common'))).toEqual([1, 4, 5, 3, 2]);
+  });
+
+  it('keeps PlayStation’s order', () => {
+    expect(ids(sortTrophies([t(3, 1), t(1, 50), t(2, null)], 'playstation'))).toEqual([1, 2, 3]);
+  });
+});
+
+/** One list, one part: trophies 1 (30%), 2 (2%, earned) and 3 (no rarity). */
+const RARITY = [
+  {
+    listId: 'P5',
+    platform: 'PS5',
+    groups: [
+      {
+        id: 'default',
+        name: 'Resident Evil Village',
+        trophies: [
+          trophy(1, { rate: 30 }),
+          trophy(2, { rate: 2, earned: true }),
+          trophy(3, { rate: null }),
+        ],
+      },
+    ],
+  },
+] satisfies TrophyListView[];
+const rowNames = (el: HTMLElement) =>
+  [...el.querySelectorAll('li p.font-semibold')].map((p) => p.textContent!.trim());
+const sortSelect = (el: HTMLElement) =>
+  el.querySelector('select[aria-label="Sort trophies"]') as HTMLSelectElement;
+
 describe('TrophiesPage', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('sorts rarest first by default and remembers a new sort', async () => {
+    const { el, fixture } = await render(1, RARITY);
+    expect(sortSelect(el).value).toBe('rarest');
+    expect(rowNames(el)).toEqual(['Trophy 2', 'Trophy 1', 'Trophy 3']);
+    sortSelect(el).value = 'common';
+    sortSelect(el).dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(rowNames(el)).toEqual(['Trophy 1', 'Trophy 2', 'Trophy 3']);
+    expect(localStorage.getItem('trophies.sort')).toBe('common');
+  });
+
+  it('falls back to rarest first for a sort it doesn’t know', async () => {
+    localStorage.setItem('trophies.sort', 'newest');
+    const { el } = await render(1, RARITY);
+    expect(sortSelect(el).value).toBe('rarest');
+  });
+
+  it('offers the three sorts', async () => {
+    const { el } = await render(1, RARITY);
+    expect([...sortSelect(el).options].map((o) => o.textContent!.trim())).toEqual([
+      'Rarest first',
+      'Most common first',
+      "PlayStation's order",
+    ]);
+  });
+
   it('keeps group headers when a filter leaves one part of a one-list game', async () => {
     const { el, fixture } = await render(1, [list('P4', 'PS4', false)]);
     (fixture.componentInstance as unknown as { filter: { set(f: string): void } }).filter.set(
