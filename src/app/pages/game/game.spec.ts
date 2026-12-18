@@ -861,6 +861,15 @@ describe('GamePage', () => {
         );
       });
 
+      it('makes each edition row at least 44px tall and divides the list from what follows', async () => {
+        const r = await withPrice(many(), tracked({}));
+        const panel = open(r);
+        for (const row of radios(panel)) expect(row.classList).toContain('min-h-11');
+        const group = panel.querySelector('[role="radiogroup"]');
+        expect(group?.classList).toContain('border-b');
+        expect(group?.classList).toContain('border-sep');
+      });
+
       it('tapping an edition on a library game saves it and switches the header price', async () => {
         const r = await withPrice(many(), tracked({}));
         tapB(r);

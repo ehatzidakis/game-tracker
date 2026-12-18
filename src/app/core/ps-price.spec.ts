@@ -216,8 +216,8 @@ describe('editionRows', () => {
       ],
     };
     expect(editionRows(twin, null, 'Game').map((r) => r.name)).toEqual([
-      'Game Deluxe',
-      'Game Deluxe',
+      'Game Deluxe PS4',
+      'Game Deluxe (PS4™ & PS5™)',
     ]);
   });
 });
@@ -235,6 +235,16 @@ describe('historyRows', () => {
       ['2 Dec 2026', '€59.99', null],
       ['Launch · Feb 2022', '€69.99', null],
     ]);
+  });
+
+  it('reads a free point as Free and a priceless one as Not for sale', () => {
+    const rows = historyRows(
+      view({}, [
+        { at: noon(2026, 12, 18), final: null, plusFinal: null, free: true },
+        { at: noon(2026, 12, 2), final: null, plusFinal: null },
+      ]),
+    );
+    expect(rows.map((r) => r.price).slice(0, 2)).toEqual(['Free', 'Not for sale']);
   });
 
   it('is empty without a record', () => {

@@ -509,6 +509,8 @@ export interface PricePoint {
   /** Null: not for sale. */
   final: number | null;
   plusFinal: number | null;
+  /** Set only when the edition is free (final stays null, so alerts ignore it). */
+  free?: true;
 }
 
 /** One edition's price and how it has changed. */

@@ -23,7 +23,7 @@ function nextEdition(
   price: StorePrice,
   now: number,
 ): EditionRecord {
-  const point = { at: now, ...pointOf(price) };
+  const point: PricePoint = { at: now, ...pointOf(price), ...(price.free ? { free: true } : {}) };
   const last = before?.history[0];
   if (!before || !last) {
     return { productId, current: price, history: [point], alertFrom: before?.alertFrom ?? null };

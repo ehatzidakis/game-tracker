@@ -61,6 +61,19 @@ describe('recordPrice', () => {
     expect(record.alertPending).toBe(false);
   });
 
+  it('marks the history point of a free edition, without a price to alert on', () => {
+    const free: StorePrice = { ...price(0, null), free: true, price: null };
+    const first = recordPrice(null, 1, editions(free), '10000333', 'igdb', 1000);
+    expect(first.editions['P'].history).toEqual([
+      { at: 1000, final: null, plusFinal: null, free: true },
+    ]);
+    const again = recordPrice(first, 1, editions(free), '10000333', 'igdb', 2000);
+    expect(again.editions['P'].history).toHaveLength(1);
+    expect(again.editions['P'].alertFrom).toBeNull();
+    const paid = recordPrice(null, 1, one(5999, null), '10000333', 'igdb', 1000);
+    expect('free' in paid.editions['P'].history[0]).toBe(false);
+  });
+
   it('leaves the history alone when the price is the same', () => {
     const first = recordPrice(null, 1, one(5999, 3899), '10000333', 'igdb', 1000);
     const again = recordPrice(first, 1, one(5999, 3899), '10000333', 'igdb', 2000);

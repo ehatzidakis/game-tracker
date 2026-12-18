@@ -94,7 +94,7 @@ export function historyRows(view: ShownEdition | null | undefined): HistoryRow[]
   const rows: HistoryRow[] = view.history.map((p) => ({
     key: String(p.at),
     label: DAY.format(p.at),
-    price: p.final === null ? 'Not for sale' : euros(p.final),
+    price: p.free ? 'Free' : p.final === null ? 'Not for sale' : euros(p.final),
     plusPrice: p.plusFinal === null ? null : euros(p.plusFinal),
   }));
   const launch = view.current?.launch;
@@ -112,7 +112,7 @@ export function historyRows(view: ShownEdition | null | undefined): HistoryRow[]
 /** One row of the edition list in the price panel. */
 export interface EditionRow {
   productId: string;
-  /** shortEditionName, or the store name minus platform tags when two rows would read the same. */
+  /** shortEditionName, or the store name as written when two rows would read the same. */
   name: string;
   /** "€59.99", or "Free". */
   price: string;
@@ -138,7 +138,7 @@ export function editionRows(
     const twin = short.some((s, j) => j !== i && s === short[i]);
     return {
       productId: e.productId,
-      name: twin ? shortEditionName(current.edition, '') : short[i],
+      name: twin ? current.edition : short[i],
       price: current.free ? 'Free' : euros(current.price!.final),
       discount: current.free ? null : current.price!.discount,
       plusPrice: current.plusPrice ? euros(current.plusPrice.final) : null,
