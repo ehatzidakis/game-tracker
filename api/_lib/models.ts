@@ -1,4 +1,5 @@
 import type { PlatformKey } from './platforms.js';
+import type { StorePrice } from './ps-store.js';
 
 export type Status = 'wishlist' | 'backlog' | 'shelved' | 'completed';
 export type Completion = 'main' | 'main_sides' | 'platinum';
@@ -139,6 +140,8 @@ export interface TrackedGame {
    * Yours: the daily job and the sync never write it. Read it with cardArt().
    */
   artworkId?: string | null;
+  /** The PS Store edition (a product id) whose price, history and alerts you see; missing: the default. */
+  psEdition?: string | null;
   genres: string[];
   developer: string | null;
   /** IGDB platform IDs the game is on. */
@@ -343,6 +346,8 @@ export interface PsnLink {
   games: boolean;
   trophies: boolean;
   linkedAt: number;
+  /** Whether the account has PS Plus (kept up to date by the sync); missing means unknown. */
+  plus?: boolean;
 }
 
 /**
@@ -390,6 +395,8 @@ export interface UserSettings {
   defaultPlatform: PlatformKey;
   /** A notification when the app gets something new (What's new). On unless turned off. */
   updateAlerts?: boolean;
+  /** A notification when a Wishlist game's PS Store price drops. On unless turned off. */
+  priceAlerts?: boolean;
   /** The Now playing area at the top of the Calendar. On unless turned off. */
   nowPlaying?: boolean;
   /** The Playing game it shows (igdbId); the most recently played one when unset or not Playing. */
@@ -495,3 +502,59 @@ export const DEFAULT_SETTINGS: UserSettings = {
   notifyDaysBefore: 1,
   defaultPlatform: 'ps5',
 };
+
+/** One moment of a game's PS Store price, in cents (what everyone pays, and the PS Plus price). */
+export interface PricePoint {
+  at: number;
+  /** Null: not for sale. */
+  final: number | null;
+  plusFinal: number | null;
+  /** The full price, set only while the everyone price is on sale (for the history's "-40%"). */
+  base?: number;
+  /** Set only when the edition is free (final stays null, so alerts ignore it). */
+  free?: true;
+}
+
+/** One edition's price and how it has changed. */
+export interface EditionRecord {
+  productId: string;
+  current: StorePrice | null;
+  /** Newest first. */
+  history: PricePoint[];
+  /** The price before this edition's changes not yet alerted; null: nothing pending. */
+  alertFrom: PricePoint | null;
+}
+
+/** psPrices/{igdbId}: a game's Greek PS Store prices, per edition, and how they changed. Server only. */
+export interface PsPriceRecord {
+  igdbId: number;
+  conceptId: string | null;
+  foundBy: 'igdb' | 'website' | 'product' | 'search' | null;
+  /** When the concept was last looked for. */
+  lookedUpAt: number;
+  defaultProductId: string | null;
+  /** Product ids in the store's order; editions gone from the page stay, after the rest. */
+  order: string[];
+  editions: Record<string, EditionRecord>;
+  /** Some edition has alertFrom set: what the alert step queries. */
+  alertPending: boolean;
+  checkedAt: number;
+  /** After a check that failed (the store or IGDB didn't answer): not checked again before this. */
+  retryAt?: number;
+  /** The add-on's product id when this game is a DLC sold under its main game's concept; null otherwise. */
+  addOnId: string | null;
+  /** The main game's IGDB id when this game took the add-on path; null for games. */
+  addOnOf: number | null;
+}
+
+export type EditionView = Pick<EditionRecord, 'productId' | 'current' | 'history'>;
+
+/** What the game page gets. */
+export interface PsPriceView {
+  conceptId: string | null;
+  defaultProductId: string | null;
+  /** In `order`. */
+  editions: EditionView[];
+  /** The Greek store page to open: the add-on's product page, else the concept page; null with neither. */
+  storeUrl: string | null;
+}

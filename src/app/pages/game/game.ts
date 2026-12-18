@@ -63,6 +63,15 @@ import {
 import { BrowseService } from '../../core/browse';
 import { attachSwipe, reducedMotion, type SwipeDir } from '../../shared/swipe';
 import { describeCheck, OpenCriticService } from '../../core/opencritic';
+import { chooseEdition } from '../../../../api/_lib/ps-price-record.js';
+import {
+  editionRows,
+  euros,
+  historyRows,
+  priceTag,
+  PsPriceService,
+  saleLines,
+} from '../../core/ps-price';
 import type { OpenCriticScore } from '../../../../api/_lib/opencritic-match.js';
 import { PLAYSTATION } from '../../shared/event-icon';
 import { LibraryService } from '../../core/library.service';
@@ -136,6 +145,7 @@ export class GamePage {
 
   private readonly igdb = inject(IgdbService);
   private readonly openCriticService = inject(OpenCriticService);
+  private readonly psPriceService = inject(PsPriceService);
   private readonly queryClient = inject(QueryClient);
   private readonly sheet = inject(ChoiceSheet);
   private readonly detailsSheet = inject(DetailsSheet);
@@ -844,13 +854,62 @@ export class GamePage {
     return d ? linksOf(d) : [];
   });
   /**
-   * The game's PlayStation Store page, for the logo under its name; null if IGDB has none. Your
-   * library copy has it before IGDB's details load, so it shows with the name it sits under.
+   * The PlayStation Store page for the logo under the name, the first that exists of: the price
+   * view's `storeUrl` (the Greek page the price comes from), IGDB's link (your library copy's
+   * while the details load), for a DLC the main game's link from your library, else null.
    */
   protected readonly psStoreUrl = computed(() => {
+    // The Greek page the price comes from wins (a DLC's add-on, else its main game's concept);
+    // else IGDB's link; else a DLC borrows its main game's link from your library.
+    const fromPrice = this.priceQuery.data()?.storeUrl;
+    if (fromPrice) return fromPrice;
     const d = this.details.data();
-    return d ? psStoreUrlOf(d) : (this.tracked()?.psStoreUrl ?? null);
+    const own = d ? psStoreUrlOf(d) : (this.tracked()?.psStoreUrl ?? null);
+    return own ?? this.mainGame()?.psStoreUrl ?? null;
   });
+
+  /** On PS4 or PS5 (IGDB's platforms, or your copy's while they load): the store has a price. */
+  private readonly onPlayStation = computed(() => {
+    const ids = this.details.data()?.platforms?.map((p) => p.id) ?? this.tracked()?.platforms ?? [];
+    return ids.some((id) => id === platformIgdbId('ps5') || id === platformIgdbId('ps4'));
+  });
+  /** Its Greek PS Store price and history. Asked on its own: if it fails, nothing shows. */
+  private readonly priceQuery = injectQuery(() => ({
+    queryKey: ['ps-price', this.gameId()],
+    queryFn: () => this.psPriceService.price(this.gameId()),
+    enabled: Number.isInteger(this.gameId()) && !this.preview() && this.onPlayStation(),
+    staleTime: 60 * 60_000,
+    retry: false,
+  }));
+  /** Whether the PlayStation account has PS Plus: false greys the Plus prices (unknown counts as yes). */
+  protected readonly hasPlus = computed(() => this.library.settings().psn?.plus);
+  /** The edition picked on this visit for a game that isn't in your library (yet). */
+  protected readonly pagePick = signal<string | null>(null);
+  /** The edition the header, sale lines and history are about: your pick, else the default. */
+  private readonly shownEdition = computed(() => {
+    const view = this.priceQuery.data();
+    return view
+      ? chooseEdition(
+          view.editions,
+          view.defaultProductId,
+          this.tracked()?.psEdition ?? this.pagePick(),
+        )
+      : null;
+  });
+  /** The panel's edition list (two or more priced editions), with the shown one marked. */
+  protected readonly editionRows = computed(() =>
+    editionRows(this.priceQuery.data(), this.shownEdition()?.productId ?? null, this.name()),
+  );
+  protected readonly priceTag = computed(() => priceTag(this.shownEdition(), this.hasPlus()));
+  protected readonly saleLines = computed(() => saleLines(this.shownEdition()));
+  protected readonly historyRows = computed(() => historyRows(this.shownEdition()));
+  protected readonly priceCurrent = computed(() => this.shownEdition()?.current ?? null);
+  /** A PS4/PS5 game's price is on its way: the button row keeps its room so nothing moves. */
+  protected readonly priceSlot = computed(
+    () => this.onPlayStation() && !this.preview() && this.priceQuery.isPending(),
+  );
+  /** The price panel under the header; folded on every visit. */
+  protected readonly priceOpen = signal(false);
   /**
    * Keeps the logo's room while IGDB's details load, for a library game on PlayStation whose copy
    * doesn't have the store page yet (stored before it was copied), so the name doesn't jump up.
@@ -868,6 +927,7 @@ export class GamePage {
   protected readonly maxPlaying = MAX_PLAYING;
   protected readonly coverUrl = coverUrl;
   protected readonly formatPlaytime = formatPlaytime;
+  protected readonly euros = euros;
   protected readonly playstationLogo = PLAYSTATION;
 
   private readonly browse = inject(BrowseService);
@@ -910,6 +970,8 @@ export class GamePage {
       this.gameId();
       this.opened.set(new Set());
       this.openEditions.set(new Set());
+      this.priceOpen.set(false);
+      this.pagePick.set(null);
       this.playingVideo.set(null);
     });
 
@@ -1026,7 +1088,18 @@ export class GamePage {
     if (!d) return;
     const dlc = this.isDlcPage();
     const choice = await this.sheet.addTo(d.name, this.released() ? 'backlog' : 'wishlist', dlc);
-    if (choice) this.library.add(d, choice.status, choice.completion, dlc ? this.parent() : null);
+    if (!choice) return;
+    const pick = this.pagePick();
+    const parent = dlc ? this.parent() : null;
+    if (pick) this.library.add(d, choice.status, choice.completion, parent, { psEdition: pick });
+    else this.library.add(d, choice.status, choice.completion, parent);
+  }
+
+  /** Picks the edition the price is about: saved on a library game, held for the visit otherwise. */
+  protected pickEdition(productId: string): void {
+    const t = this.tracked();
+    if (t) this.library.edit(t, { psEdition: productId });
+    else this.pagePick.set(productId);
   }
 
   /**

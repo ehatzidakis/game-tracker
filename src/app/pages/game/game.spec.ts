@@ -2,9 +2,14 @@ import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query-experimental';
-import { DEFAULT_SETTINGS, type TrackedGame } from '../../../../api/_lib/models.js';
+import {
+  DEFAULT_SETTINGS,
+  type PsPriceView,
+  type TrackedGame,
+} from '../../../../api/_lib/models.js';
 import { IgdbService, type Edition, type EventSummary, type GameDetails } from '../../core/igdb';
 import { OpenCriticService } from '../../core/opencritic';
+import { PsPriceService } from '../../core/ps-price';
 import type { OpenCriticScore } from '../../../../api/_lib/opencritic-match.js';
 import { LibraryService } from '../../core/library.service';
 import { PageTitle } from '../../core/page-title';
@@ -141,6 +146,13 @@ async function render(
   igdbLoaded: Promise<unknown> = Promise.resolve(),
   /** Its editions (none by default). */
   editions: Edition[] = [],
+  /** Its PS Store price (none by default). */
+  psPrice: PsPriceView | Promise<PsPriceView> = {
+    conceptId: null,
+    defaultProductId: null,
+    editions: [],
+    storeUrl: null,
+  },
 ) {
   const games = signal(game ? [game, ...others] : others);
   const settings = signal(DEFAULT_SETTINGS);
@@ -162,6 +174,7 @@ async function render(
           editionsOf: async () => editions,
         },
       },
+      { provide: PsPriceService, useValue: { price: async () => psPrice } },
       {
         provide: OpenCriticService,
         useValue: {
@@ -179,10 +192,13 @@ async function render(
           stores: computed(() => ['PlayStation Store', 'Amazon']),
           settings,
           refresh: () => refreshed.push(true),
-          edit: (_: TrackedGame, e: unknown) => edits.push(e),
+          edit: (t: TrackedGame, e: Partial<TrackedGame>) => {
+            edits.push(e);
+            games.update((all) => all.map((g) => (g.igdbId === t.igdbId ? { ...g, ...e } : g)));
+          },
           setPreordered: (_: TrackedGame, preordered: boolean) => edits.push({ preordered }),
-          add: (_: unknown, status: string, __: unknown, parent: unknown) =>
-            edits.push({ add: status, parent }),
+          add: (_: unknown, status: string, __: unknown, parent: unknown, extras?: unknown) =>
+            edits.push({ add: status, parent, ...(extras ? { extras } : {}) }),
           remove: () => edits.push({ removed: true }),
           setPlaying: (g: TrackedGame, playing: boolean) => edits.push({ playing, game: g.igdbId }),
           setStatus: (_: TrackedGame, status: unknown, completion?: unknown) =>
@@ -657,6 +673,342 @@ describe('GamePage', () => {
   it('shows no PlayStation Store logo for a game without a store page', async () => {
     const { el } = await render(tracked({}));
     expect(el.querySelector('header a[aria-label="PlayStation Store"]')).toBeNull();
+  });
+
+  describe('PS Store price', () => {
+    const offer = { base: 5999, final: 3899, discount: '-35%', endsAt: Date.UTC(2026, 11, 31, 12) };
+    const priced = (
+      over: Partial<NonNullable<PsPriceView['editions'][number]['current']>> = {},
+    ): PsPriceView => ({
+      conceptId: '10000333',
+      storeUrl: 'https://store.playstation.com/en-gr/concept/10000333',
+      defaultProductId: 'EP1',
+      editions: [
+        {
+          productId: 'EP1',
+          current: {
+            conceptId: '10000333',
+            productId: 'EP1',
+            edition: 'ELDEN RING PS4 & PS5',
+            free: false,
+            price: { base: 5999, final: 5999, discount: null, endsAt: null },
+            plusPrice: offer,
+            launch: { price: 6999, at: Date.UTC(2022, 1, 25, 12) },
+            lowest30: 5999,
+            ...over,
+          },
+          history: [{ at: Date.UTC(2026, 11, 18, 12), final: 5999, plusFinal: 3899 }],
+        },
+      ],
+    });
+    const pill = (el: HTMLElement) =>
+      el.querySelector('header button[aria-expanded]') as HTMLButtonElement | null;
+    const withPrice = (psPrice: PsPriceView | Promise<PsPriceView>, game = tracked({})) =>
+      render(game, details, NO_OPENCRITIC, [], [], {}, undefined, false, undefined, [], psPrice);
+
+    it('shows the price beside the store button, which opens its history on a tap', async () => {
+      const url = 'https://store.playstation.com/en-gb/concept/1';
+      const { el, fixture } = await withPrice(priced(), tracked({ psStoreUrl: url }));
+      const button = pill(el)!;
+      expect(button.textContent).toContain('€38.99');
+      expect(button.textContent).toContain('€59.99');
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      expect(el.querySelector('section[aria-label="PS Store price"]')).toBeNull();
+      button.click();
+      fixture.detectChanges();
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      const panel = el.querySelector('section[aria-label="PS Store price"]')!;
+      const text = panel.textContent!.replace(/\s+/g, ' ');
+      expect(text).toContain('ELDEN RING PS4 & PS5');
+      expect(text).toContain('-35% with PS Plus');
+      expect(text).toContain('ends 31 Dec');
+      expect(text).toContain('Lowest in 30 days');
+      expect(text).toContain('18 Dec 2026');
+      expect(text).toContain('Launch · Feb 2022');
+      button.click();
+      fixture.detectChanges();
+      expect(el.querySelector('section[aria-label="PS Store price"]')).toBeNull();
+    });
+
+    it('greys the Plus price for someone without PS Plus', async () => {
+      const r = await withPrice(priced());
+      r.settings.set({
+        ...DEFAULT_SETTINGS,
+        psn: { onlineId: 'T', accountId: '1', games: true, trophies: true, plus: false },
+      } as typeof DEFAULT_SETTINGS);
+      r.fixture.detectChanges();
+      const button = pill(r.el)!;
+      expect(button.textContent).toContain('€59.99');
+      expect(button.textContent).toContain('PS Plus only');
+      expect(button.querySelector('.text-faint')?.textContent).toContain('€38.99');
+    });
+
+    const plusLine = (r: Awaited<ReturnType<typeof withPrice>>) => {
+      pill(r.el)!.click();
+      r.fixture.detectChanges();
+      const lines = [...r.el.querySelectorAll('section[aria-label="PS Store price"] p')];
+      return lines.find((p) => p.textContent!.includes('with PS Plus'))!;
+    };
+
+    it('greys the Plus sale line in the panel for someone without PS Plus', async () => {
+      const r = await withPrice(priced());
+      r.settings.set({
+        ...DEFAULT_SETTINGS,
+        psn: { onlineId: 'T', accountId: '1', games: true, trophies: true, plus: false },
+      } as typeof DEFAULT_SETTINGS);
+      r.fixture.detectChanges();
+      expect(plusLine(r).classList.contains('text-faint')).toBe(true);
+    });
+
+    it('leaves the Plus sale line as it is when membership is unknown', async () => {
+      const r = await withPrice(priced());
+      const line = plusLine(r);
+      expect(line.classList.contains('text-faint')).toBe(false);
+      expect(line.classList.contains('text-muted')).toBe(true);
+    });
+
+    it('leaves nothing beside the button when there is no price', async () => {
+      const url = 'https://store.playstation.com/en-gb/concept/1';
+      const { el } = await render(tracked({}), {
+        ...details,
+        websites: [{ url, type: { type: 'Playstation' } }],
+      });
+      expect(el.querySelector('header a[aria-label="PlayStation Store"]')).not.toBeNull();
+      expect(pill(el)).toBeNull();
+    });
+
+    it('reserves the button row for a PS5 game while its price loads, so nothing moves', async () => {
+      let arrive!: (v: PsPriceView) => void;
+      const r = await withPrice(new Promise<PsPriceView>((res) => (arrive = res)));
+      const row = r.el.querySelector('header div.min-h-9') as HTMLElement;
+      expect(row).not.toBeNull();
+      expect(row.querySelector('a')).toBeNull();
+      arrive(priced());
+      await new Promise((res) => setTimeout(res, 20));
+      await r.fixture.whenStable();
+      r.fixture.detectChanges();
+      expect(r.el.querySelector('header div.min-h-9')).toBe(row);
+      expect(row.querySelector('a[aria-label="PlayStation Store"]')).not.toBeNull();
+      expect(row.querySelector('button[aria-expanded]')).not.toBeNull();
+    });
+
+    it('lets the price wrap inside its pill instead of overflowing', async () => {
+      const { el } = await withPrice(priced());
+      const classes = pill(el)!.classList;
+      expect(classes.contains('flex-wrap')).toBe(true);
+      expect(classes.contains('min-h-9')).toBe(true);
+      expect(classes.contains('whitespace-nowrap')).toBe(false);
+    });
+
+    describe('editions', () => {
+      const edition = (id: string, name: string, final: number | null, plusFinal?: number) => ({
+        productId: id,
+        current:
+          final === null
+            ? null
+            : {
+                conceptId: '10000333',
+                productId: id,
+                edition: name,
+                free: false,
+                price: { base: final, final, discount: null, endsAt: null },
+                plusPrice: plusFinal
+                  ? { base: final, final: plusFinal, discount: '-35%', endsAt: null }
+                  : null,
+                launch: null,
+                lowest30: null,
+              },
+        history: [],
+      });
+      const many = (): PsPriceView => ({
+        conceptId: '10000333',
+        storeUrl: 'https://store.playstation.com/en-gr/concept/10000333',
+        defaultProductId: 'A',
+        editions: [
+          edition('A', 'Test Game PS4 & PS5', 5999, 3899),
+          edition('B', 'Test Game Shadow of the Erdtree Edition PS4 & PS5', 7999),
+          edition('C', 'Test Game Deluxe', null),
+        ],
+      });
+      /** Not in your library: the price waits for IGDB to say it's on PlayStation. */
+      const outside = async () => {
+        const r = await withPrice(many(), null as unknown as TrackedGame);
+        await new Promise((res) => setTimeout(res, 20));
+        await r.fixture.whenStable();
+        r.fixture.detectChanges();
+        return r;
+      };
+      const open = (r: Awaited<ReturnType<typeof withPrice>>) => {
+        pill(r.el)!.click();
+        r.fixture.detectChanges();
+        return r.el.querySelector('section[aria-label="PS Store price"]')!;
+      };
+      const radios = (panel: Element) => [
+        ...panel.querySelectorAll('[role="radiogroup"] [role="radio"]'),
+      ];
+      const tapB = (r: Awaited<ReturnType<typeof withPrice>>) => {
+        (radios(open(r))[1] as HTMLButtonElement).click();
+        r.fixture.detectChanges();
+      };
+
+      it('shows the editions in the price panel and marks yours', async () => {
+        const r = await withPrice(many(), tracked({ psEdition: 'B' }));
+        const panel = open(r);
+        const rows = radios(panel);
+        expect(rows.length).toBe(2);
+        expect(rows.map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+        expect(rows[1].textContent).toContain('Shadow of the Erdtree Edition');
+        expect(rows[1].textContent).toContain('€79.99');
+        expect(panel.querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe(
+          'Edition',
+        );
+      });
+
+      it('makes each edition row at least 44px tall and divides the list from what follows', async () => {
+        const r = await withPrice(many(), tracked({}));
+        const panel = open(r);
+        for (const row of radios(panel)) expect(row.classList).toContain('min-h-11');
+        const group = panel.querySelector('[role="radiogroup"]');
+        expect(group?.classList).toContain('border-b');
+        expect(group?.classList).toContain('border-sep');
+      });
+
+      it('tapping an edition on a library game saves it and switches the header price', async () => {
+        const r = await withPrice(many(), tracked({}));
+        tapB(r);
+        expect(r.edits).toContainEqual({ psEdition: 'B' });
+        expect(pill(r.el)!.textContent).toContain('€79.99');
+      });
+
+      it('tapping an edition on a game outside the library switches the price without saving', async () => {
+        const r = await outside();
+        tapB(r);
+        expect(r.edits).toEqual([]);
+        expect(pill(r.el)!.textContent).toContain('€79.99');
+      });
+
+      it("saves the page's pick when the game is added on that visit", async () => {
+        const r = await outside();
+        tapB(r);
+        [...r.el.querySelectorAll('button')]
+          .find((b) => b.textContent!.includes('Add to Library'))!
+          .click();
+        r.sheet.finish('backlog');
+        await new Promise((res) => setTimeout(res));
+        expect(r.edits).toContainEqual(
+          expect.objectContaining({ add: 'backlog', extras: { psEdition: 'B' } }),
+        );
+      });
+
+      it('shows the default for a saved pick that has no price now', async () => {
+        const r = await withPrice(many(), tracked({ psEdition: 'C' }));
+        expect(pill(r.el)!.textContent).toContain('€38.99');
+        const rows = radios(open(r));
+        expect(rows.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+      });
+
+      it('shows no edition list with one edition, and keeps the edition name line', async () => {
+        const r = await withPrice(priced());
+        const panel = open(r);
+        expect(panel.querySelector('[role="radiogroup"]')).toBeNull();
+        expect(panel.textContent).toContain('ELDEN RING PS4 & PS5');
+      });
+
+      it("greys a non-member's Plus price in the edition rows", async () => {
+        const r = await withPrice(many(), tracked({}));
+        r.settings.set({
+          ...DEFAULT_SETTINGS,
+          psn: { onlineId: 'T', accountId: '1', games: true, trophies: true, plus: false },
+        } as typeof DEFAULT_SETTINGS);
+        r.fixture.detectChanges();
+        const first = radios(open(r))[0];
+        expect(first.querySelector('.text-faint')?.textContent).toContain('€38.99');
+      });
+
+      it('lets a long edition row wrap', async () => {
+        const r = await withPrice(many(), tracked({}));
+        const row = radios(open(r))[1];
+        expect(row.classList.contains('flex-wrap')).toBe(true);
+        expect(row.classList.contains('min-w-0') || !!row.querySelector('.min-w-0')).toBe(true);
+        expect(row.classList.contains('whitespace-nowrap')).toBe(false);
+        expect(row.querySelector('.truncate, .whitespace-nowrap')).toBeNull();
+      });
+    });
+
+    const storeLink = (el: HTMLElement) =>
+      el.querySelector('header a[aria-label="PlayStation Store"]') as HTMLAnchorElement | null;
+    const withDlcPrice = (
+      psPrice: PsPriceView | Promise<PsPriceView>,
+      main: TrackedGame = mainGame(),
+    ) =>
+      render(
+        ownedDlc({}),
+        dlcDetails,
+        NO_OPENCRITIC,
+        [main],
+        [],
+        {},
+        undefined,
+        false,
+        undefined,
+        [],
+        psPrice,
+      );
+
+    it("a game's button prefers the price's storeUrl over IGDB's link", async () => {
+      const igdb = 'https://store.playstation.com/en-gb/concept/1';
+      const { el } = await render(
+        tracked({ psStoreUrl: igdb }),
+        { ...details, websites: [{ url: igdb, type: { type: 'Playstation' } }] },
+        NO_OPENCRITIC,
+        [],
+        [],
+        {},
+        undefined,
+        false,
+        undefined,
+        [],
+        priced(),
+      );
+      expect(storeLink(el)!.getAttribute('href')).toBe(
+        'https://store.playstation.com/en-gr/concept/10000333',
+      );
+    });
+
+    it('a DLC page links its store button to the add-on page from the price', async () => {
+      const { el } = await withDlcPrice({
+        ...priced(),
+        storeUrl: 'https://store.playstation.com/en-gr/product/EP9000-PPSA1_00-ADDON',
+      });
+      expect(storeLink(el)!.getAttribute('href')).toBe(
+        'https://store.playstation.com/en-gr/product/EP9000-PPSA1_00-ADDON',
+      );
+      expect(pill(el)!.textContent).toContain('€38.99');
+    });
+
+    it("a DLC whose add-on wasn't found links to the main game's Greek page", async () => {
+      const { el } = await withDlcPrice({
+        conceptId: '10000333',
+        storeUrl: 'https://store.playstation.com/en-gr/concept/10000333',
+        defaultProductId: null,
+        editions: [],
+      });
+      expect(storeLink(el)!.getAttribute('href')).toBe(
+        'https://store.playstation.com/en-gr/concept/10000333',
+      );
+      expect(pill(el)).toBeNull();
+    });
+
+    it("while the price loads, a DLC page links to its main game's store page from the library", async () => {
+      const main = {
+        ...mainGame(),
+        psStoreUrl: 'https://store.playstation.com/en-gb/concept/777',
+      };
+      const { el } = await withDlcPrice(new Promise<PsPriceView>(() => {}), main);
+      expect(storeLink(el)!.getAttribute('href')).toBe(
+        'https://store.playstation.com/en-gb/concept/777',
+      );
+    });
   });
 
   it('shows no remake link on an ordinary game', async () => {

@@ -7,6 +7,7 @@
 import type {
   OtherTrophyList,
   PlaystationData,
+  PsnLink,
   TrackedGame,
   TrophyCounts,
   TrophyGroupData,
@@ -362,4 +363,9 @@ export function shouldAlert(
   if (before?.alertedAt) return false;
   if (needsToken) return true;
   return !!before?.lastOkAt && now - before.lastOkAt >= SYNC_ALERT_AFTER_MS;
+}
+
+/** The link with its PS Plus membership set, or null when it already says so. */
+export function withPlus(link: PsnLink, isPlus: boolean): PsnLink | null {
+  return link.plus === isPlus ? null : { ...link, plus: isPlus };
 }

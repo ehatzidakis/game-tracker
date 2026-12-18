@@ -75,23 +75,180 @@
       }
       <!-- Its PlayStation Store page, one tap from the top. Under the makers, so the name and
            the lines under it rise over the artwork. -->
-      @if (psStoreUrl(); as url) {
-        <a
-          [href]="url"
-          target="_blank"
-          rel="noopener"
-          class="glass-button mt-2.5 grid size-9 place-items-center rounded-full text-white active:scale-95"
-          aria-label="PlayStation Store"
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-            <path [attr.d]="playstationLogo" />
-          </svg>
-        </a>
-      } @else if (psStoreSlot()) {
-        <div class="mt-2.5 size-9" aria-hidden="true"></div>
+      @if (psStoreUrl() || psStoreSlot() || priceSlot()) {
+        <!-- The row is as tall as the button, so the price arriving late moves nothing. -->
+        <div class="mt-2.5 flex min-h-9 items-center gap-2">
+          @if (psStoreUrl(); as url) {
+            <a
+              [href]="url"
+              target="_blank"
+              rel="noopener"
+              class="glass-button grid size-9 shrink-0 place-items-center rounded-full text-white active:scale-95"
+              aria-label="PlayStation Store"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path [attr.d]="playstationLogo" />
+              </svg>
+            </a>
+          } @else {
+            <div class="size-9 shrink-0" aria-hidden="true"></div>
+          }
+          @if (priceTag(); as tag) {
+            <button
+              type="button"
+              class="glass-button num flex min-h-9 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0 rounded-full px-3 py-1 text-[15px] leading-5 text-white active:scale-95"
+              [attr.aria-expanded]="priceOpen()"
+              aria-controls="ps-price-panel"
+              (click)="priceOpen.set(!priceOpen())"
+            >
+              <span class="font-semibold">{{ tag.now }}</span>
+              @if (tag.was) {
+                <span class="text-muted line-through">{{ tag.was }}</span>
+              }
+              @if (tag.discount) {
+                <span class="font-semibold text-accent">{{ tag.discount }}</span>
+              }
+              @if (tag.plus === 'on') {
+                <span
+                  class="inline-grid size-4 place-items-center rounded-full bg-accent text-black"
+                >
+                  <svg lucidePlus [size]="11" [strokeWidth]="3.5"></svg>
+                  <span class="sr-only">PS Plus price</span>
+                </span>
+              }
+              @if (tag.plus === 'greyed') {
+                <span class="inline-flex items-center gap-1 text-faint">
+                  {{ tag.plusPrice }}
+                  <span
+                    class="inline-grid size-4 place-items-center rounded-full border border-current"
+                  >
+                    <svg lucidePlus [size]="10" [strokeWidth]="3.5"></svg>
+                  </span>
+                  <span class="sr-only">PS Plus only</span>
+                </span>
+              }
+            </button>
+          }
+        </div>
       }
     </div>
   </header>
+
+  @if (priceOpen() && priceTag()) {
+    <!-- Where the price comes from and how it moved; opens only on a tap. -->
+    <section
+      id="ps-price-panel"
+      aria-label="PS Store price"
+      class="mt-4 rounded-xl bg-group px-4 py-3 text-[15px] leading-5"
+    >
+      @if (editionRows().length) {
+        <!-- Each edition's price; your pick is what the header, history and alerts are about. -->
+        <p class="text-[13px] leading-4.5 text-muted">Editions</p>
+        <div
+          role="radiogroup"
+          aria-label="Edition"
+          class="num -mx-4 mt-1 mb-2 divide-y divide-sep border-b border-sep"
+        >
+          @for (row of editionRows(); track row.productId) {
+            <button
+              type="button"
+              role="radio"
+              class="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2 min-h-11 text-left active:bg-pressed"
+              [attr.aria-checked]="row.picked"
+              (click)="pickEdition(row.productId)"
+            >
+              <span
+                class="inline-grid size-5 shrink-0 place-items-center rounded-full border"
+                [class.border-accent]="row.picked"
+                [class.border-faint]="!row.picked"
+                aria-hidden="true"
+              >
+                @if (row.picked) {
+                  <span class="size-2.5 rounded-full bg-accent"></span>
+                }
+              </span>
+              <span class="min-w-0 flex-1 basis-40 font-semibold wrap-break-word">{{
+                row.name
+              }}</span>
+              <span class="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5">
+                <span>{{ row.price }}</span>
+                @if (row.discount) {
+                  <span class="font-semibold text-accent">{{ row.discount }}</span>
+                }
+                @if (row.plusPrice) {
+                  <span
+                    class="inline-flex items-center gap-1"
+                    [class.text-faint]="hasPlus() === false"
+                  >
+                    {{ row.plusPrice }}
+                    <span
+                      class="inline-grid size-4 place-items-center rounded-full border border-current"
+                    >
+                      <svg lucidePlus [size]="10" [strokeWidth]="3.5"></svg>
+                    </span>
+                    <span class="sr-only">PS Plus</span>
+                  </span>
+                }
+              </span>
+            </button>
+          }
+        </div>
+      }
+      @if (priceCurrent(); as current) {
+        @if (!editionRows().length) {
+          <p class="font-semibold">{{ current.edition }}</p>
+        }
+        @for (line of saleLines(); track line.text) {
+          <p
+            class="num mt-1"
+            [class.text-muted]="!(line.plus && hasPlus() === false)"
+            [class.text-faint]="line.plus && hasPlus() === false"
+          >
+            {{ line.text }}
+          </p>
+        }
+        <dl class="num mt-2 divide-y divide-sep">
+          @if (current.lowest30 !== null && saleLines().length) {
+            <div class="flex justify-between gap-3 py-1.5 text-muted">
+              <dt>Lowest in 30 days</dt>
+              <dd>{{ euros(current.lowest30) }}</dd>
+            </div>
+          }
+          @for (row of historyRows(); track row.key) {
+            <div class="flex justify-between gap-3 py-1.5">
+              <dt [class.text-muted]="row.key === 'launch'">{{ row.label }}</dt>
+              <dd class="flex items-center gap-1.5">
+                @if (row.discount) {
+                  <span class="font-semibold text-accent">{{ row.discount }}</span>
+                }
+                {{ row.price }}
+                @if (row.plusPrice) {
+                  <span
+                    class="inline-flex items-center gap-1"
+                    [class.text-faint]="hasPlus() === false"
+                  >
+                    {{ row.plusPrice }}
+                    <span
+                      class="inline-grid size-4 place-items-center rounded-full border border-current"
+                    >
+                      <svg lucidePlus [size]="10" [strokeWidth]="3.5"></svg>
+                    </span>
+                    <span class="sr-only">PS Plus</span>
+                  </span>
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      }
+    </section>
+  }
 
   @if (release().label) {
     <!-- The dates it had before, saved each time the date moved. Latest change first. -->

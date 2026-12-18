@@ -10,6 +10,7 @@ import {
   exchangeAccessCodeForAuthTokens,
   exchangeNpssoForAccessCode,
   exchangeRefreshTokenForAuthTokens,
+  getProfileFromAccountId,
   getProfileFromUserName,
   getTitleTrophyGroups,
   getUserPlayedGames,
@@ -43,7 +44,7 @@ import {
   type IgdbCandidate,
   type IgdbFound,
 } from './psn-igdb.js';
-import { platinumMoves, platinumUpdate, psnUpdates, shouldAlert } from './psn-sync.js';
+import { platinumMoves, platinumUpdate, psnUpdates, shouldAlert, withPlus } from './psn-sync.js';
 import {
   gamesWithoutLists,
   listsByTitleId,
@@ -106,7 +107,7 @@ export async function psnAccessToken(
   db: Firestore,
   now = Date.now(),
 ): Promise<{ accessToken: string; refreshExpiresAt: number }> {
-  const npsso = process.env.PSN_NPSSO?.trim();
+  const npsso = process.env['PSN_NPSSO']?.trim();
   if (!npsso) throw new PsnAuthError('PSN_NPSSO is not set');
   const print = fingerprint(npsso);
 
@@ -388,6 +389,7 @@ export async function syncPsnUser(
       await batch.commit();
     }
     await announcePlatinums(userRef, moves, completed, byId);
+    await refreshPlus(db, uid, read.link, now);
     state = {
       at: now,
       ok: true,
@@ -427,6 +429,38 @@ export async function syncPsnUser(
   }
   await userRef.set({ psnSync: state }, { merge: true });
   return state;
+}
+
+/**
+ * Keeps users/{uid}.psn.plus (PS Plus membership) up to date from the user's PlayStation profile.
+ * A profile that can't be read is logged and ignored: it never fails the sync.
+ */
+async function refreshPlus(db: Firestore, uid: string, link: PsnLink, now: number): Promise<void> {
+  try {
+    const auth = { accessToken: (await psnAccessToken(db, now)).accessToken };
+    const { isPlus } = await getProfileFromAccountId(auth, link.accountId);
+    await savePlus(db, uid, link.accountId, isPlus === true);
+  } catch (error) {
+    console.error(`PSN PS Plus check for ${link.accountId} failed`, error);
+  }
+}
+
+/**
+ * Saves psn.plus, and only that field, when the stored link is still the account that was checked
+ * (a relink during the sync must not be overwritten) and the value changed.
+ */
+export async function savePlus(
+  db: Firestore,
+  uid: string,
+  accountId: string,
+  isPlus: boolean,
+): Promise<void> {
+  const ref = db.collection('users').doc(uid);
+  await db.runTransaction(async (tx) => {
+    const stored = (await tx.get(ref)).data()?.['psn'] as PsnLink | undefined;
+    if (stored?.accountId !== accountId || !withPlus(stored, isPlus)) return;
+    tx.update(ref, { 'psn.plus': isPlus });
+  });
 }
 
 /**
@@ -587,6 +621,7 @@ export async function checkPsnAccount(
     games,
     trophies,
     linkedAt: now,
+    plus: profile.plus === 1,
   };
 }
 

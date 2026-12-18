@@ -17,7 +17,7 @@ import {
   POST as opencriticScores,
   PUT as opencriticOwn,
 } from '../api/opencritic.ts';
-import { DELETE as psnUnlink, POST as psnLink } from '../api/psn.ts';
+import { DELETE as psnUnlink, GET as psnPrice, POST as psnLink } from '../api/psn.ts';
 import { POST as psnImport } from '../api/psn-import.ts';
 import { POST as psnSync } from '../api/psn-sync.ts';
 import { GET as psnTrophies } from '../api/psn-trophies.ts';
@@ -31,7 +31,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/opencritic': { GET: opencritic, POST: opencriticScores, PUT: opencriticOwn },
   '/api/calendar.ics': { GET: calendar },
   '/api/push-test': { POST: pushTest },
-  '/api/psn': { POST: psnLink, DELETE: psnUnlink },
+  '/api/psn': { GET: psnPrice, POST: psnLink, DELETE: psnUnlink },
   '/api/psn-sync': { POST: psnSync },
   '/api/psn-import': { POST: psnImport },
   '/api/psn-trophies': { GET: psnTrophies },

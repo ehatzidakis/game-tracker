@@ -1,5 +1,5 @@
 import type { PlaystationData, TrackedGame } from '../../../api/_lib/models.js';
-import { platformEdits } from './library.service';
+import { newTrackedGame, platformEdits } from './library.service';
 
 const counts = (bronze: number) => ({ bronze, silver: 0, gold: 0, platinum: 0 });
 const list = (listId: string, platform: string, earned: number, progress: number) => ({
@@ -21,6 +21,19 @@ const village = (otherLists = true): PlaystationData => ({
 const game = (playstation: PlaystationData) =>
   ({ igdbId: 1, name: 'Resident Evil Village', myPlatform: 'ps5', playstation }) as TrackedGame;
 const details = { id: 1, name: 'Resident Evil Village', platforms: [48, 167] };
+
+describe('newTrackedGame', () => {
+  it('writes the PS Store edition picked before the game was added', () => {
+    const added = newTrackedGame(details, 'backlog', null, null, 'ps5', 7, { psEdition: 'B' });
+    expect(added.psEdition).toBe('B');
+    expect(added.igdbId).toBe(1);
+  });
+
+  it('leaves psEdition out when none was picked', () => {
+    expect('psEdition' in newTrackedGame(details, 'backlog', null, null, 'ps5', 7)).toBe(false);
+    expect('psEdition' in newTrackedGame(details, 'backlog', null, null, 'ps5', 7, {})).toBe(false);
+  });
+});
 
 describe('platformEdits', () => {
   it('shows the trophy list for the platform picked, at once', () => {

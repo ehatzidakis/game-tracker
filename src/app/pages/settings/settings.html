@@ -78,9 +78,24 @@
         Send a test notification
       </button>
     }
+
+    <div class="row">
+      <p id="price-alerts-label" class="flex-1">Wishlist price drops</p>
+      <button
+        type="button"
+        role="switch"
+        class="switch"
+        aria-labelledby="price-alerts-label"
+        [attr.aria-checked]="s.priceAlerts !== false"
+        (click)="library.saveSettings({ priceAlerts: s.priceAlerts === false })"
+      >
+        <span></span>
+      </button>
+    </div>
   </div>
   <p class="group-footer">
-    Off until you turn on a game’s Release alert. Date changes are always sent.
+    Off until you turn on a game’s Release alert. Date changes are always sent. Wishlist games on
+    the PlayStation Store also alert you when their price drops.
   </p>
 </section>
 

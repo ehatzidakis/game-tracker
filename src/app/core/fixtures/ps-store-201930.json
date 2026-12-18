@@ -1,0 +1,298 @@
+{
+  "cache": {
+    "Product:EP1004-PPSA01721_00-GTAOSTANDALONE01": {
+      "id": "EP1004-PPSA01721_00-GTAOSTANDALONE01",
+      "__typename": "Product",
+      "name": "Grand Theft Auto Online (PlayStation®5)",
+      "webctas": [
+        {
+          "__typename": "GameCTA",
+          "type": "ADD_TO_CART",
+          "action": {
+            "__typename": "Action",
+            "type": "ADD_TO_CART",
+            "param": [
+              {
+                "__typename": "ActionParam",
+                "name": "skuId",
+                "value": "EP1004-PPSA01721_00-GTAOSTANDALONE01-E005"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "rewardId",
+                "value": "OUTRIGHT"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "conceptId",
+                "value": "201930"
+              }
+            ]
+          },
+          "meta": {
+            "__typename": "CTAMeta",
+            "preOrder": false
+          }
+        },
+        {
+          "__typename": "GameCTA",
+          "type": "UPSELL_GTA_PLUS_FREE",
+          "action": {
+            "__typename": "Action",
+            "type": "BUY_NOW",
+            "param": [
+              {
+                "__typename": "ActionParam",
+                "name": "componentId",
+                "value": "296D8C07-3B12-473A-B34A-9052CD6D7CA5"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "tierLabel",
+                "value": "GTA_PLUS"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "membershipType",
+                "value": "GTA_PLUS"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "tierNumber",
+                "value": "1"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "prologueEmsAlias",
+                "value": "gtaplus--cta_2--free"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "skuId",
+                "value": "EP1004-PPSA01721_00-GTAOSTANDALONE01-E005"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "rewardId",
+                "value": "UP1004-PPSA16755_00-0EY97KVKMN3HY30M"
+              }
+            ]
+          },
+          "meta": {
+            "__typename": "CTAMeta",
+            "preOrder": false
+          }
+        }
+      ]
+    },
+    "Concept:201930": {
+      "id": "201930",
+      "__typename": "Concept",
+      "name": "Grand Theft Auto V (PlayStation®5)",
+      "defaultProduct": {
+        "__ref": "Product:EP1004-PPSA01721_00-GTAOSTANDALONE01"
+      },
+      "products": [
+        {
+          "__ref": "Product:EP1004-PPSA01721_00-GTAVCROSSGENBUND"
+        },
+        {
+          "__ref": "Product:EP1004-PPSA01721_00-GTAOSTANDALONE01"
+        },
+        {
+          "__ref": "Product:EP1004-PPSA01721_00-GTAVANDGWSBUNDLE"
+        }
+      ]
+    },
+    "GameCTA:ADD_TO_CART:ADD_TO_CART:EP1004-PPSA01721_00-GTAOSTANDALONE01-E005:OUTRIGHT": {
+      "id": "ADD_TO_CART:ADD_TO_CART:EP1004-PPSA01721_00-GTAOSTANDALONE01-E005:OUTRIGHT",
+      "__typename": "GameCTA",
+      "type": "ADD_TO_CART",
+      "price": {
+        "__typename": "Price",
+        "basePrice": "€19.99",
+        "discountedPrice": "€19.99",
+        "displayDiscountText": null,
+        "serviceBranding": ["NONE"],
+        "endTime": null,
+        "basePriceValue": 1999,
+        "discountedValue": 1999,
+        "currencyCode": "EUR",
+        "applicability": "APPLICABLE",
+        "campaignId": null,
+        "rewardId": "",
+        "isFree": false,
+        "isExclusive": false,
+        "isTiedToSubscription": false,
+        "history": null,
+        "savingTag": "",
+        "tierLabel": null,
+        "membershipType": null
+      }
+    },
+    "GameCTA:UPSELL_GTA_PLUS_FREE:BUY_NOW:EP1004-PPSA01721_00-GTAOSTANDALONE01-E005:UP1004-PPSA16755_00-0EY97KVKMN3HY30M": {
+      "id": "UPSELL_GTA_PLUS_FREE:BUY_NOW:EP1004-PPSA01721_00-GTAOSTANDALONE01-E005:UP1004-PPSA16755_00-0EY97KVKMN3HY30M",
+      "__typename": "GameCTA",
+      "type": "UPSELL_GTA_PLUS_FREE",
+      "price": {
+        "__typename": "Price",
+        "basePrice": "€19.99",
+        "discountedPrice": "Included",
+        "displayDiscountText": "Included",
+        "serviceBranding": ["GTA_PLUS"],
+        "endTime": null,
+        "basePriceValue": 1999,
+        "discountedValue": 0,
+        "currencyCode": "EUR",
+        "applicability": "UPSELL",
+        "campaignId": null,
+        "rewardId": "UP1004-PPSA16755_00-0EY97KVKMN3HY30M",
+        "isFree": true,
+        "isExclusive": false,
+        "isTiedToSubscription": true,
+        "history": null,
+        "savingTag": "",
+        "tierLabel": "GTA_PLUS",
+        "membershipType": "GTA_PLUS"
+      }
+    },
+    "Product:EP1004-PPSA01721_00-GTAVCROSSGENBUND": {
+      "id": "EP1004-PPSA01721_00-GTAVCROSSGENBUND",
+      "__typename": "Product",
+      "name": "Grand Theft Auto V (PS4™ & PS5™)",
+      "webctas": [
+        {
+          "__ref": "GameCTA:ADD_TO_CART:ADD_TO_CART:EP1004-PPSA01721_00-GTAVCROSSGENBUND-E001:OUTRIGHT"
+        },
+        {
+          "__ref": "GameCTA:UPSELL_GTA_PLUS_FREE:BUY_NOW:EP1004-PPSA01721_00-GTAVCROSSGENBUND-E001:UP1004-PPSA16755_00-0EY97KVKMN3HY30M"
+        }
+      ]
+    },
+    "Product:EP1004-PPSA01721_00-GTAVANDGWSBUNDLE": {
+      "id": "EP1004-PPSA01721_00-GTAVANDGWSBUNDLE",
+      "__typename": "Product",
+      "name": "Grand Theft Auto V and Great White Shark Card Bundle",
+      "webctas": [
+        {
+          "__ref": "GameCTA:UPSELL_PS_PLUS_DISCOUNT:ADD_TO_CART:EP1004-PPSA01721_00-GTAVANDGWSBUNDLE-E001:OUTRIGHT"
+        },
+        {
+          "__ref": "GameCTA:ADD_TO_CART:ADD_TO_CART:EP1004-PPSA01721_00-GTAVANDGWSBUNDLE-E001:OUTRIGHT"
+        }
+      ]
+    },
+    "GameCTA:ADD_TO_CART:ADD_TO_CART:EP1004-PPSA01721_00-GTAVCROSSGENBUND-E001:OUTRIGHT": {
+      "id": "ADD_TO_CART:ADD_TO_CART:EP1004-PPSA01721_00-GTAVCROSSGENBUND-E001:OUTRIGHT",
+      "__typename": "GameCTA",
+      "type": "ADD_TO_CART",
+      "price": {
+        "__typename": "Price",
+        "basePrice": "€39.99",
+        "discountedPrice": "€39.99",
+        "displayDiscountText": null,
+        "serviceBranding": ["NONE"],
+        "endTime": null,
+        "basePriceValue": 3999,
+        "discountedValue": 3999,
+        "currencyCode": "EUR",
+        "applicability": "APPLICABLE",
+        "campaignId": null,
+        "rewardId": "",
+        "isFree": false,
+        "isExclusive": false,
+        "isTiedToSubscription": false,
+        "history": null,
+        "savingTag": "",
+        "tierLabel": null,
+        "membershipType": null
+      }
+    },
+    "GameCTA:UPSELL_GTA_PLUS_FREE:BUY_NOW:EP1004-PPSA01721_00-GTAVCROSSGENBUND-E001:UP1004-PPSA16755_00-0EY97KVKMN3HY30M": {
+      "id": "UPSELL_GTA_PLUS_FREE:BUY_NOW:EP1004-PPSA01721_00-GTAVCROSSGENBUND-E001:UP1004-PPSA16755_00-0EY97KVKMN3HY30M",
+      "__typename": "GameCTA",
+      "type": "UPSELL_GTA_PLUS_FREE",
+      "price": {
+        "__typename": "Price",
+        "basePrice": "€39.99",
+        "discountedPrice": "Included",
+        "displayDiscountText": "Included",
+        "serviceBranding": ["GTA_PLUS"],
+        "endTime": null,
+        "basePriceValue": 3999,
+        "discountedValue": 0,
+        "currencyCode": "EUR",
+        "applicability": "UPSELL",
+        "campaignId": null,
+        "rewardId": "UP1004-PPSA16755_00-0EY97KVKMN3HY30M",
+        "isFree": true,
+        "isExclusive": false,
+        "isTiedToSubscription": true,
+        "history": null,
+        "savingTag": "",
+        "tierLabel": "GTA_PLUS",
+        "membershipType": "GTA_PLUS"
+      }
+    },
+    "GameCTA:UPSELL_PS_PLUS_DISCOUNT:ADD_TO_CART:EP1004-PPSA01721_00-GTAVANDGWSBUNDLE-E001:OUTRIGHT": {
+      "id": "UPSELL_PS_PLUS_DISCOUNT:ADD_TO_CART:EP1004-PPSA01721_00-GTAVANDGWSBUNDLE-E001:OUTRIGHT",
+      "__typename": "GameCTA",
+      "type": "UPSELL_PS_PLUS_DISCOUNT",
+      "price": {
+        "__typename": "Price",
+        "basePrice": "€49.99",
+        "discountedPrice": "€24.99",
+        "displayDiscountText": "-50%",
+        "serviceBranding": ["PS_PLUS"],
+        "endTime": "1797811140000",
+        "basePriceValue": 4999,
+        "discountedValue": 2499,
+        "currencyCode": "EUR",
+        "applicability": "UPSELL",
+        "campaignId": "PROMO-PROD-00020718",
+        "rewardId": "OFFER-PROD-20718_50",
+        "isFree": false,
+        "isExclusive": false,
+        "isTiedToSubscription": false,
+        "history": {
+          "__typename": "PriceHistory",
+          "launchPrice": {
+            "__typename": "LaunchPrice",
+            "price": "€49.99",
+            "startDate": "2026-06-18T16:00:00.000Z"
+          },
+          "lowestRecentPrice": "Lowest price in last 30 days: €24.99"
+        },
+        "savingTag": "",
+        "tierLabel": null,
+        "membershipType": null
+      }
+    },
+    "GameCTA:ADD_TO_CART:ADD_TO_CART:EP1004-PPSA01721_00-GTAVANDGWSBUNDLE-E001:OUTRIGHT": {
+      "id": "ADD_TO_CART:ADD_TO_CART:EP1004-PPSA01721_00-GTAVANDGWSBUNDLE-E001:OUTRIGHT",
+      "__typename": "GameCTA",
+      "type": "ADD_TO_CART",
+      "price": {
+        "__typename": "Price",
+        "basePrice": "€49.99",
+        "discountedPrice": "€49.99",
+        "displayDiscountText": null,
+        "serviceBranding": ["NONE"],
+        "endTime": null,
+        "basePriceValue": 4999,
+        "discountedValue": 4999,
+        "currencyCode": "EUR",
+        "applicability": "APPLICABLE",
+        "campaignId": null,
+        "rewardId": "",
+        "isFree": false,
+        "isExclusive": false,
+        "isTiedToSubscription": false,
+        "history": null,
+        "savingTag": "",
+        "tierLabel": null,
+        "membershipType": null
+      }
+    }
+  }
+}

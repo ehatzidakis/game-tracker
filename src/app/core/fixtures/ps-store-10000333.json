@@ -1,0 +1,284 @@
+{
+  "cache": {
+    "Product:EP0700-PPSA04609_00-ELDENRING0000000": {
+      "id": "EP0700-PPSA04609_00-ELDENRING0000000",
+      "__typename": "Product",
+      "name": "ELDEN RING PS4 & PS5",
+      "webctas": [
+        {
+          "__typename": "GameCTA",
+          "type": "UPSELL_PS_PLUS_DISCOUNT",
+          "action": {
+            "__typename": "Action",
+            "type": "ADD_TO_CART",
+            "param": [
+              {
+                "__typename": "ActionParam",
+                "name": "skuId",
+                "value": "EP0700-PPSA04609_00-ELDENRING0000000-E005"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "prologueEmsAlias",
+                "value": "plus--cta_2--discount"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "componentId",
+                "value": null
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "tierLabel",
+                "value": null
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "membershipType",
+                "value": null
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "tierNumber",
+                "value": null
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "rewardId",
+                "value": "OUTRIGHT"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "rewardId",
+                "value": "OFFER-PROD-20718_35"
+              }
+            ]
+          },
+          "meta": {
+            "__typename": "CTAMeta",
+            "preOrder": false
+          }
+        },
+        {
+          "__typename": "GameCTA",
+          "type": "ADD_TO_CART",
+          "action": {
+            "__typename": "Action",
+            "type": "ADD_TO_CART",
+            "param": [
+              {
+                "__typename": "ActionParam",
+                "name": "skuId",
+                "value": "EP0700-PPSA04609_00-ELDENRING0000000-E005"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "rewardId",
+                "value": "OUTRIGHT"
+              },
+              {
+                "__typename": "ActionParam",
+                "name": "conceptId",
+                "value": "10000333"
+              }
+            ]
+          },
+          "meta": {
+            "__typename": "CTAMeta",
+            "preOrder": false
+          }
+        }
+      ]
+    },
+    "Concept:10000333": {
+      "id": "10000333",
+      "__typename": "Concept",
+      "name": "ELDEN RING",
+      "defaultProduct": {
+        "__ref": "Product:EP0700-PPSA04609_00-ELDENRING0000000"
+      },
+      "products": [
+        {
+          "__ref": "Product:EP0700-PPSA04609_00-ELDENRING0000000"
+        },
+        {
+          "__ref": "Product:EP0700-PPSA04609_00-ELDENRINGSOTEE00"
+        },
+        {
+          "__ref": "Product:EP0700-PPSA04609_00-ELDENRINGSOTEPB0"
+        },
+        {
+          "__ref": "Product:EP0700-PPSA04609_00-ELDENRINGDX00001"
+        }
+      ]
+    },
+    "GameCTA:UPSELL_PS_PLUS_DISCOUNT:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRING0000000-E005:OUTRIGHT": {
+      "id": "UPSELL_PS_PLUS_DISCOUNT:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRING0000000-E005:OUTRIGHT",
+      "__typename": "GameCTA",
+      "type": "UPSELL_PS_PLUS_DISCOUNT",
+      "price": {
+        "__typename": "Price",
+        "basePrice": "€59.99",
+        "discountedPrice": "€38.99",
+        "displayDiscountText": "-35%",
+        "serviceBranding": ["PS_PLUS"],
+        "endTime": "1797811140000",
+        "basePriceValue": 5999,
+        "discountedValue": 3899,
+        "currencyCode": "EUR",
+        "applicability": "UPSELL",
+        "campaignId": "PROMO-PROD-00020718",
+        "rewardId": "OFFER-PROD-20718_35",
+        "isFree": false,
+        "isExclusive": false,
+        "isTiedToSubscription": false,
+        "history": {
+          "__typename": "PriceHistory",
+          "launchPrice": {
+            "__typename": "LaunchPrice",
+            "price": "€69.99",
+            "startDate": "2022-02-24T22:00:00.000Z"
+          },
+          "lowestRecentPrice": "Lowest price in last 30 days: €59.99"
+        },
+        "savingTag": "",
+        "tierLabel": null,
+        "membershipType": null
+      }
+    },
+    "GameCTA:ADD_TO_CART:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRING0000000-E005:OUTRIGHT": {
+      "id": "ADD_TO_CART:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRING0000000-E005:OUTRIGHT",
+      "__typename": "GameCTA",
+      "type": "ADD_TO_CART",
+      "price": {
+        "__typename": "Price",
+        "basePrice": "€59.99",
+        "discountedPrice": "€59.99",
+        "displayDiscountText": null,
+        "serviceBranding": ["NONE"],
+        "endTime": null,
+        "basePriceValue": 5999,
+        "discountedValue": 5999,
+        "currencyCode": "EUR",
+        "applicability": "APPLICABLE",
+        "campaignId": null,
+        "rewardId": "",
+        "isFree": false,
+        "isExclusive": false,
+        "isTiedToSubscription": false,
+        "history": null,
+        "savingTag": "",
+        "tierLabel": null,
+        "membershipType": null
+      }
+    },
+    "Product:EP0700-PPSA04609_00-ELDENRINGSOTEE00": {
+      "id": "EP0700-PPSA04609_00-ELDENRINGSOTEE00",
+      "__typename": "Product",
+      "name": "ELDEN RING Shadow of the Erdtree Edition PS4 & PS5",
+      "webctas": [
+        {
+          "__ref": "GameCTA:ADD_TO_CART:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRINGSOTEE00-E002:OUTRIGHT"
+        }
+      ]
+    },
+    "Product:EP0700-PPSA04609_00-ELDENRINGSOTEPB0": {
+      "id": "EP0700-PPSA04609_00-ELDENRINGSOTEPB0",
+      "__typename": "Product",
+      "name": "ELDEN RING Shadow of the Erdtree Premium Bundle PS4 & PS5",
+      "webctas": [
+        {
+          "__ref": "GameCTA:ADD_TO_CART:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRINGSOTEPB0-E002:OUTRIGHT"
+        }
+      ]
+    },
+    "Product:EP0700-PPSA04609_00-ELDENRINGDX00001": {
+      "id": "EP0700-PPSA04609_00-ELDENRINGDX00001",
+      "__typename": "Product",
+      "name": "ELDEN RING Shadow of the Erdtree Deluxe Edition PS4 & PS5",
+      "webctas": [
+        {
+          "__ref": "GameCTA:ADD_TO_CART:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRINGDX00001-E002:OUTRIGHT"
+        }
+      ]
+    },
+    "GameCTA:ADD_TO_CART:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRINGSOTEE00-E002:OUTRIGHT": {
+      "id": "ADD_TO_CART:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRINGSOTEE00-E002:OUTRIGHT",
+      "__typename": "GameCTA",
+      "type": "ADD_TO_CART",
+      "price": {
+        "__typename": "Price",
+        "basePrice": "€79.99",
+        "discountedPrice": "€79.99",
+        "displayDiscountText": null,
+        "serviceBranding": ["NONE"],
+        "endTime": null,
+        "basePriceValue": 7999,
+        "discountedValue": 7999,
+        "currencyCode": "EUR",
+        "applicability": "APPLICABLE",
+        "campaignId": null,
+        "rewardId": "",
+        "isFree": false,
+        "isExclusive": false,
+        "isTiedToSubscription": false,
+        "history": null,
+        "savingTag": "",
+        "tierLabel": null,
+        "membershipType": null
+      }
+    },
+    "GameCTA:ADD_TO_CART:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRINGSOTEPB0-E002:OUTRIGHT": {
+      "id": "ADD_TO_CART:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRINGSOTEPB0-E002:OUTRIGHT",
+      "__typename": "GameCTA",
+      "type": "ADD_TO_CART",
+      "price": {
+        "__typename": "Price",
+        "basePrice": "€49.99",
+        "discountedPrice": "€49.99",
+        "displayDiscountText": null,
+        "serviceBranding": ["NONE"],
+        "endTime": null,
+        "basePriceValue": 4999,
+        "discountedValue": 4999,
+        "currencyCode": "EUR",
+        "applicability": "APPLICABLE",
+        "campaignId": null,
+        "rewardId": "",
+        "isFree": false,
+        "isExclusive": false,
+        "isTiedToSubscription": false,
+        "history": null,
+        "savingTag": "",
+        "tierLabel": null,
+        "membershipType": null
+      }
+    },
+    "GameCTA:ADD_TO_CART:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRINGDX00001-E002:OUTRIGHT": {
+      "id": "ADD_TO_CART:ADD_TO_CART:EP0700-PPSA04609_00-ELDENRINGDX00001-E002:OUTRIGHT",
+      "__typename": "GameCTA",
+      "type": "ADD_TO_CART",
+      "price": {
+        "__typename": "Price",
+        "basePrice": "€99.99",
+        "discountedPrice": "€99.99",
+        "displayDiscountText": null,
+        "serviceBranding": ["NONE"],
+        "endTime": null,
+        "basePriceValue": 9999,
+        "discountedValue": 9999,
+        "currencyCode": "EUR",
+        "applicability": "APPLICABLE",
+        "campaignId": null,
+        "rewardId": "",
+        "isFree": false,
+        "isExclusive": false,
+        "isTiedToSubscription": false,
+        "history": null,
+        "savingTag": "",
+        "tierLabel": null,
+        "membershipType": null
+      }
+    }
+  }
+}
