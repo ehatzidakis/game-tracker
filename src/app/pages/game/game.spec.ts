@@ -2,9 +2,14 @@ import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query-experimental';
-import { DEFAULT_SETTINGS, type TrackedGame } from '../../../../api/_lib/models.js';
+import {
+  DEFAULT_SETTINGS,
+  type PsPriceView,
+  type TrackedGame,
+} from '../../../../api/_lib/models.js';
 import { IgdbService, type Edition, type EventSummary, type GameDetails } from '../../core/igdb';
 import { OpenCriticService } from '../../core/opencritic';
+import { PsPriceService } from '../../core/ps-price';
 import type { OpenCriticScore } from '../../../../api/_lib/opencritic-match.js';
 import { LibraryService } from '../../core/library.service';
 import { PageTitle } from '../../core/page-title';
@@ -141,6 +146,8 @@ async function render(
   igdbLoaded: Promise<unknown> = Promise.resolve(),
   /** Its editions (none by default). */
   editions: Edition[] = [],
+  /** Its PS Store price (none by default). */
+  psPrice: PsPriceView = { conceptId: null, current: null, history: [] },
 ) {
   const games = signal(game ? [game, ...others] : others);
   const settings = signal(DEFAULT_SETTINGS);
@@ -162,6 +169,7 @@ async function render(
           editionsOf: async () => editions,
         },
       },
+      { provide: PsPriceService, useValue: { price: async () => psPrice } },
       {
         provide: OpenCriticService,
         useValue: {
@@ -657,6 +665,86 @@ describe('GamePage', () => {
   it('shows no PlayStation Store logo for a game without a store page', async () => {
     const { el } = await render(tracked({}));
     expect(el.querySelector('header a[aria-label="PlayStation Store"]')).toBeNull();
+  });
+
+  describe('PS Store price', () => {
+    const offer = { base: 5999, final: 3899, discount: '-35%', endsAt: Date.UTC(2026, 11, 31, 12) };
+    const priced = (over: Partial<NonNullable<PsPriceView['current']>> = {}): PsPriceView => ({
+      conceptId: '10000333',
+      current: {
+        conceptId: '10000333',
+        productId: 'EP1',
+        edition: 'ELDEN RING PS4 & PS5',
+        free: false,
+        price: { base: 5999, final: 5999, discount: null, endsAt: null },
+        plusPrice: offer,
+        launch: { price: 6999, at: Date.UTC(2022, 1, 25, 12) },
+        lowest30: 5999,
+        ...over,
+      },
+      history: [{ at: Date.UTC(2026, 11, 18, 12), final: 5999, plusFinal: 3899 }],
+    });
+    const pill = (el: HTMLElement) =>
+      el.querySelector('header button[aria-expanded]') as HTMLButtonElement | null;
+    const withPrice = (psPrice: PsPriceView, game = tracked({})) =>
+      render(game, details, NO_OPENCRITIC, [], [], {}, undefined, false, undefined, [], psPrice);
+
+    it('shows the price beside the store button, which opens its history on a tap', async () => {
+      const url = 'https://store.playstation.com/en-gb/concept/1';
+      const { el, fixture } = await withPrice(priced(), tracked({ psStoreUrl: url }));
+      const button = pill(el)!;
+      expect(button.textContent).toContain('€38.99');
+      expect(button.textContent).toContain('€59.99');
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      expect(el.querySelector('section[aria-label="PS Store price"]')).toBeNull();
+      button.click();
+      fixture.detectChanges();
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      const panel = el.querySelector('section[aria-label="PS Store price"]')!;
+      const text = panel.textContent!.replace(/\s+/g, ' ');
+      expect(text).toContain('ELDEN RING PS4 & PS5');
+      expect(text).toContain('-35% with PS Plus');
+      expect(text).toContain('ends 31 Dec');
+      expect(text).toContain('Lowest in 30 days');
+      expect(text).toContain('18 Dec 2026');
+      expect(text).toContain('Launch · Feb 2022');
+      button.click();
+      fixture.detectChanges();
+      expect(el.querySelector('section[aria-label="PS Store price"]')).toBeNull();
+    });
+
+    it('greys the Plus price for someone without PS Plus', async () => {
+      const r = await withPrice(priced());
+      r.settings.set({
+        ...DEFAULT_SETTINGS,
+        psn: { onlineId: 'T', accountId: '1', games: true, trophies: true, plus: false },
+      } as typeof DEFAULT_SETTINGS);
+      r.fixture.detectChanges();
+      const button = pill(r.el)!;
+      expect(button.textContent).toContain('€59.99');
+      expect(button.textContent).toContain('PS Plus only');
+      expect(button.querySelector('.text-faint')?.textContent).toContain('€38.99');
+    });
+
+    it('leaves nothing beside the button when there is no price', async () => {
+      const url = 'https://store.playstation.com/en-gb/concept/1';
+      const { el } = await render(tracked({}), {
+        ...details,
+        websites: [{ url, type: { type: 'Playstation' } }],
+      });
+      expect(el.querySelector('header a[aria-label="PlayStation Store"]')).not.toBeNull();
+      expect(pill(el)).toBeNull();
+    });
+
+    it('opens the Greek store page from the price record, even without an IGDB link', async () => {
+      const { el } = await withPrice(priced());
+      const link = el.querySelector(
+        'header a[aria-label="PlayStation Store"]',
+      ) as HTMLAnchorElement;
+      expect(link.getAttribute('href')).toBe(
+        'https://store.playstation.com/en-gr/concept/10000333',
+      );
+    });
   });
 
   it('shows no remake link on an ordinary game', async () => {

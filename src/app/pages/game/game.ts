@@ -63,6 +63,7 @@ import {
 import { BrowseService } from '../../core/browse';
 import { attachSwipe, reducedMotion, type SwipeDir } from '../../shared/swipe';
 import { describeCheck, OpenCriticService } from '../../core/opencritic';
+import { euros, historyRows, priceTag, PsPriceService, saleLines } from '../../core/ps-price';
 import type { OpenCriticScore } from '../../../../api/_lib/opencritic-match.js';
 import { PLAYSTATION } from '../../shared/event-icon';
 import { LibraryService } from '../../core/library.service';
@@ -136,6 +137,7 @@ export class GamePage {
 
   private readonly igdb = inject(IgdbService);
   private readonly openCriticService = inject(OpenCriticService);
+  private readonly psPriceService = inject(PsPriceService);
   private readonly queryClient = inject(QueryClient);
   private readonly sheet = inject(ChoiceSheet);
   private readonly detailsSheet = inject(DetailsSheet);
@@ -848,9 +850,35 @@ export class GamePage {
    * library copy has it before IGDB's details load, so it shows with the name it sits under.
    */
   protected readonly psStoreUrl = computed(() => {
+    // The Greek store page the price comes from wins; else IGDB's link.
+    const concept = this.priceQuery.data()?.conceptId;
+    if (concept) return `https://store.playstation.com/en-gr/concept/${concept}`;
     const d = this.details.data();
     return d ? psStoreUrlOf(d) : (this.tracked()?.psStoreUrl ?? null);
   });
+
+  /** On PS4 or PS5 (IGDB's platforms, or your copy's while they load): the store has a price. */
+  private readonly onPlayStation = computed(() => {
+    const ids = this.details.data()?.platforms?.map((p) => p.id) ?? this.tracked()?.platforms ?? [];
+    return ids.some((id) => id === platformIgdbId('ps5') || id === platformIgdbId('ps4'));
+  });
+  /** Its Greek PS Store price and history. Asked on its own: if it fails, nothing shows. */
+  private readonly priceQuery = injectQuery(() => ({
+    queryKey: ['ps-price', this.gameId()],
+    queryFn: () => this.psPriceService.price(this.gameId()),
+    enabled: Number.isInteger(this.gameId()) && !this.preview() && this.onPlayStation(),
+    staleTime: 60 * 60_000,
+    retry: false,
+  }));
+  /** Whether the PlayStation account has PS Plus: false greys the Plus prices (unknown counts as yes). */
+  protected readonly hasPlus = computed(() => this.library.settings().psn?.plus);
+  /** The header's price: what you'd pay, null when there's none to show. */
+  protected readonly priceTag = computed(() => priceTag(this.priceQuery.data(), this.hasPlus()));
+  protected readonly saleLines = computed(() => saleLines(this.priceQuery.data()));
+  protected readonly historyRows = computed(() => historyRows(this.priceQuery.data()));
+  protected readonly priceCurrent = computed(() => this.priceQuery.data()?.current ?? null);
+  /** The price panel under the header; folded on every visit. */
+  protected readonly priceOpen = signal(false);
   /**
    * Keeps the logo's room while IGDB's details load, for a library game on PlayStation whose copy
    * doesn't have the store page yet (stored before it was copied), so the name doesn't jump up.
@@ -868,6 +896,7 @@ export class GamePage {
   protected readonly maxPlaying = MAX_PLAYING;
   protected readonly coverUrl = coverUrl;
   protected readonly formatPlaytime = formatPlaytime;
+  protected readonly euros = euros;
   protected readonly playstationLogo = PLAYSTATION;
 
   private readonly browse = inject(BrowseService);
@@ -910,6 +939,7 @@ export class GamePage {
       this.gameId();
       this.opened.set(new Set());
       this.openEditions.set(new Set());
+      this.priceOpen.set(false);
       this.playingVideo.set(null);
     });
 
