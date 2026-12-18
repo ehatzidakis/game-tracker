@@ -1,5 +1,7 @@
+import type { Firestore } from 'firebase-admin/firestore';
 import type { PlaystationData, PsnLink, TrackedGame } from '../../../api/_lib/models.js';
 import type { PsnGame, PsnMatch } from '../../../api/_lib/psn-match.js';
+import { savePlus } from '../../../api/_lib/psn.js';
 import {
   listsForPlatform,
   pickTrophyList,
@@ -613,5 +615,40 @@ describe('withPlus', () => {
 
   it('flips true to false', () => {
     expect(withPlus({ ...link, plus: true }, false)).toEqual({ ...link, plus: false });
+  });
+});
+
+describe('savePlus', () => {
+  const stored = (psn: Record<string, unknown> | undefined) => {
+    const writes: Record<string, unknown>[] = [];
+    const ref = {};
+    const db = {
+      collection: () => ({ doc: () => ref }),
+      runTransaction: async (fn: (tx: unknown) => Promise<void>) =>
+        fn({
+          get: async () => ({ data: () => (psn ? { psn } : {}) }),
+          update: (_ref: unknown, fields: Record<string, unknown>) => writes.push(fields),
+        }),
+    } as unknown as Firestore;
+    return { db, writes };
+  };
+  const psn = { onlineId: 'A', accountId: '1', games: true, trophies: true, linkedAt: 1 };
+
+  it('writes only psn.plus for the same account', async () => {
+    const { db, writes } = stored({ ...psn, plus: false });
+    await savePlus(db, 'u', '1', true);
+    expect(writes).toEqual([{ 'psn.plus': true }]);
+  });
+
+  it('writes nothing when another account is linked now', async () => {
+    const { db, writes } = stored({ ...psn, accountId: '2' });
+    await savePlus(db, 'u', '1', true);
+    expect(writes).toEqual([]);
+  });
+
+  it('writes nothing when the value is unchanged', async () => {
+    const { db, writes } = stored({ ...psn, plus: true });
+    await savePlus(db, 'u', '1', true);
+    expect(writes).toEqual([]);
   });
 });
