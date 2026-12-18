@@ -683,6 +683,63 @@
     </section>
   }
 
+  @if (editions().length) {
+    <section aria-label="Editions">
+      <h2 class="group-header">
+        <button
+          type="button"
+          class="flex w-full items-center justify-between gap-3 text-left uppercase active:opacity-60"
+          [attr.aria-expanded]="isOpen('editions')"
+          (click)="toggleOpen('editions')"
+        >
+          Editions · {{ editions().length }}
+          <!-- Rotates the wrapper: the icon component manages its own classes. -->
+          <span
+            class="shrink-0 transition-transform duration-200"
+            [class.rotate-90]="isOpen('editions')"
+            aria-hidden="true"
+          >
+            <svg lucideChevronRight [size]="16" [strokeWidth]="2.5" class="block"></svg>
+          </span>
+        </button>
+      </h2>
+      @if (isOpen('editions')) {
+        <!-- Each edition by name; one with a description opens to what it includes. Rows are the
+             group's own children, so the lines between them show. -->
+        <div class="grouped">
+          @for (e of editions(); track e.id) {
+            @if (e.summary) {
+              <button
+                type="button"
+                class="row"
+                [attr.aria-expanded]="isEditionOpen(e.id)"
+                (click)="toggleEdition(e.id)"
+              >
+                <span class="min-w-0 flex-1">{{ e.name }}</span>
+                <span
+                  class="shrink-0 text-faint transition-transform duration-200"
+                  [class.rotate-90]="isEditionOpen(e.id)"
+                  aria-hidden="true"
+                >
+                  <svg lucideChevronRight [size]="16" [strokeWidth]="2.5" class="block"></svg>
+                </span>
+              </button>
+              @if (isEditionOpen(e.id)) {
+                <!-- Bound, not interpolated: its line breaks are kept, so no stray ones around it. -->
+                <p
+                  class="-mt-1 px-4 pb-3 text-[15px] leading-5 whitespace-pre-line text-muted"
+                  [textContent]="e.summary"
+                ></p>
+              }
+            } @else {
+              <div class="row">{{ e.name }}</div>
+            }
+          }
+        </div>
+      }
+    </section>
+  }
+
   @if (links().length) {
     <section aria-label="Links">
       <h2 class="group-header">

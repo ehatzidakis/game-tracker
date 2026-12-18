@@ -604,6 +604,28 @@ export class GamePage {
   });
   protected readonly awardIconUrl = awardIconUrl;
   /** Asked for apart from the details: if that fails, the page just shows no awards. */
+  /** Its editions (Deluxe, Collector's…), each opening to what it includes; most games have none. */
+  private readonly editionsQuery = injectQuery(() => ({
+    queryKey: ['igdb-game-editions', this.gameId()],
+    queryFn: () => this.igdb.editionsOf(this.gameId()),
+    staleTime: 60 * 60_000,
+    retry: false,
+  }));
+  protected readonly editions = computed(() => this.editionsQuery.data() ?? []);
+  /** The editions opened on this visit. */
+  private readonly openEditions = signal<ReadonlySet<number>>(new Set());
+  protected isEditionOpen(id: number): boolean {
+    return this.openEditions().has(id);
+  }
+  protected toggleEdition(id: number): void {
+    this.openEditions.update((open) => {
+      const next = new Set(open);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
   private readonly awardsQuery = injectQuery(() => ({
     queryKey: ['igdb-game-awards', this.gameId()],
     queryFn: () => this.igdb.awardsOfGame(this.gameId()),
@@ -775,7 +797,10 @@ export class GamePage {
     { key: 'remakes', title: 'Remakes and remasters' },
     { key: 'mine', title: 'In my library' },
   ];
-  /** Screenshots, Videos, Details and Links start folded on every game; tap the heading to open. */
+  /**
+   * Screenshots, Videos, Details, Editions and Links start folded on every game; tap the heading
+   * to open.
+   */
   private readonly opened = signal<ReadonlySet<string>>(new Set());
   protected isOpen(section: string): boolean {
     return this.opened().has(section);
@@ -965,6 +990,14 @@ export class GamePage {
         queryKey: ['igdb-game-events', id],
         queryFn: () => this.igdb.eventsOf(id),
         staleTime: 6 * 60 * 60_000,
+      })
+      .catch(() => undefined);
+    void this.queryClient
+      .prefetchQuery({
+        queryKey: ['igdb-game-editions', id],
+        queryFn: () => this.igdb.editionsOf(id),
+        staleTime: 60 * 60_000,
+        retry: false,
       })
       .catch(() => undefined);
     void this.queryClient

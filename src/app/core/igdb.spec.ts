@@ -39,6 +39,8 @@ import {
   gameAwards,
   eventAwards,
   buildGameAwardsQuery,
+  buildEditionsQuery,
+  editionsFrom,
   buildEventAwardsQuery,
   buildEventAwardEntriesQuery,
   ceremonyOfEntries,
@@ -998,6 +1000,39 @@ describe('the consoles with prices', () => {
     );
     // Switch 2, PS5, Series X|S, Switch, PS4, Xbox One, Wii U, PS3, Wii, Xbox 360.
     expect(all.map((r) => r.id)).toEqual([508, 167, 169, 130, 48, 49, 41, 9, 5, 12]);
+  });
+});
+
+describe('editions', () => {
+  it('asks for a game’s editions', () => {
+    expect(buildEditionsQuery(119133)).toBe(
+      'fields name, version_title, summary, first_release_date; where version_parent = 119133; limit 50;',
+    );
+  });
+
+  it('names editions by their edition title, oldest first, undated last', () => {
+    expect(
+      editionsFrom([
+        {
+          id: 3,
+          name: 'Elden Ring: Deluxe Edition',
+          version_title: 'Deluxe Edition',
+          first_release_date: 200,
+        },
+        { id: 2, name: 'Elden Ring Undated' },
+        {
+          id: 1,
+          name: 'Elden Ring: Launch Edition',
+          version_title: 'Launch Edition',
+          summary: 'It includes: a SteelBook',
+          first_release_date: 100,
+        },
+      ]),
+    ).toEqual([
+      { id: 1, name: 'Launch Edition', summary: 'It includes: a SteelBook' },
+      { id: 3, name: 'Deluxe Edition', summary: null },
+      { id: 2, name: 'Elden Ring Undated', summary: null },
+    ]);
   });
 });
 

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query-experimental';
 import { DEFAULT_SETTINGS, type TrackedGame } from '../../../../api/_lib/models.js';
-import { IgdbService, type EventSummary, type GameDetails } from '../../core/igdb';
+import { IgdbService, type Edition, type EventSummary, type GameDetails } from '../../core/igdb';
 import { OpenCriticService } from '../../core/opencritic';
 import type { OpenCriticScore } from '../../../../api/_lib/opencritic-match.js';
 import { LibraryService } from '../../core/library.service';
@@ -139,6 +139,8 @@ async function render(
   preview = false,
   /** IGDB's details arrive when this settles (at once by default). */
   igdbLoaded: Promise<unknown> = Promise.resolve(),
+  /** Its editions (none by default). */
+  editions: Edition[] = [],
 ) {
   const games = signal(game ? [game, ...others] : others);
   const settings = signal(DEFAULT_SETTINGS);
@@ -157,6 +159,7 @@ async function render(
           },
           eventsOf: async () => shownAt,
           awardsOfGame: awards,
+          editionsOf: async () => editions,
         },
       },
       {
@@ -516,6 +519,54 @@ describe('GamePage', () => {
   it('keeps no room once IGDB says there’s no store page', async () => {
     const { el } = await render(tracked({}));
     expect(el.querySelector('header div.size-9[aria-hidden="true"]')).toBeNull();
+  });
+
+  it('shows no Editions section for a game without editions', async () => {
+    const { el } = await render(tracked({}));
+    expect(el.querySelector('section[aria-label="Editions"]')).toBeNull();
+  });
+
+  it('lists editions folded, and opens one to show what it includes', async () => {
+    const editions: Edition[] = [
+      { id: 1, name: 'Deluxe Edition', summary: 'Includes the base game\n• The expansion' },
+      { id: 2, name: 'Launch Edition', summary: null },
+    ];
+    const { el, fixture } = await render(
+      tracked({}),
+      details,
+      NO_OPENCRITIC,
+      [],
+      [],
+      {},
+      undefined,
+      false,
+      Promise.resolve(),
+      editions,
+    );
+    const section = el.querySelector('section[aria-label="Editions"]')!;
+    const heading = section.querySelector('h2 button') as HTMLButtonElement;
+    expect(heading.textContent!.replace(/\s+/g, ' ').trim()).toBe('Editions · 2');
+    expect(section.querySelectorAll('.row')).toHaveLength(0);
+
+    heading.click();
+    fixture.detectChanges();
+    const rows = [...section.querySelectorAll('.grouped > .row')];
+    expect(rows.map((r) => r.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+      'Deluxe Edition',
+      'Launch Edition',
+    ]);
+    const open = rows[0] as HTMLButtonElement;
+    expect(open.tagName).toBe('BUTTON');
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    expect(rows[1].tagName).not.toBe('BUTTON');
+
+    open.click();
+    fixture.detectChanges();
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    // Exactly the description: its line breaks are kept, so no stray ones around it.
+    expect(section.querySelector('.grouped > p')!.textContent).toBe(
+      'Includes the base game\n• The expansion',
+    );
   });
 
   it('shows no PlayStation Store logo for a game without a store page', async () => {

@@ -1710,6 +1710,37 @@ export function buildDetailsQuery(id: number): string {
  * A game's award entries, asked for on their own: if IGDB rejects these fields, only the awards
  * are missing, not the whole page.
  */
+/** One edition of a game (Deluxe, Collector's…): its edition name and what it includes. */
+export interface Edition {
+  id: number;
+  name: string;
+  summary: string | null;
+}
+
+/** A game's editions: IGDB lists each as its own game whose version_parent is the main game. */
+export function buildEditionsQuery(id: number): string {
+  return `fields name, version_title, summary, first_release_date; where version_parent = ${Math.trunc(id)}; limit 50;`;
+}
+
+/** Each edition by its edition title (else its name), oldest first, undated last, then by name. */
+export function editionsFrom(
+  games: {
+    id: number;
+    name: string;
+    version_title?: string;
+    summary?: string;
+    first_release_date?: number;
+  }[],
+): Edition[] {
+  return [...games]
+    .sort(
+      (a, b) =>
+        (a.first_release_date ?? Infinity) - (b.first_release_date ?? Infinity) ||
+        a.name.localeCompare(b.name),
+    )
+    .map((g) => ({ id: g.id, name: g.version_title || g.name, summary: g.summary || null }));
+}
+
 export function buildGameAwardsQuery(id: number): string {
   return [
     'fields award_entries.winner, award_entries.award_category.name,',
@@ -2030,6 +2061,13 @@ export class IgdbService {
   }
 
   /** A game's award entries (none when IGDB has none). */
+  /** A game's editions, for the game page's Editions section. */
+  async editionsOf(id: number): Promise<Edition[]> {
+    return editionsFrom(
+      await this.query<Parameters<typeof editionsFrom>[0]>('games', buildEditionsQuery(id)),
+    );
+  }
+
   async awardsOfGame(id: number): Promise<Pick<GameDetails, 'award_entries'>> {
     const games = await this.query<GameDetails[]>('games', buildGameAwardsQuery(id));
     return games[0] ?? {};
