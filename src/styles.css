@@ -41,8 +41,9 @@
 /*
  * Themes, chosen in Settings → Theme (core/ground.ts) and kept on this device. Black is the
  * @theme values above, and Slate is as plain; the rest are gradients (--theme-image) that fill the
- * whole screen behind everything, drawn by .wall-img below. They start black at the very top and
- * the colour grows from there (the game screen's strip is the page colour: see .ios-strip). Each has its own lists, sheets, tab bar and accent: colour only, no glowing outlines,
+ * whole screen behind everything, drawn by .wall-img below. They start in the page colour at the
+ * very top, to meet the iPhone's status bar (the home-screen app paints it in <html>'s background,
+ * the page colour), and the theme's colour grows from there. Each has its own lists, sheets, tab bar and accent: colour only, no glowing outlines,
  * nothing borrowed from a console's interface. Text keeps 4.5:1 or more everywhere, also straight
  * on the gradient's brightest part.
  *
@@ -90,7 +91,12 @@
   --tab-line: rgb(255 151 219 / 0.22);
   --tab-pill: rgb(255 143 216 / 0.16);
   --theme-image:
-    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    linear-gradient(
+      var(--color-ground),
+      color-mix(in srgb, var(--color-ground) 72%, transparent) 2%,
+      color-mix(in srgb, var(--color-ground) 30%, transparent) 7%,
+      transparent 14%
+    ),
     radial-gradient(95% 42% at 100% 14%, rgb(96 32 170 / 0.75), transparent),
     radial-gradient(110% 46% at 0% 100%, rgb(168 18 118 / 0.62), transparent),
     radial-gradient(90% 40% at 100% 62%, rgb(58 40 160 / 0.55), transparent),
@@ -115,7 +121,12 @@
   --tab-line: rgb(111 224 255 / 0.22);
   --tab-pill: rgb(95 220 255 / 0.16);
   --theme-image:
-    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    linear-gradient(
+      var(--color-ground),
+      color-mix(in srgb, var(--color-ground) 72%, transparent) 2%,
+      color-mix(in srgb, var(--color-ground) 30%, transparent) 7%,
+      transparent 14%
+    ),
     radial-gradient(100% 26% at 50% 104%, rgb(226 92 30 / 0.3), transparent),
     radial-gradient(140% 44% at 50% 100%, rgb(166 20 118 / 0.5), transparent),
     radial-gradient(90% 40% at 0% 22%, rgb(44 44 160 / 0.6), transparent),
@@ -140,7 +151,12 @@
   --tab-line: rgb(199 183 255 / 0.22);
   --tab-pill: rgb(195 178 255 / 0.16);
   --theme-image:
-    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    linear-gradient(
+      var(--color-ground),
+      color-mix(in srgb, var(--color-ground) 72%, transparent) 2%,
+      color-mix(in srgb, var(--color-ground) 30%, transparent) 7%,
+      transparent 14%
+    ),
     radial-gradient(85% 38% at 0% 20%, rgb(14 88 200 / 0.6), transparent),
     radial-gradient(95% 42% at 100% 52%, rgb(104 34 196 / 0.6), transparent),
     radial-gradient(110% 40% at 0% 100%, rgb(10 110 170 / 0.55), transparent),
@@ -165,7 +181,12 @@
   --tab-line: rgb(127 223 255 / 0.22);
   --tab-pill: rgb(116 220 255 / 0.16);
   --theme-image:
-    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    linear-gradient(
+      var(--color-ground),
+      color-mix(in srgb, var(--color-ground) 72%, transparent) 2%,
+      color-mix(in srgb, var(--color-ground) 30%, transparent) 7%,
+      transparent 14%
+    ),
     radial-gradient(100% 40% at 100% 16%, rgb(16 96 150 / 0.65), transparent),
     radial-gradient(130% 50% at 30% 100%, rgb(8 116 142 / 0.56), transparent),
     radial-gradient(80% 34% at 0% 50%, rgb(30 60 130 / 0.5), transparent),
@@ -190,7 +211,12 @@
   --tab-line: rgb(151 255 108 / 0.22);
   --tab-pill: rgb(141 255 94 / 0.16);
   --theme-image:
-    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    linear-gradient(
+      var(--color-ground),
+      color-mix(in srgb, var(--color-ground) 72%, transparent) 2%,
+      color-mix(in srgb, var(--color-ground) 30%, transparent) 7%,
+      transparent 14%
+    ),
     radial-gradient(100% 38% at 0% 18%, rgb(26 104 40 / 0.6), transparent),
     radial-gradient(120% 48% at 100% 100%, rgb(62 130 10 / 0.54), transparent),
     radial-gradient(80% 34% at 100% 56%, rgb(4 92 84 / 0.5), transparent),
@@ -215,7 +241,12 @@
   --tab-line: rgb(255 185 127 / 0.22);
   --tab-pill: rgb(255 180 118 / 0.16);
   --theme-image:
-    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    linear-gradient(
+      var(--color-ground),
+      color-mix(in srgb, var(--color-ground) 72%, transparent) 2%,
+      color-mix(in srgb, var(--color-ground) 30%, transparent) 7%,
+      transparent 14%
+    ),
     radial-gradient(110% 30% at 50% 104%, rgb(220 92 10 / 0.34), transparent),
     radial-gradient(130% 52% at 30% 100%, rgb(170 18 18 / 0.56), transparent),
     radial-gradient(90% 38% at 100% 18%, rgb(130 18 34 / 0.65), transparent),
@@ -240,7 +271,12 @@
   --tab-line: rgb(255 211 105 / 0.22);
   --tab-pill: rgb(255 207 92 / 0.16);
   --theme-image:
-    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    linear-gradient(
+      var(--color-ground),
+      color-mix(in srgb, var(--color-ground) 72%, transparent) 2%,
+      color-mix(in srgb, var(--color-ground) 30%, transparent) 7%,
+      transparent 14%
+    ),
     radial-gradient(100% 40% at 100% 16%, rgb(120 84 10 / 0.65), transparent),
     radial-gradient(130% 48% at 20% 100%, rgb(156 92 8 / 0.62), transparent),
     radial-gradient(80% 34% at 0% 54%, rgb(110 40 16 / 0.5), transparent),
@@ -265,7 +301,12 @@
   --tab-line: rgb(164 200 255 / 0.22);
   --tab-pill: rgb(156 194 255 / 0.16);
   --theme-image:
-    linear-gradient(#000, rgb(0 0 0 / 0.72) 2%, rgb(0 0 0 / 0.3) 7%, rgb(0 0 0 / 0) 14%),
+    linear-gradient(
+      var(--color-ground),
+      color-mix(in srgb, var(--color-ground) 72%, transparent) 2%,
+      color-mix(in srgb, var(--color-ground) 30%, transparent) 7%,
+      transparent 14%
+    ),
     radial-gradient(85% 36% at 0% 18%, rgb(170 16 52 / 0.65), transparent),
     radial-gradient(90% 38% at 100% 34%, rgb(126 24 160 / 0.58), transparent),
     radial-gradient(90% 38% at 0% 62%, rgb(22 60 190 / 0.6), transparent),
@@ -961,9 +1002,9 @@ app-event-art:has(+ .cover-bottom .foot-name) app-event-icon > svg {
   margin-inline: auto;
   max-width: 28rem;
 }
-/* The game screen's artwork starts right under the strip, so there the theme's or wallpaper's
-   black top showed as a bar between the status bar and the art: the home-screen app paints the
-   status bar in the page colour (<html>'s background), not black. While the art is under it, the
+/* The game screen's artwork starts right under the strip, so there a wallpaper's top (and, until
+   2026-12-18, a theme's black top) showed as a bar between the status bar and the art: the
+   home-screen app paints the status bar in the page colour (<html>'s background), not black. While the art is under it, the
    strip is that plain colour, so it runs on from the status bar; once the top bar's fade shows
    (.top-fade.is-shown, with the title, after the art has scrolled away), it matches that again. */
 :root:has(.wall-layer.on-hero):not(:has(.top-fade.is-shown)) .ios-strip .wall-img {

@@ -40,12 +40,12 @@ describe('the theme', () => {
     expect(metaColour()).toBe('#16181c');
   });
 
-  it('turns the gradient on, with the status bar black like the gradient’s top', () => {
+  it('turns the gradient on, with the status bar in the page colour like the gradient’s top', () => {
     applyGround('frost');
     expect(root.dataset['ground']).toBe('frost');
     expect(root.dataset['gradient']).toBeDefined();
-    expect(metaColour()).toBe('#000000');
-    for (const g of GROUNDS.filter((o) => o.peak)) expect(themeColour(g)).toBe('#000000');
+    expect(metaColour()).toBe('#06111c');
+    for (const g of GROUNDS.filter((o) => o.peak)) expect(themeColour(g)).toBe(g.ground);
   });
 
   it('goes back to the tokens’ own values for Black', () => {

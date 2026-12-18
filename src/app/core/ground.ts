@@ -109,9 +109,12 @@ export const GROUNDS: readonly GroundOption[] = [
 /** Where the choice is kept; index.html reads the same key before the app starts (no flash). */
 export const GROUND_KEY = 'ground';
 
-/** The browser's theme colour (the status bar on Android): the same as the top of the screen. */
+/**
+ * The browser's theme colour (the status bar on Android): the same as the top of the screen, which
+ * is the page colour in every theme (the gradients start in it too).
+ */
 export function themeColour(option: GroundOption): string {
-  return option.peak ? '#000000' : option.ground;
+  return option.ground;
 }
 
 /** Sets the palette on <html> and the browser's theme colour to match. */

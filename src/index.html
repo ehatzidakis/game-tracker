@@ -17,19 +17,30 @@
         var g = localStorage.getItem('ground');
         // Graphite became Slate (2026-11-23): phones that chose it keep it.
         if (g === 'graphite') localStorage.setItem('ground', (g = 'slate'));
-        // The gradient themes. Charcoal and Midnight are gone (2026-11-30): they open as Black.
-        var gradients = 'arcade synthwave plasma frost toxic inferno treasure rgb'.split(' ');
+        // Each theme's page colour (core/ground.ts), also the browser's theme colour: the
+        // gradient themes start in it at the top. Charcoal and Midnight are gone (2026-11-30):
+        // they open as Black.
+        var grounds = {
+          slate: '#16181c',
+          arcade: '#120a1f',
+          synthwave: '#0f0a26',
+          plasma: '#0a0b24',
+          frost: '#06111c',
+          toxic: '#07110a',
+          inferno: '#150706',
+          treasure: '#120d05',
+          rgb: '#0c0c12',
+        };
         var root = document.documentElement;
-        if (g === 'slate') {
+        if (grounds.hasOwnProperty(g)) {
           root.dataset.ground = g;
-          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#16181c');
-        } else if (gradients.indexOf(g) >= 0) {
-          root.dataset.ground = g;
-          root.dataset.gradient = '';
+          if (g !== 'slate') root.dataset.gradient = '';
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', grounds[g]);
         }
       } catch (e) {}
     </script>
-    <!-- Home-screen app on iPhone: a solid black status bar, with the app starting below it.
+    <!-- Home-screen app on iPhone: a solid status bar (iOS paints it in the page colour, <html>'s
+         background), with the app starting below it.
          black-translucent (drawing under the status bar) made iOS 26 size the app 47pt short. -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
