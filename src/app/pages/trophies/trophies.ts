@@ -73,6 +73,8 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
   template: `
     <!-- The game's cover beside its totals (as on its Trophies card), in place of a title: the
          top bar says "Trophies" once you scroll. -->
+    <!-- Screen readers still get the page's title and the game's name. -->
+    <h1 class="sr-only">Trophies{{ game() ? ', ' + game()!.name : '' }}</h1>
     @if (summary(); as tr) {
       <section class="grouped flex items-center gap-4 p-3" aria-label="Trophies earned">
         <app-cover

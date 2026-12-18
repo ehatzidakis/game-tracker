@@ -179,7 +179,10 @@ describe('TrophiesPage', () => {
 
   it('shows the cover beside the totals instead of a title', async () => {
     const { el } = await render(1);
-    expect(el.querySelector('h1')).toBeNull();
+    // Only screen readers get a title: the cover says which game it is.
+    const title = el.querySelector('h1');
+    expect(title?.classList).toContain('sr-only');
+    expect(title?.textContent?.trim()).toBe('Trophies, Resident Evil Village');
     const card = el.querySelector('section[aria-label="Trophies earned"]')!;
     expect(card.querySelector('app-cover img')?.getAttribute('src')).toContain('co1');
     expect(card.textContent).toContain('50%');
