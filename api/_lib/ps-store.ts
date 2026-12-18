@@ -1,0 +1,193 @@
+/**
+ * Reads a game's price out of a PlayStation Store concept page. The page
+ * embeds its data as an Apollo cache spread over many JSON script blobs; this
+ * module merges them and picks the edition and its prices. Pure: no network.
+ */
+
+export interface StoreOffer {
+  base: number;
+  final: number;
+  discount: string | null;
+  endsAt: number | null;
+}
+
+export interface StorePrice {
+  conceptId: string;
+  productId: string;
+  /** The product's name, as the store writes it. */
+  edition: string;
+  free: boolean;
+  /** What everyone pays (ADD_TO_CART, APPLICABLE). */
+  price: StoreOffer | null;
+  /** The PS Plus price, only when lower than `price.final`. */
+  plusPrice: StoreOffer | null;
+  /** From `history.launchPrice`. */
+  launch: { price: number; at: number } | null;
+  /** From `history.lowestRecentPrice`, in cents. */
+  lowest30: number | null;
+}
+
+interface Ref {
+  __ref: string;
+}
+interface StorePriceBlock {
+  basePriceValue?: number;
+  discountedValue?: number;
+  displayDiscountText?: string | null;
+  serviceBranding?: string[];
+  endTime?: string | null;
+  applicability?: string;
+  isFree?: boolean;
+  history?: {
+    launchPrice?: { price?: string; startDate?: string } | null;
+    lowestRecentPrice?: string | null;
+  } | null;
+}
+interface Entry {
+  id?: string;
+  name?: string;
+  defaultProduct?: Ref;
+  products?: Ref[];
+  webctas?: unknown[];
+  price?: StorePriceBlock | null;
+}
+type Cache = Record<string, Entry>;
+
+/** A name with platform tags, trademark signs, case and punctuation removed. */
+export function normaliseStoreName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[™®©]/g, '')
+    .replace(/\b(ps4|ps5|playstation ?[45])\b/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/** "€69.99" gives 6999; it also finds the amount inside a sentence. */
+export function moneyToCents(text: string): number | null {
+  const found = /€\s*(\d[\d,]*(?:\.\d+)?)/.exec(text);
+  if (!found) return null;
+  const euros = Number(found[1].replace(/,/g, ''));
+  return Number.isFinite(euros) ? Math.round(euros * 100) : null;
+}
+
+export function storeIdsOf(url: string): { conceptId: string } | { productId: string } | null {
+  const found = /^https?:\/\/store\.playstation\.com\/[^/]+\/(concept|product)\/([^/?#]+)/.exec(
+    url,
+  );
+  if (!found) return null;
+  return found[1] === 'concept' ? { conceptId: found[2] } : { productId: found[2] };
+}
+
+/** Every embedded JSON blob's Apollo cache, merged key by key. */
+function mergedCache(html: string): Cache {
+  const cache: Cache = {};
+  for (const blob of html.matchAll(
+    /<script[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/g,
+  )) {
+    let parsed: { cache?: Cache } | null;
+    try {
+      parsed = JSON.parse(blob[1]) as { cache?: Cache } | null;
+    } catch {
+      continue;
+    }
+    if (!parsed?.cache || typeof parsed.cache !== 'object') continue;
+    for (const [key, entry] of Object.entries(parsed.cache)) {
+      if (entry && typeof entry === 'object') cache[key] = { ...cache[key], ...entry };
+    }
+  }
+  return cache;
+}
+
+function refOf(value: unknown): string | null {
+  const ref = (value as Ref | null | undefined)?.__ref;
+  return typeof ref === 'string' ? ref : null;
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function offerOf(block: StorePriceBlock): StoreOffer | null {
+  if (!isNumber(block.basePriceValue) || !isNumber(block.discountedValue)) return null;
+  const ends = Number(block.endTime);
+  return {
+    base: block.basePriceValue,
+    final: block.discountedValue,
+    discount:
+      block.discountedValue < block.basePriceValue ? (block.displayDiscountText ?? null) : null,
+    endsAt: block.endTime && Number.isFinite(ends) ? ends : null,
+  };
+}
+
+/** The priced CTAs of a product. Its own `webctas` can be inline copies without a price, so the cache is searched by id too. */
+function pricesOf(cache: Cache, productId: string, product: Entry): StorePriceBlock[] {
+  const keys = new Set<string>();
+  for (const cta of product.webctas ?? []) {
+    const ref = refOf(cta);
+    if (ref) keys.add(ref);
+  }
+  for (const key of Object.keys(cache)) {
+    if (key.startsWith('GameCTA:') && key.includes(`:${productId}-`)) keys.add(key);
+  }
+  const blocks: StorePriceBlock[] = [];
+  for (const key of keys) {
+    const price = cache[key]?.price;
+    if (price && typeof price === 'object') blocks.push(price);
+  }
+  return blocks;
+}
+
+export function parseConceptPage(html: string, gameName: string): StorePrice | null {
+  const cache = mergedCache(html);
+  const conceptKey = Object.keys(cache).find(
+    (key) => key.startsWith('Concept:') && cache[key].defaultProduct,
+  );
+  if (!conceptKey) return null;
+  const concept = cache[conceptKey];
+  const defaultKey = refOf(concept.defaultProduct);
+  if (!defaultKey || !cache[defaultKey]) return null;
+
+  const wanted = normaliseStoreName(gameName);
+  const candidates = (concept.products ?? [])
+    .map(refOf)
+    .filter((key): key is string => !!key && !!cache[key]);
+  const chosenKey =
+    candidates.find((key) => normaliseStoreName(cache[key].name ?? '') === wanted) ?? defaultKey;
+  const product = cache[chosenKey];
+  const productId = chosenKey.slice('Product:'.length);
+
+  const blocks = pricesOf(cache, productId, product);
+  const everyone = blocks.find(
+    (block) => block.applicability !== 'UPSELL' && offerOf(block) !== null,
+  );
+  const plus = blocks.find(
+    (block) =>
+      block.applicability === 'UPSELL' &&
+      block.serviceBranding?.includes('PS_PLUS') &&
+      offerOf(block) !== null,
+  );
+  const free = everyone?.isFree === true;
+  const price = free || !everyone ? null : offerOf(everyone);
+  const plusOffer = plus ? offerOf(plus) : null;
+  const plusPrice = plusOffer && (!price || plusOffer.final < price.final) ? plusOffer : null;
+  if (!free && !price && !plusPrice) return null;
+
+  const history = [plus, everyone].find((block) => block?.history)?.history;
+  const launchPrice = history?.launchPrice;
+  const launchCents = launchPrice?.price ? moneyToCents(launchPrice.price) : null;
+  const launchAt = launchPrice?.startDate ? Date.parse(launchPrice.startDate) : NaN;
+  return {
+    conceptId: concept.id ?? conceptKey.slice('Concept:'.length),
+    productId,
+    edition: product.name ?? '',
+    free,
+    price,
+    plusPrice,
+    launch:
+      launchCents !== null && Number.isFinite(launchAt)
+        ? { price: launchCents, at: launchAt }
+        : null,
+    lowest30: history?.lowestRecentPrice ? moneyToCents(history.lowestRecentPrice) : null,
+  };
+}
