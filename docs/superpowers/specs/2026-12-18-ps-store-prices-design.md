@@ -161,3 +161,14 @@ Mirrors OpenCritic scores (api/_lib/opencritic.ts):
 - Request headers for the store (a normal mobile browser User-Agent works; `--compressed`).
 - The ✚ mark's exact look, within DESIGN.md (Lucide icons).
 - How the queue batches requests per hourly run, within Vercel's function time.
+
+## Refined while planning
+
+- **Edition:** the concept's product whose name matches the game's (case, ™/® and platform
+  suffixes ignored), else the store's lead (`defaultProduct`). GTA V gets its own €39.99 edition, not
+  the lead GTA Online.
+- **Finding the store page:** IGDB's `external_games` for the PlayStation Store (source 36, its uid
+  is the concept id) comes first; Elden Ring has no website link but is there (10000333).
+- **Store button:** when a price record has a concept id, the button opens the Greek store page and
+  shows even when IGDB has no website link.
+- **Repeat drops:** one alert per recorded change; a sale that ends and comes back alerts again.
