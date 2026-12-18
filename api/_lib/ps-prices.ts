@@ -16,6 +16,9 @@ const PS5 = 167;
 /** IGDB `external_games` source for the PlayStation Store; its uid is the concept id. */
 const PS_STORE_SOURCE = 36;
 
+/** Every store request gives up after this long. */
+const FETCH_TIMEOUT_MS = 10_000;
+
 const USER_AGENT =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
@@ -32,8 +35,17 @@ interface IgdbStoreGame {
 }
 
 async function fetchPage(url: string): Promise<string | null> {
-  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-  return res.ok ? await res.text() : null;
+  // A store that hangs or fails reads like a page we couldn't read.
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': USER_AGENT },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    return res.ok ? await res.text() : null;
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
 }
 
 /** The concept id of a US product page: it sits in a CTA's `conceptId` ActionParam. */
@@ -146,7 +158,11 @@ export async function refreshPrice(
   return record;
 }
 
-/** The stored record, refreshed first when it's due. On any error: logged, the stored one returned. */
+/**
+ * The stored record, refreshed first when it's due. When the refresh fails the stored one is
+ * returned (logged), marked as checked now so a broken lookup isn't retried on every request.
+ * With nothing stored the error is thrown, so the caller can tell a failure from "not sold".
+ */
 export async function psPriceFor(
   db: Firestore,
   igdbId: number,
@@ -159,6 +175,15 @@ export async function psPriceFor(
     return await refreshPrice(db, igdbId, stored, now);
   } catch (error) {
     console.error(error);
-    return stored;
+    if (!stored) throw error;
+    const retried = {
+      ...stored,
+      checkedAt: now,
+      lookedUpAt: stored.conceptId ? stored.lookedUpAt : now,
+    };
+    await priceRef(db, igdbId)
+      .set(retried)
+      .catch((saveError: unknown) => console.error(saveError));
+    return retried;
   }
 }
