@@ -963,10 +963,10 @@ app-event-art:has(+ .cover-bottom .foot-name) app-event-icon > svg {
 }
 /* The game screen's artwork starts right under the strip, so there the theme's or wallpaper's
    black top showed as a bar between the status bar and the art: the home-screen app paints the
-   status bar in the page colour (<html>'s background), not black. Until you scroll, the strip is
-   that plain colour, so it runs on from the status bar; scrolled, it matches the top bar's fade
-   again. */
-:root:has(.wall-layer.on-hero):not(:has(main.is-scrolled)) .ios-strip .wall-img {
+   status bar in the page colour (<html>'s background), not black. While the art is under it, the
+   strip is that plain colour, so it runs on from the status bar; once the top bar's fade shows
+   (.top-fade.is-shown, with the title, after the art has scrolled away), it matches that again. */
+:root:has(.wall-layer.on-hero):not(:has(.top-fade.is-shown)) .ios-strip .wall-img {
   display: none;
 }
 
