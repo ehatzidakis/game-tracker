@@ -106,7 +106,7 @@ export async function psnAccessToken(
   db: Firestore,
   now = Date.now(),
 ): Promise<{ accessToken: string; refreshExpiresAt: number }> {
-  const npsso = process.env.PSN_NPSSO?.trim();
+  const npsso = process.env['PSN_NPSSO']?.trim();
   if (!npsso) throw new PsnAuthError('PSN_NPSSO is not set');
   const print = fingerprint(npsso);
 

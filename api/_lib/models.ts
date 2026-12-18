@@ -1,4 +1,5 @@
 import type { PlatformKey } from './platforms.js';
+import type { StorePrice } from './ps-store.js';
 
 export type Status = 'wishlist' | 'backlog' | 'shelved' | 'completed';
 export type Completion = 'main' | 'main_sides' | 'platinum';
@@ -495,3 +496,29 @@ export const DEFAULT_SETTINGS: UserSettings = {
   notifyDaysBefore: 1,
   defaultPlatform: 'ps5',
 };
+
+/** One moment of a game's PS Store price, in cents (what everyone pays, and the PS Plus price). */
+export interface PricePoint {
+  at: number;
+  /** Null: not for sale. */
+  final: number | null;
+  plusFinal: number | null;
+}
+
+/** psPrices/{igdbId}: a game's Greek PS Store price and how it has changed. Server only. */
+export interface PsPriceRecord {
+  igdbId: number;
+  conceptId: string | null;
+  foundBy: 'igdb' | 'website' | 'product' | 'search' | null;
+  /** When the concept was last looked for. */
+  lookedUpAt: number;
+  current: StorePrice | null;
+  /** Newest first. */
+  history: PricePoint[];
+  checkedAt: number;
+  /** The price before the changes not yet alerted; null: nothing pending. */
+  alertFrom: PricePoint | null;
+}
+
+/** What the game page gets. */
+export type PsPriceView = Pick<PsPriceRecord, 'conceptId' | 'current' | 'history'>;

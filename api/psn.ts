@@ -1,12 +1,32 @@
 // Links your PlayStation account: POST /api/psn { onlineId } with the Firebase ID token checks it
 // with PlayStation and saves it on users/{uid} (field "psn"). DELETE /api/psn unlinks it.
+// GET /api/psn?game=<igdbId> gives a game's Greek PS Store price and its history (a PsPriceView),
+// from the shared store, looked up again when it's a day old; with no concept, conceptId is null.
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { adminDb } from './_lib/admin.js';
 import { json, verifyUser } from './_lib/auth.js';
+import type { PsPriceView } from './_lib/models.js';
 import { linkPsnAccount, PSN_ONLINE_ID, psnLinkError } from './_lib/psn.js';
+import { psPriceFor } from './_lib/ps-prices.js';
 
 const LinkBody = z.object({ onlineId: z.string().trim().regex(PSN_ONLINE_ID) });
+
+export async function GET(request: Request): Promise<Response> {
+  if (!(await verifyUser(request))) return json({ error: 'Not signed in' }, 401);
+  const game = Number(new URL(request.url).searchParams.get('game'));
+  if (!Number.isInteger(game) || game <= 0) return json({ error: 'Bad request' }, 400);
+  try {
+    const record = await psPriceFor(adminDb(), game);
+    const view: PsPriceView = record
+      ? { conceptId: record.conceptId, current: record.current, history: record.history }
+      : { conceptId: null, current: null, history: [] };
+    return json(view);
+  } catch (error) {
+    console.error(error);
+    return json({ error: "Couldn't read the price" }, 502);
+  }
+}
 
 export async function POST(request: Request): Promise<Response> {
   const uid = await verifyUser(request);
