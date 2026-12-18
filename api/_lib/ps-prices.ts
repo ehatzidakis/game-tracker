@@ -21,6 +21,9 @@ const PS_STORE_SOURCE = 36;
 /** A refresh run stops starting new lookups after this long, to end inside the function's limit. */
 const LOOKUP_BUDGET_MS = 60_000;
 
+/** A check that failed is tried again after this long. */
+const RETRY_AFTER_FAILURE_MS = 3_600_000;
+
 /** Every store request gives up after this long. */
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -39,18 +42,25 @@ interface IgdbStoreGame {
   external_games?: { uid: string; external_game_source?: number }[];
 }
 
+/**
+ * A store page's HTML; null when the store says there's no such page. Throws when the store
+ * doesn't answer (a timeout, a network error, a 5xx or 429), so the last known price is kept.
+ */
 async function fetchPage(url: string): Promise<string | null> {
-  // A store that hangs or fails reads like a page we couldn't read.
+  let res: Response;
   try {
-    const res = await fetch(url, {
+    res = await fetch(url, {
       headers: { 'User-Agent': USER_AGENT },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
-    return res.ok ? await res.text() : null;
   } catch (error) {
-    console.error(error);
-    return null;
+    throw new Error(`PS Store unreachable: ${url}`, { cause: error });
   }
+  if (res.ok) return res.text();
+  if (res.status >= 500 || res.status === 429) {
+    throw new Error(`PS Store answered ${res.status}: ${url}`);
+  }
+  return null;
 }
 
 /** The concept id of a US product page: it sits in a CTA's `conceptId` ActionParam. */
@@ -147,7 +157,7 @@ export async function lookUpPrice(
   };
 }
 
-/** Looks the game up again and saves the record. Throws on a network or IGDB error. */
+/** Looks the game up again and saves the record. Throws when IGDB or the store doesn't answer. */
 export async function refreshPrice(
   db: Firestore,
   igdbId: number,
@@ -165,8 +175,9 @@ export async function refreshPrice(
 
 /**
  * The stored record, refreshed first when it's due. When the refresh fails the stored one is
- * returned (logged), marked as checked now so a broken lookup isn't retried on every request.
- * With nothing stored the error is thrown, so the caller can tell a failure from "not sold".
+ * returned as it was (logged), with `retryAt` an hour on so a broken lookup isn't retried on every
+ * request. With nothing stored the error is thrown and nothing is saved, so the next visit tries
+ * again and the caller can tell a failure from "not sold".
  */
 export async function psPriceFor(
   db: Firestore,
@@ -181,11 +192,7 @@ export async function psPriceFor(
   } catch (error) {
     console.error(error);
     if (!stored) throw error;
-    const retried = {
-      ...stored,
-      checkedAt: now,
-      lookedUpAt: stored.conceptId ? stored.lookedUpAt : now,
-    };
+    const retried = { ...stored, retryAt: now + RETRY_AFTER_FAILURE_MS };
     await priceRef(db, igdbId)
       .set(retried)
       .catch((saveError: unknown) => console.error(saveError));

@@ -90,29 +90,52 @@ describe('psPriceFor when the lookup goes wrong', () => {
     await expect(psPriceFor(db, 119133, now)).rejects.toThrow(/IGDB/);
   });
 
-  it('serves the stored record when the refresh fails, and does not retry at once', async () => {
+  it('serves the stored record when the refresh fails, and retries only after an hour', async () => {
     igdbStatus = 500;
     const { db, data } = fakeDb({ 'psPrices/119133': stored });
     const first = await psPriceFor(db, 119133, now);
     expect(first).toMatchObject({ current: stored.current, history: stored.history });
-    expect(first?.checkedAt).toBe(now);
-    expect((data.get('psPrices/119133') as PsPriceRecord).checkedAt).toBe(now);
+    expect(first?.retryAt).toBe(now + HOUR);
+    expect((data.get('psPrices/119133') as PsPriceRecord).retryAt).toBe(now + HOUR);
 
-    // The next call a minute later is fresh: no IGDB call, so even a recovered IGDB isn't asked.
+    // A minute later IGDB has recovered, but the record waits for its retry time.
     igdbStatus = 200;
-    const second = await psPriceFor(db, 119133, now + 60_000);
-    expect(second?.checkedAt).toBe(now);
+    storeFetch = async () => new Response('<html></html>', { status: 200 });
+    await psPriceFor(db, 119133, now + 60_000);
     expect(storeCalls).toBe(0);
+    await psPriceFor(db, 119133, now + HOUR);
+    expect(storeCalls).toBe(1);
   });
 
-  it('treats a store fetch that throws (a timeout) as an unreadable page', async () => {
+  it('keeps the last price when the store times out, and tries again within the hour', async () => {
     storeFetch = async () => {
       throw new DOMException('The operation timed out', 'TimeoutError');
     };
     const { db } = fakeDb({ 'psPrices/119133': stored });
     const record = await psPriceFor(db, 119133, now);
     expect(storeCalls).toBe(1);
-    // Nothing readable: no current price is shown, but the history stays.
+    expect(record?.current).toEqual(stored.current);
+    expect(record?.history).toEqual(stored.history);
+    expect(record?.retryAt).toBe(now + HOUR);
+  });
+
+  it('keeps the last price when the store answers with an error status', async () => {
+    storeFetch = async () => new Response('busy', { status: 503 });
+    const { db } = fakeDb({ 'psPrices/119133': stored });
+    const record = await psPriceFor(db, 119133, now);
+    expect(record?.current).toEqual(stored.current);
+  });
+
+  it('saves nothing for a first lookup the store does not answer, so the next visit tries again', async () => {
+    storeFetch = async () => new Response('busy', { status: 503 });
+    const { db, data } = fakeDb({});
+    await expect(psPriceFor(db, 119133, now)).rejects.toThrow(/PS Store/);
+    expect(data.has('psPrices/119133')).toBe(false);
+  });
+
+  it('shows no price when the page loads but carries none', async () => {
+    const { db } = fakeDb({ 'psPrices/119133': stored });
+    const record = await psPriceFor(db, 119133, now);
     expect(record?.current).toBeNull();
     expect(record?.history).toEqual(stored.history);
     expect(record?.checkedAt).toBe(now);

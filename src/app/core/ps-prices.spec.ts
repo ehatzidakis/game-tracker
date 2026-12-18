@@ -83,6 +83,25 @@ describe('isPriceStale', () => {
     expect(isPriceStale({ ...withConcept, checkedAt: now - 20 * HOUR }, now)).toBe(true);
   });
 
+  it('checks a page that showed no price again after 2 hours', () => {
+    const empty = recordPrice(null, 1, null, '10000333', 'igdb', now);
+    expect(isPriceStale({ ...empty, checkedAt: now - 1 * HOUR }, now)).toBe(false);
+    expect(isPriceStale({ ...empty, checkedAt: now - 2 * HOUR }, now)).toBe(true);
+  });
+
+  it('waits for retryAt after a failed check, then is due again', () => {
+    const failed = { ...withConcept, checkedAt: now - 30 * HOUR, retryAt: now + HOUR };
+    expect(isPriceStale(failed, now)).toBe(false);
+    expect(isPriceStale(failed, now + HOUR)).toBe(true);
+  });
+
+  it('drops retryAt once a check succeeds', () => {
+    const failed = { ...withConcept, retryAt: now + HOUR };
+    expect(
+      recordPrice(failed, 1, price(5999, null), '10000333', 'igdb', now).retryAt,
+    ).toBeUndefined();
+  });
+
   it('with no concept waits 7 days since the last lookup', () => {
     const none = recordPrice(null, 1, null, null, null, now - 6 * DAY);
     expect(isPriceStale({ ...none, lookedUpAt: now - 6 * DAY }, now)).toBe(false);

@@ -520,6 +520,8 @@ export interface PsPriceRecord {
   /** Newest first. */
   history: PricePoint[];
   checkedAt: number;
+  /** After a check that failed (the store or IGDB didn't answer): not checked again before this. */
+  retryAt?: number;
   /** The price before the changes not yet alerted; null: nothing pending. */
   alertFrom: PricePoint | null;
 }
