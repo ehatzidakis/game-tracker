@@ -572,6 +572,7 @@ describe('GamePage', () => {
   it('starts its editions closed again when the page comes back to the game', async () => {
     const editions: Edition[] = [
       { id: 1, name: 'Deluxe Edition', summary: 'Includes the base game' },
+      { id: 2, name: 'Launch Edition', summary: null },
     ];
     const { el, fixture } = await render(
       tracked({}),
@@ -606,6 +607,35 @@ describe('GamePage', () => {
       await fixture.whenStable();
     }
     expect(unfold().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('shows a lone edition already open, and still lets it close', async () => {
+    const editions: Edition[] = [
+      { id: 1, name: 'Deluxe Edition', summary: 'Includes the base game' },
+    ];
+    const { el, fixture } = await render(
+      tracked({}),
+      details,
+      NO_OPENCRITIC,
+      [],
+      [],
+      {},
+      undefined,
+      false,
+      Promise.resolve(),
+      editions,
+    );
+    const section = el.querySelector('section[aria-label="Editions"]')!;
+    (section.querySelector('h2 button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const row = section.querySelector('.grouped > .row') as HTMLButtonElement;
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+    expect(section.querySelector('.grouped > p')!.textContent).toBe('Includes the base game');
+
+    row.click();
+    fixture.detectChanges();
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+    expect(section.querySelector('.grouped > p')).toBeNull();
   });
 
   it('shows no Editions section when IGDB cannot list them', async () => {

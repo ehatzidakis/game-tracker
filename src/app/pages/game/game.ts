@@ -612,10 +612,11 @@ export class GamePage {
     retry: false,
   }));
   protected readonly editions = computed(() => this.editionsQuery.data() ?? []);
-  /** The editions opened on this visit. */
+  /** The editions tapped on this visit: each tap flips one from how it started. */
   private readonly openEditions = signal<ReadonlySet<number>>(new Set());
+  /** Folded at first, except a game's only edition, which starts open. */
   protected isEditionOpen(id: number): boolean {
-    return this.openEditions().has(id);
+    return this.openEditions().has(id) !== (this.editions().length === 1);
   }
   protected toggleEdition(id: number): void {
     this.openEditions.update((open) => {
