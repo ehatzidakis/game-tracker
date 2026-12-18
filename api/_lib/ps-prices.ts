@@ -158,11 +158,20 @@ async function searchAddOns(
   return addOnsFromSearch(reply);
 }
 
-/** The add-on's price from its Greek product page, only when the page is under `conceptId`. */
-async function addOnPage(productId: string, conceptId: string): Promise<StoreEditions | null> {
+/**
+ * The add-on's price from its Greek product page, only when the page is under `conceptId` (and,
+ * with `mustBeAddOn`, is an add-on: IGDB's link could name a full-game edition of the main game).
+ */
+async function addOnPage(
+  productId: string,
+  conceptId: string,
+  mustBeAddOn = false,
+): Promise<StoreEditions | null> {
   const html = await fetchPage(`${STORE_URL}/product/${productId}`);
   const found = html ? parseProductPage(html, productId) : null;
-  return found && found.conceptId === conceptId ? found : null;
+  if (!found || found.conceptId !== conceptId) return null;
+  if (mustBeAddOn && found.topCategory !== 'ADD_ON') return null;
+  return found;
 }
 
 /** IGDB's own EU link to the add-on (`EP…` product ids; the US `UP…` ids don't work here). */
@@ -188,7 +197,7 @@ async function findAddOn(
 ): Promise<{ productId: string; found: StoreEditions } | null> {
   const linked = igdbAddOnLink(game);
   if (linked) {
-    const found = await addOnPage(linked, conceptId);
+    const found = await addOnPage(linked, conceptId, true);
     if (found) return { productId: linked, found };
   }
   const terms = [game.name];
@@ -230,6 +239,8 @@ export async function lookUpPrice(
     conceptId: string;
     foundBy: PsPriceRecord['foundBy'];
     addOnId: string | null;
+    /** The main game's IGDB id when the record took the add-on path; null for a game. */
+    addOnOf: number | null;
   } | null,
   token: () => Promise<{ accessToken: string }>,
 ): Promise<PriceLookup> {
@@ -246,7 +257,10 @@ export async function lookUpPrice(
 
   const main =
     game.parent_game && ADD_ON_TYPES.includes(game.game_type ?? 0) ? game.parent_game : null;
-  const found = knownConcept ?? (await findConcept(main ?? game, token));
+  // A stored concept is only good for the same kind of game: IGDB may since have re-typed it, or
+  // given a DLC another main game, and the stored concept would then be the wrong one.
+  const known = knownConcept && knownConcept.addOnOf === (main?.id ?? null) ? knownConcept : null;
+  const found = known ?? (await findConcept(main ?? game, token));
   if (!main) {
     if (!found) return { supported: true, ...none };
     const html = await fetchPage(`${STORE_URL}/concept/${found.conceptId}`);
@@ -261,12 +275,13 @@ export async function lookUpPrice(
   }
 
   if (!found) return { supported: true, ...none, addOnOf: main.id };
-  const addOn = knownConcept?.addOnId
-    ? {
-        productId: knownConcept.addOnId,
-        found: await addOnPage(knownConcept.addOnId, found.conceptId),
-      }
-    : await findAddOn(game, main, found.conceptId, token);
+  // The stored add-on's page first; when it's gone (404, or no longer under the concept) the
+  // add-on is searched for again, and nothing found means "not found" rather than a dead link.
+  const stillThere = known?.addOnId ? await addOnPage(known.addOnId, found.conceptId) : null;
+  const addOn =
+    known?.addOnId && stillThere
+      ? { productId: known.addOnId, found: stillThere }
+      : await findAddOn(game, main, found.conceptId, token);
   return {
     supported: true,
     conceptId: found.conceptId,
@@ -285,7 +300,12 @@ export async function refreshPrice(
   now: number,
 ): Promise<PsPriceRecord> {
   const known = stored?.conceptId
-    ? { conceptId: stored.conceptId, foundBy: stored.foundBy, addOnId: stored.addOnId }
+    ? {
+        conceptId: stored.conceptId,
+        foundBy: stored.foundBy,
+        addOnId: stored.addOnId,
+        addOnOf: stored.addOnOf,
+      }
     : null;
   const looked = await lookUpPrice(igdbId, known, () => psnAccessToken(db, now));
   const record = recordPrice(
@@ -298,8 +318,15 @@ export async function refreshPrice(
     looked.addOnId,
     looked.addOnOf,
   );
-  // A concept or add-on search that came up empty counts as a lookup, so it isn't repeated for 7 days.
-  if (!known || (looked.addOnOf !== null && !known.addOnId)) record.lookedUpAt = now;
+  // A concept or add-on search that came up empty counts as a lookup, so it isn't repeated for 7
+  // days. Likewise a game IGDB has re-typed, and an add-on that has left the store.
+  if (
+    !known ||
+    looked.addOnOf !== known.addOnOf ||
+    (looked.addOnOf !== null && (!known.addOnId || looked.addOnId !== known.addOnId))
+  ) {
+    record.lookedUpAt = now;
+  }
   await priceRef(db, igdbId).set(record);
   return record;
 }

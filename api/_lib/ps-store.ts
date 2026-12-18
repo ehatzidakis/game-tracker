@@ -48,6 +48,8 @@ interface StorePriceBlock {
 interface Entry {
   id?: string;
   name?: string;
+  /** A product's kind: ADD_ON for DLC, else a full game or similar. */
+  topCategory?: string;
   defaultProduct?: Ref;
   concept?: Ref;
   products?: Ref[];
@@ -269,7 +271,10 @@ export function shortEditionName(edition: string, gameName: string): string {
 }
 
 /** One product's price as a one-edition StoreEditions, under the concept its page names. */
-export function parseProductPage(html: string, productId: string): StoreEditions | null {
+export function parseProductPage(
+  html: string,
+  productId: string,
+): (StoreEditions & { topCategory: string | null }) | null {
   const cache = mergedCache(html);
   const productKey = `Product:${productId}`;
   const product = cache[productKey];
@@ -291,7 +296,14 @@ export function parseProductPage(html: string, productId: string): StoreEditions
 
   const conceptId = conceptKey.slice('Concept:'.length);
   const edition = editionOf(cache, conceptId, productKey, product);
-  return edition ? { conceptId, defaultProductId: productId, editions: [edition] } : null;
+  return edition
+    ? {
+        conceptId,
+        defaultProductId: productId,
+        editions: [edition],
+        topCategory: product.topCategory ?? null,
+      }
+    : null;
 }
 
 export interface AddOnHit {

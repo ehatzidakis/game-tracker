@@ -302,6 +302,12 @@ describe('parseProductPage', () => {
     ]);
   });
 
+  it("reports the product's top category", () => {
+    expect(parseProductPage(page(lazarus), lazarusId)?.topCategory).toBe('ADD_ON');
+    const other = JSON.parse(JSON.stringify(lazarus).replace('"ADD_ON"', '"GAME"')) as unknown;
+    expect(parseProductPage(page(other), lazarusId)?.topCategory).toBe('GAME');
+  });
+
   it('finds nothing for a product the page does not hold', () =>
     expect(parseProductPage(page(lazarus), 'EP0000-XXXX00000_00-NOTHERE000000000')).toBeNull());
 

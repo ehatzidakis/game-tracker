@@ -487,6 +487,136 @@ describe('a DLC', () => {
     expect(requested).toEqual(['https://store.playstation.com/en-gr/concept/555']);
   });
 
+  describe("when IGDB's view of the game has changed since the record was saved", () => {
+    it('looks a former DLC up afresh on the game path, never pricing the main game', async () => {
+      igdb = dlc({ game_type: 4, external_games: [{ uid: '555', external_game_source: 36 }] });
+      const found = await lookUpPrice(
+        404917,
+        { conceptId: '10011556', foundBy: 'igdb', addOnId: LAZARUS_ID, addOnOf: 320137 },
+        noToken,
+      );
+      expect(found).toMatchObject({
+        conceptId: '555',
+        foundBy: 'igdb',
+        addOnId: null,
+        addOnOf: null,
+      });
+      expect(requested).toEqual(['https://store.playstation.com/en-gr/concept/555']);
+    });
+
+    it("looks a game that became a DLC up under its main game's concept", async () => {
+      const found = await lookUpPrice(
+        404917,
+        { conceptId: '555', foundBy: 'igdb', addOnId: null, addOnOf: null },
+        noToken,
+      );
+      expect(found).toMatchObject({
+        conceptId: '10011556',
+        addOnId: LAZARUS_ID,
+        addOnOf: 320137,
+      });
+      expect(found.editions?.editions[0].price?.final).toBe(999);
+    });
+
+    it('looks a DLC up afresh when its main game changed, and rests the 7 days from now', async () => {
+      const old: PsPriceRecord = {
+        ...stored,
+        igdbId: 404917,
+        conceptId: '777',
+        addOnId: null,
+        addOnOf: 111,
+        lookedUpAt: now - 8 * DAY,
+      };
+      const { db } = dlcDb({ 'psPrices/404917': old });
+      const record = (await psPriceFor(db, 404917, now))!;
+      expect(record).toMatchObject({ conceptId: '10011556', addOnId: LAZARUS_ID, addOnOf: 320137 });
+      expect(record.lookedUpAt).toBe(now);
+    });
+  });
+
+  describe("IGDB's EP link", () => {
+    const OTHER = 'EP9999-PPSA00000_00-FULLEDITION00000';
+    const withLink = () =>
+      dlc({ websites: [{ url: `https://store.playstation.com/en-gr/product/${OTHER}` }] });
+    /** The linked product's page: the fixture renamed to OTHER, changed by `change`. */
+    const linkedPage = (change: (json: string) => string) =>
+      page(JSON.parse(change(JSON.stringify(lazarusPage).replaceAll(LAZARUS_ID, OTHER))));
+
+    it('is not used when its page is not an add-on, and the search is priced instead', async () => {
+      igdb = withLink();
+      productPage = (id) =>
+        id === OTHER
+          ? new Response(
+              linkedPage((json) => json.replace('"topCategory":"ADD_ON"', '"topCategory":"GAME"')),
+            )
+          : new Response(page(lazarusPage));
+      const found = await lookUpPrice(404917, null, noToken);
+      expect(found.addOnId).toBe(LAZARUS_ID);
+      expect(addOnTerms()).toEqual(['Cronos: Lazarus']);
+    });
+
+    it("falls through to one search when its page isn't under the main game's concept", async () => {
+      igdb = withLink();
+      productPage = (id) =>
+        id === OTHER
+          ? new Response(linkedPage((json) => json.replaceAll('10011556', '99999')))
+          : new Response(page(lazarusPage));
+      const found = await lookUpPrice(404917, null, noToken);
+      expect(found.addOnId).toBe(LAZARUS_ID);
+      expect(addOnTerms()).toEqual(['Cronos: Lazarus']);
+    });
+  });
+
+  describe('a stored add-on that has left the store', () => {
+    const GONE = 'EP0000-PPSA00000_00-DELISTEDADDON000';
+    const known = {
+      conceptId: '10011556',
+      foundBy: 'igdb' as const,
+      addOnId: GONE,
+      addOnOf: 320137,
+    };
+    const delisted = () => {
+      productPage = (id) =>
+        id === GONE ? new Response('gone', { status: 404 }) : new Response(page(lazarusPage));
+    };
+    const storedAddOn: PsPriceRecord = {
+      ...stored,
+      igdbId: 404917,
+      conceptId: '10011556',
+      addOnId: GONE,
+      addOnOf: 320137,
+    };
+
+    it('searches again and prices the add-on it finds under a new product id', async () => {
+      delisted();
+      const found = await lookUpPrice(404917, known, noToken);
+      expect(found.addOnId).toBe(LAZARUS_ID);
+      expect(found.editions?.editions[0].price?.final).toBe(999);
+      expect(addOnTerms()).toEqual(['Cronos: Lazarus']);
+    });
+
+    it('becomes not found when the search finds nothing, waiting 7 days from now', async () => {
+      delisted();
+      addOnSearch = () => Response.json(nothing);
+      const { db } = dlcDb({ 'psPrices/404917': storedAddOn });
+      const record = (await psPriceFor(db, 404917, now))!;
+      expect(record).toMatchObject({ addOnId: null, addOnOf: 320137, lookedUpAt: now });
+      expect(record.editions['P'].current).toBeNull();
+      expect(priceViewOf(record)).toMatchObject({ storeUrl: MAIN });
+      const searched = addOnTerms().length;
+      await psPriceFor(db, 404917, now + 6 * DAY);
+      expect(addOnTerms()).toHaveLength(searched);
+    });
+
+    it('is still a failed check when the page errors', async () => {
+      productPage = () => new Response('busy', { status: 503 });
+      const { db } = dlcDb({ 'psPrices/404917': storedAddOn });
+      const record = (await psPriceFor(db, 404917, now))!;
+      expect(record).toMatchObject({ addOnId: GONE, retryAt: now + HOUR });
+      expect(addOnTerms()).toEqual([]);
+    });
+  });
+
   it('reads a record saved before add-ons existed as missing, and rebuilds it', async () => {
     const { addOnId: _id, addOnOf: _of, ...oldRecord } = stored;
     const { db } = dlcDb({

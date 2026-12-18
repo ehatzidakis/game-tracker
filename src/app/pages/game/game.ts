@@ -854,8 +854,9 @@ export class GamePage {
     return d ? linksOf(d) : [];
   });
   /**
-   * The game's PlayStation Store page, for the logo under its name; null if IGDB has none. Your
-   * library copy has it before IGDB's details load, so it shows with the name it sits under.
+   * The PlayStation Store page for the logo under the name, the first that exists of: the price
+   * view's `storeUrl` (the Greek page the price comes from), IGDB's link (your library copy's
+   * while the details load), for a DLC the main game's link from your library, else null.
    */
   protected readonly psStoreUrl = computed(() => {
     // The Greek page the price comes from wins (a DLC's add-on, else its main game's concept);

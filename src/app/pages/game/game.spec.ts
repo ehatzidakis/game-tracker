@@ -983,6 +983,7 @@ describe('GamePage', () => {
       expect(storeLink(el)!.getAttribute('href')).toBe(
         'https://store.playstation.com/en-gr/product/EP9000-PPSA1_00-ADDON',
       );
+      expect(pill(el)!.textContent).toContain('€38.99');
     });
 
     it("a DLC whose add-on wasn't found links to the main game's Greek page", async () => {
