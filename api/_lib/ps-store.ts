@@ -49,6 +49,7 @@ interface Entry {
   id?: string;
   name?: string;
   defaultProduct?: Ref;
+  concept?: Ref;
   products?: Ref[];
   webctas?: unknown[];
   price?: StorePriceBlock | null;
@@ -265,4 +266,77 @@ export function shortEditionName(edition: string, gameName: string): string {
   if (/[\p{L}\p{N}]/u.test(rest[0])) return name;
   const left = rest.replace(/^[\s:\-\u2013]+/, '');
   return /^[\p{Lu}\p{N}]/u.test(left) ? left : name;
+}
+
+/** One product's price as a one-edition StoreEditions, under the concept its page names. */
+export function parseProductPage(html: string, productId: string): StoreEditions | null {
+  const cache = mergedCache(html);
+  const productKey = `Product:${productId}`;
+  const product = cache[productKey];
+  if (!product) return null;
+
+  const conceptKeys = Object.keys(cache).filter((key) => key.startsWith('Concept:'));
+  const ownConcept = refOf(product.concept);
+  const conceptKey =
+    (ownConcept && cache[ownConcept] ? ownConcept : null) ??
+    conceptKeys.find((key) => {
+      const concept = cache[key];
+      return (
+        refOf(concept.defaultProduct) === productKey ||
+        (concept.products ?? []).some((ref) => refOf(ref) === productKey)
+      );
+    }) ??
+    (conceptKeys.length === 1 ? conceptKeys[0] : null);
+  if (!conceptKey) return null;
+
+  const conceptId = conceptKey.slice('Concept:'.length);
+  const edition = editionOf(cache, conceptId, productKey, product);
+  return edition ? { conceptId, defaultProductId: productId, editions: [edition] } : null;
+}
+
+export interface AddOnHit {
+  productId: string;
+  conceptId: string;
+  name: string;
+}
+
+/** The MobileAddOns search reply's results, in order; `nameEn` when present, else `name`. */
+export function addOnsFromSearch(reply: unknown): AddOnHit[] {
+  const domains = (reply as { domainResponses?: unknown } | null)?.domainResponses;
+  if (!Array.isArray(domains)) return [];
+  const hits: AddOnHit[] = [];
+  for (const domain of domains) {
+    const results = (domain as { results?: unknown } | null)?.results;
+    if (!Array.isArray(results)) continue;
+    for (const result of results) {
+      const meta = (result as { conceptProductMetadata?: Record<string, unknown> } | null)
+        ?.conceptProductMetadata;
+      const productId = meta?.['id'];
+      const conceptId = meta?.['conceptId'];
+      const name = meta?.['nameEn'] || meta?.['name'];
+      if (
+        typeof productId !== 'string' ||
+        (typeof conceptId !== 'number' && typeof conceptId !== 'string') ||
+        typeof name !== 'string'
+      ) {
+        continue;
+      }
+      hits.push({ productId, conceptId: String(conceptId), name });
+    }
+  }
+  return hits;
+}
+
+/** `name` without the leading `main` (and the space after it), when something is left. */
+function withoutMain(name: string, main: string): string {
+  return main && name.startsWith(`${main} `) ? name.slice(main.length + 1).trim() : name;
+}
+
+/** Equal after normalising, or equal after also dropping the main game's name from the front of either. */
+export function addOnNameMatches(storeName: string, dlcName: string, mainName: string): boolean {
+  const store = normaliseStoreName(storeName);
+  const dlc = normaliseStoreName(dlcName);
+  if (!store || !dlc) return false;
+  const main = normaliseStoreName(mainName);
+  return store === dlc || withoutMain(store, main) === withoutMain(dlc, main);
 }

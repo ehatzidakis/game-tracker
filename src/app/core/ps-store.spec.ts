@@ -1,12 +1,17 @@
 import {
+  addOnNameMatches,
+  addOnsFromSearch,
   moneyToCents,
   normaliseStoreName,
   parseConceptEditions,
+  parseProductPage,
   shortEditionName,
   storeIdsOf,
 } from '../../../api/_lib/ps-store.js';
 import er from './fixtures/ps-store-10000333.json';
 import gta from './fixtures/ps-store-201930.json';
+import lazarus from './fixtures/ps-store-product-lazarus.json';
+import lazarusSearch from './fixtures/psn-addon-search-lazarus.json';
 
 const page = (fixture: unknown): string =>
   `<html><script id="env:a" type="application/json">${JSON.stringify(fixture)}</script></html>`;
@@ -283,4 +288,65 @@ describe('parseConceptEditions CTA rules', () => {
       expect(found?.plusPrice?.final).toBe(2999);
     }
   });
+});
+
+describe('parseProductPage', () => {
+  const lazarusId = 'EP4176-PPSA24096_00-TITAN0LAZARUSDLC';
+
+  it('reads Lazarus: €9.99, its own product as the only edition, under Cronos', () => {
+    const r = parseProductPage(page(lazarus), lazarusId)!;
+    expect(r.conceptId).toBe('10011556');
+    expect(r.defaultProductId).toBe(lazarusId);
+    expect(r.editions.map((e) => [e.edition, e.price?.final, e.plusPrice])).toEqual([
+      ['Cronos: Lazarus', 999, null],
+    ]);
+  });
+
+  it('finds nothing for a product the page does not hold', () =>
+    expect(parseProductPage(page(lazarus), 'EP0000-XXXX00000_00-NOTHERE000000000')).toBeNull());
+
+  it('finds nothing unless the price is in euros', () => {
+    const usd = JSON.parse(JSON.stringify(lazarus).replaceAll('"EUR"', '"USD"')) as unknown;
+    expect(parseProductPage(page(usd), lazarusId)).toBeNull();
+  });
+
+  it('finds nothing in a page with no store data', () =>
+    expect(parseProductPage('<html></html>', lazarusId)).toBeNull());
+});
+
+describe('addOnsFromSearch', () => {
+  it('lists the hits in order with their concept', () =>
+    expect(addOnsFromSearch(lazarusSearch)).toEqual([
+      {
+        productId: 'EP4176-PPSA24096_00-TITAN0LAZARUSDLC',
+        conceptId: '10011556',
+        name: 'Cronos: Lazarus',
+      },
+      {
+        productId: 'EP4062-CUSA03067_00-AOMAGENTLAZARUS2',
+        conceptId: '211321',
+        name: 'Agents of Mayhem - Lazarus Agent Pack',
+      },
+    ]));
+
+  it('gives [] for a reply of another shape', () => {
+    expect(addOnsFromSearch({ foo: 1 })).toEqual([]);
+    expect(addOnsFromSearch(null)).toEqual([]);
+  });
+});
+
+describe('addOnNameMatches', () => {
+  it.each([
+    ['Cronos: Lazarus', 'Cronos: Lazarus', 'Cronos: The New Dawn', true],
+    ['ELDEN RING Tarnished Pack', 'Elden Ring: Tarnished Pack', 'Elden Ring', true],
+    ['ELDEN RING Shadow of the Erdtree PS4 & PS5', 'Shadow of the Erdtree', 'Elden Ring', true],
+    ['Agents of Mayhem - Lazarus Agent Pack', 'Cronos: Lazarus', 'Cronos: The New Dawn', false],
+    ['ELDEN RING Tarnished Pack', 'Elden Ring: Shadow of the Erdtree', 'Elden Ring', false],
+    [
+      'GTA Online: Criminal Enterprise Starter Pack',
+      'Grand Theft Auto Online: Criminal Enterprise Starter Pack',
+      'Grand Theft Auto V',
+      false,
+    ],
+  ])('%s / %s → %s', (store, dlc, main, ok) => expect(addOnNameMatches(store, dlc, main)).toBe(ok));
 });
