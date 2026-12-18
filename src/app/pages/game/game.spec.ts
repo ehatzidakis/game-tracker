@@ -147,7 +147,7 @@ async function render(
   /** Its editions (none by default). */
   editions: Edition[] = [],
   /** Its PS Store price (none by default). */
-  psPrice: PsPriceView = { conceptId: null, current: null, history: [] },
+  psPrice: PsPriceView | Promise<PsPriceView> = { conceptId: null, current: null, history: [] },
 ) {
   const games = signal(game ? [game, ...others] : others);
   const settings = signal(DEFAULT_SETTINGS);
@@ -686,7 +686,7 @@ describe('GamePage', () => {
     });
     const pill = (el: HTMLElement) =>
       el.querySelector('header button[aria-expanded]') as HTMLButtonElement | null;
-    const withPrice = (psPrice: PsPriceView, game = tracked({})) =>
+    const withPrice = (psPrice: PsPriceView | Promise<PsPriceView>, game = tracked({})) =>
       render(game, details, NO_OPENCRITIC, [], [], {}, undefined, false, undefined, [], psPrice);
 
     it('shows the price beside the store button, which opens its history on a tap', async () => {
@@ -734,6 +734,29 @@ describe('GamePage', () => {
       });
       expect(el.querySelector('header a[aria-label="PlayStation Store"]')).not.toBeNull();
       expect(pill(el)).toBeNull();
+    });
+
+    it('reserves the button row for a PS5 game while its price loads, so nothing moves', async () => {
+      let arrive!: (v: PsPriceView) => void;
+      const r = await withPrice(new Promise<PsPriceView>((res) => (arrive = res)));
+      const row = r.el.querySelector('header div.min-h-9') as HTMLElement;
+      expect(row).not.toBeNull();
+      expect(row.querySelector('a')).toBeNull();
+      arrive(priced());
+      await new Promise((res) => setTimeout(res, 20));
+      await r.fixture.whenStable();
+      r.fixture.detectChanges();
+      expect(r.el.querySelector('header div.min-h-9')).toBe(row);
+      expect(row.querySelector('a[aria-label="PlayStation Store"]')).not.toBeNull();
+      expect(row.querySelector('button[aria-expanded]')).not.toBeNull();
+    });
+
+    it('lets the price wrap inside its pill instead of overflowing', async () => {
+      const { el } = await withPrice(priced());
+      const classes = pill(el)!.classList;
+      expect(classes.contains('flex-wrap')).toBe(true);
+      expect(classes.contains('min-h-9')).toBe(true);
+      expect(classes.contains('whitespace-nowrap')).toBe(false);
     });
 
     it('opens the Greek store page from the price record, even without an IGDB link', async () => {

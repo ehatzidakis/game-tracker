@@ -54,9 +54,11 @@ export function priceTag(view: PsPriceView | null | undefined, plus?: boolean): 
       plusPrice: null,
     };
   }
+  // A non-member with a Plus price sees the everyone price and the Plus one; the struck full price
+  // is left out (the panel has it) so the header stays short.
   return {
     now: euros(everyone.final),
-    was: wasOf(everyone),
+    was: offer ? null : wasOf(everyone),
     discount: everyone.discount,
     plus: offer ? 'greyed' : null,
     plusPrice: offer ? euros(offer.final) : null,

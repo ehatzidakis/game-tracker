@@ -75,9 +75,9 @@
       }
       <!-- Its PlayStation Store page, one tap from the top. Under the makers, so the name and
            the lines under it rise over the artwork. -->
-      @if (psStoreUrl() || psStoreSlot()) {
+      @if (psStoreUrl() || psStoreSlot() || priceSlot()) {
         <!-- The row is as tall as the button, so the price arriving late moves nothing. -->
-        <div class="mt-2.5 flex h-9 items-center gap-2">
+        <div class="mt-2.5 flex min-h-9 items-center gap-2">
           @if (psStoreUrl(); as url) {
             <a
               [href]="url"
@@ -102,7 +102,7 @@
           @if (priceTag(); as tag) {
             <button
               type="button"
-              class="glass-button num flex h-9 min-w-0 items-center gap-1.5 rounded-full px-3 text-[15px] leading-5 whitespace-nowrap text-white active:scale-95"
+              class="glass-button num flex min-h-9 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0 rounded-full px-3 py-1 text-[15px] leading-5 text-white active:scale-95"
               [attr.aria-expanded]="priceOpen()"
               aria-controls="ps-price-panel"
               (click)="priceOpen.set(!priceOpen())"

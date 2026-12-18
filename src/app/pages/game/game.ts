@@ -877,6 +877,10 @@ export class GamePage {
   protected readonly saleLines = computed(() => saleLines(this.priceQuery.data()));
   protected readonly historyRows = computed(() => historyRows(this.priceQuery.data()));
   protected readonly priceCurrent = computed(() => this.priceQuery.data()?.current ?? null);
+  /** A PS4/PS5 game's price is on its way: the button row keeps its room so nothing moves. */
+  protected readonly priceSlot = computed(
+    () => this.onPlayStation() && !this.preview() && this.priceQuery.isPending(),
+  );
   /** The price panel under the header; folded on every visit. */
   protected readonly priceOpen = signal(false);
   /**

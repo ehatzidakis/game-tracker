@@ -92,9 +92,10 @@ describe('priceTag', () => {
     };
     expect(priceTag(stacked, true)).toEqual(member);
     expect(priceTag(stacked, undefined)).toEqual(member);
+    // The struck full price is left out of the header (it is in the panel) to keep it short.
     expect(priceTag(stacked, false)).toEqual({
       now: '€47.99',
-      was: '€59.99',
+      was: null,
       discount: '-20%',
       plus: 'greyed',
       plusPrice: '€38.99',
