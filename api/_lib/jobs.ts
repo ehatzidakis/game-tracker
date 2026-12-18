@@ -33,7 +33,7 @@ import { platformLabel } from './platforms.js';
 import { addDays, alertDueAt, daysBetween, todayIn } from './release.js';
 
 /** A game's small cover, as a notification's icon. */
-function coverIcon(coverId: string | null | undefined): string | undefined {
+export function coverIcon(coverId: string | null | undefined): string | undefined {
   return coverId
     ? `https://images.igdb.com/igdb/image/upload/t_cover_small/${coverId}.jpg`
     : undefined;
@@ -90,11 +90,11 @@ export async function sendToUser(
 
 // users/{uid} documents can be "missing" (only subcollections, no settings saved yet),
 // so list them rather than query them.
-async function userRefs(db: Firestore): Promise<DocumentReference[]> {
+export async function userRefs(db: Firestore): Promise<DocumentReference[]> {
   return db.collection('users').listDocuments();
 }
 
-async function settingsOf(ref: DocumentReference): Promise<UserSettings> {
+export async function settingsOf(ref: DocumentReference): Promise<UserSettings> {
   const snap = await ref.get();
   return { ...DEFAULT_SETTINGS, ...(snap.data() as Partial<UserSettings> | undefined) };
 }

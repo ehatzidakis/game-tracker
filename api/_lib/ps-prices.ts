@@ -1,10 +1,12 @@
 // A game's Greek PS Store price and how it has changed, shared by everyone in psPrices/{igdbId}
 // (server only). Like OpenCritic scores: the stored record is served while it's fresh, otherwise
 // it's refreshed first, and when the store can't be read the stored record is returned.
-import type { Firestore } from 'firebase-admin/firestore';
+import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import { makeUniversalSearch } from 'psn-api';
 import { igdbQuery } from './igdb-client.js';
-import type { PsPriceRecord } from './models.js';
+import { coverIcon, sendToUser, settingsOf, userRefs, type PushPayload } from './jobs.js';
+import type { PricePoint, PsPriceRecord, TrackedGame } from './models.js';
+import { QUEUE_HORIZON_MS } from './opencritic-match.js';
 import { isPriceStale, recordPrice } from './ps-price-record.js';
 import { psnAccessToken } from './psn.js';
 import { normaliseStoreName, parseConceptPage, storeIdsOf, type StorePrice } from './ps-store.js';
@@ -186,4 +188,147 @@ export async function psPriceFor(
       .catch((saveError: unknown) => console.error(saveError));
     return retried;
   }
+}
+
+/**
+ * What a person pays at a price point: members (and accounts not known to lack PS Plus) the lower
+ * of the two prices, non-members only what everyone pays. Null when it isn't for sale.
+ */
+export function payable(point: PricePoint, plus: boolean | undefined): number | null {
+  if (plus === false) return point.final;
+  if (point.final === null) return point.plusFinal;
+  return point.plusFinal === null ? point.final : Math.min(point.final, point.plusFinal);
+}
+
+const euros = (cents: number) => `€${(cents / 100).toFixed(2)}`;
+
+/** The push for a price drop, naming what that person pays; null when there's no price. */
+export function priceDropNotice(
+  game: Pick<TrackedGame, 'igdbId' | 'name' | 'coverId'>,
+  current: StorePrice,
+  plus: boolean | undefined,
+): PushPayload | null {
+  const everyone = current.price;
+  const member = plus !== false && current.plusPrice;
+  const offer = member && (!everyone || member.final < everyone.final) ? member : everyone;
+  if (!offer) return null;
+  const discount = offer.discount ? ` (${offer.discount})` : '';
+  return {
+    title: `${game.name} is cheaper`,
+    body: `${euros(offer.final)}${discount}${offer === member ? ' with PS Plus' : ''}`,
+    url: `/game/${game.igdbId}`,
+    tag: `price-${game.igdbId}`,
+    icon: coverIcon(game.coverId),
+  };
+}
+
+type Send = (userRef: DocumentReference, payload: PushPayload) => Promise<number>;
+
+/**
+ * Sends the price drops not yet alerted: each record with `alertFrom` set is checked against every
+ * user's Wishlist copy (never a pre-order, never when `priceAlerts` is off), then cleared, so a
+ * change alerts once. A Plus-only drop reaches only accounts known to have PS Plus.
+ */
+export async function runPriceAlerts(db: Firestore, _now = Date.now(), send: Send = sendToUser) {
+  const pending = await db.collection('psPrices').where('alertFrom', '!=', null).get();
+  if (!pending.docs.length) return { pending: 0, sent: 0 };
+  const users = await Promise.all(
+    (await userRefs(db)).map(async (ref) => ({ ref, settings: await settingsOf(ref) })),
+  );
+  let sent = 0;
+  for (const doc of pending.docs) {
+    const record = doc.data() as PsPriceRecord;
+    const latest = record.history[0];
+    if (record.alertFrom && record.current && latest) {
+      for (const { ref, settings } of users) {
+        if (settings.priceAlerts === false) continue;
+        const snap = await ref.collection('games').doc(String(record.igdbId)).get();
+        const game = snap.exists ? (snap.data() as TrackedGame) : null;
+        if (!game || game.status !== 'wishlist' || game.preordered) continue;
+        // Unknown counts as not a member here: only what everyone pays can alert them.
+        const member = settings.psn?.plus === true;
+        const before = payable(record.alertFrom, member);
+        const after = payable(latest, member);
+        if (before === null || after === null || after >= before) continue;
+        const notice = priceDropNotice(game, record.current, member);
+        if (notice) sent += await send(ref, notice);
+      }
+    }
+    await doc.ref.update({ alertFrom: null });
+  }
+  return { pending: pending.docs.length, sent };
+}
+
+/** meta/psPriceQueue: the games whose price is looked at, built daily. */
+export interface PsPriceQueue {
+  builtAt: number;
+  ids: number[];
+}
+
+const queueRef = (db: Firestore) => db.collection('meta').doc('psPriceQueue');
+
+/** Every PS4 or PS5 game in any library (one read per library game): the daily job's cost. */
+async function rebuildPriceQueue(db: Firestore, now: number): Promise<PsPriceQueue> {
+  const ids = new Set<number>();
+  for (const user of await db.collection('users').listDocuments()) {
+    for (const doc of (await user.collection('games').get()).docs) {
+      const platforms = (doc.data() as { platforms?: number[] }).platforms ?? [];
+      if (platforms.some((p) => p === PS4 || p === PS5)) ids.add(Number(doc.id));
+    }
+  }
+  const queue = { builtAt: now, ids: [...ids] };
+  await queueRef(db).set(queue);
+  return queue;
+}
+
+/**
+ * Looks at the price of each queued game that's due (at most `maxFetches` store lookups), keeping
+ * a game on the queue when its lookup fails. The daily job (`rebuild`) builds the queue by reading
+ * every library; the hourly runs read only the queue and the records they're about to update.
+ */
+export async function runPsPriceRefresh(
+  db: Firestore,
+  now = Date.now(),
+  maxFetches = 40,
+  {
+    rebuild = false,
+    refresh = refreshPrice,
+  }: { rebuild?: boolean; refresh?: typeof refreshPrice } = {},
+) {
+  let queue: PsPriceQueue | null = null;
+  if (!rebuild) {
+    const snap = await queueRef(db).get();
+    queue = snap.exists ? (snap.data() as PsPriceQueue) : null;
+  }
+  let built = false;
+  if (!queue || now - queue.builtAt > QUEUE_HORIZON_MS) {
+    queue = await rebuildPriceQueue(db, now);
+    built = true;
+  }
+
+  let refreshed = 0;
+  let failed = 0;
+  /** Off the queue: refreshed, or no longer due (opened on its game page meanwhile). */
+  const done = new Set<number>();
+  for (const id of queue.ids) {
+    const snap = await priceRef(db, id).get();
+    const stored = snap.exists ? (snap.data() as PsPriceRecord) : null;
+    if (stored && !isPriceStale(stored, now)) {
+      done.add(id);
+      continue;
+    }
+    if (refreshed + failed >= maxFetches) continue;
+    try {
+      await refresh(db, id, stored, now);
+      done.add(id);
+      refreshed++;
+    } catch (error) {
+      // Stays on the queue, to be tried again next hour.
+      console.error(`PS price refresh for ${id} failed`, error);
+      failed++;
+    }
+  }
+  const left = queue.ids.filter((id) => !done.has(id));
+  if (done.size) await queueRef(db).set({ builtAt: queue.builtAt, ids: left });
+  return { built, refreshed, failed, waiting: left.length };
 }

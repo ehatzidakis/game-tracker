@@ -1,4 +1,6 @@
+import type { PricePoint, PsPriceRecord } from '../../../api/_lib/models.js';
 import { isPriceStale, recordPrice } from '../../../api/_lib/ps-price-record.js';
+import { payable, priceDropNotice, runPriceAlerts } from '../../../api/_lib/ps-prices.js';
 import type { StorePrice } from '../../../api/_lib/ps-store.js';
 
 const HOUR = 3_600_000;
@@ -85,5 +87,192 @@ describe('isPriceStale', () => {
     const none = recordPrice(null, 1, null, null, null, now - 6 * DAY);
     expect(isPriceStale({ ...none, lookedUpAt: now - 6 * DAY }, now)).toBe(false);
     expect(isPriceStale({ ...none, lookedUpAt: now - 7 * DAY }, now)).toBe(true);
+  });
+});
+
+describe('payable', () => {
+  // Everyone pays 47.99, PS Plus members 38.99 (stacked sales).
+  const point: PricePoint = { at: 1, final: 4799, plusFinal: 3899 };
+
+  it('is the lower price for a member and for an unknown account', () => {
+    expect(payable(point, true)).toBe(3899);
+    expect(payable(point, undefined)).toBe(3899);
+  });
+
+  it('is what everyone pays for a non-member', () => {
+    expect(payable(point, false)).toBe(4799);
+  });
+
+  it('is null when not for sale, and ignores a missing Plus price', () => {
+    expect(payable({ at: 1, final: null, plusFinal: null }, true)).toBeNull();
+    expect(payable({ at: 1, final: 4799, plusFinal: null }, true)).toBe(4799);
+  });
+});
+
+describe('priceDropNotice', () => {
+  const game = { igdbId: 7, name: 'Elden Ring', coverId: 'co1' };
+  const sale = (final: number, discount: string): StorePrice => ({
+    ...price(5999, null),
+    price: { base: 5999, final, discount, endsAt: null },
+  });
+
+  it('names the PS Plus price and its discount', () => {
+    const current: StorePrice = {
+      ...sale(4799, '-20%'),
+      plusPrice: { base: 5999, final: 3899, discount: '-35%', endsAt: null },
+    };
+    expect(priceDropNotice(game, current, true)).toEqual({
+      title: 'Elden Ring is cheaper',
+      body: '€38.99 (-35%) with PS Plus',
+      url: '/game/7',
+      tag: 'price-7',
+      icon: 'https://images.igdb.com/igdb/image/upload/t_cover_small/co1.jpg',
+    });
+  });
+
+  it('names the everyone price for a non-member', () => {
+    const current: StorePrice = {
+      ...sale(4799, '-20%'),
+      plusPrice: { base: 5999, final: 3899, discount: '-35%', endsAt: null },
+    };
+    expect(priceDropNotice(game, current, false)?.body).toBe('€47.99 (-20%)');
+  });
+
+  it('is null with nothing to pay', () => {
+    expect(priceDropNotice(game, { ...price(5999, null), price: null }, true)).toBeNull();
+  });
+});
+
+/** Just enough Firestore for the alerts: psPrices (queried), users and their games. */
+function alertDb(docs: Record<string, object>) {
+  const data = new Map(Object.entries(docs).map(([k, v]) => [k, structuredClone(v)]));
+  const snap = (path: string) => ({
+    id: path.split('/').pop()!,
+    exists: data.has(path),
+    data: () => (data.has(path) ? structuredClone(data.get(path)) : undefined),
+    ref: docRef(path),
+  });
+  const docRef = (path: string): never =>
+    ({
+      id: path.split('/').pop(),
+      path,
+      get: async () => snap(path),
+      update: async (fields: object) => data.set(path, { ...data.get(path), ...fields }),
+      collection: (name: string) => collection(`${path}/${name}`),
+    }) as never;
+  const collection = (path: string): never =>
+    ({
+      doc: (id: string) => docRef(`${path}/${id}`),
+      where: (field: string) => ({
+        get: async () => ({
+          docs: [...data.keys()]
+            .filter((p) => p.startsWith(`${path}/`))
+            .filter((p) => (data.get(p) as Record<string, unknown>)[field] != null)
+            .map(snap),
+        }),
+      }),
+      listDocuments: async () => {
+        const ids = new Set(
+          [...data.keys()]
+            .filter((p) => p.startsWith(`${path}/`))
+            .map((p) => p.slice(path.length + 1).split('/')[0]),
+        );
+        return [...ids].map((id) => docRef(`${path}/${id}`));
+      },
+    }) as never;
+  return { db: { collection } as never, data };
+}
+
+describe('runPriceAlerts', () => {
+  const was: PricePoint = { at: 1, final: 4799, plusFinal: 4799 };
+  const record = (now: PricePoint, from: PricePoint = was): PsPriceRecord => ({
+    ...recordPrice(null, 7, price(5999, null), '10000333', 'igdb', 1),
+    igdbId: 7,
+    current: {
+      ...price(now.final ?? 0, now.plusFinal),
+      price: { base: 5999, final: now.final ?? 0, discount: '-20%', endsAt: null },
+      plusPrice:
+        now.plusFinal === null || now.plusFinal === now.final
+          ? null
+          : { base: 5999, final: now.plusFinal, discount: '-35%', endsAt: null },
+    },
+    history: [now, from],
+    alertFrom: from,
+  });
+  const wishlist = { igdbId: 7, name: 'Elden Ring', coverId: 'c', status: 'wishlist' };
+  const run = async (
+    docs: Record<string, object>,
+  ): Promise<{ sent: string[]; data: Map<string, unknown> }> => {
+    const { db, data } = alertDb(docs);
+    const sent: string[] = [];
+    await runPriceAlerts(db, 10, async (ref, payload) => {
+      sent.push(`${(ref as unknown as { id: string }).id}: ${payload.body}`);
+      return 1;
+    });
+    return { sent, data };
+  };
+  // Plus price drops, everyone's does not.
+  const plusDrop = record({ at: 2, final: 4799, plusFinal: 3899 });
+  const everyoneDrop = record({ at: 2, final: 3999, plusFinal: 3999 });
+
+  it('alerts a member once, then has nothing left to send', async () => {
+    const docs = {
+      'psPrices/7': plusDrop,
+      'users/ann': { psn: { plus: true } },
+      'users/ann/games/7': wishlist,
+    };
+    const first = await run(docs);
+    expect(first.sent).toEqual(['ann: €38.99 (-35%) with PS Plus']);
+    expect((first.data.get('psPrices/7') as PsPriceRecord).alertFrom).toBeNull();
+    const second = await run(Object.fromEntries(first.data) as Record<string, object>);
+    expect(second.sent).toEqual([]);
+  });
+
+  it('does not alert a non-member or an unknown account about a Plus-only drop', async () => {
+    const { sent } = await run({
+      'psPrices/7': plusDrop,
+      'users/ann': { psn: { plus: false } },
+      'users/ann/games/7': wishlist,
+      'users/bob': { psn: { onlineId: 'b' } },
+      'users/bob/games/7': wishlist,
+      'users/cat': {},
+      'users/cat/games/7': wishlist,
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it('alerts non-members and unknown accounts when what everyone pays dropped', async () => {
+    const { sent } = await run({
+      'psPrices/7': everyoneDrop,
+      'users/ann': { psn: { plus: false } },
+      'users/ann/games/7': wishlist,
+      'users/bob': {},
+      'users/bob/games/7': wishlist,
+    });
+    expect(sent).toEqual(['ann: €39.99 (-20%)', 'bob: €39.99 (-20%)']);
+  });
+
+  it('skips pre-orders, other statuses, games not owned and turned-off alerts', async () => {
+    const { sent, data } = await run({
+      'psPrices/7': everyoneDrop,
+      'users/ann': { priceAlerts: false },
+      'users/ann/games/7': wishlist,
+      'users/bob': {},
+      'users/bob/games/7': { ...wishlist, preordered: true },
+      'users/cat': {},
+      'users/cat/games/7': { ...wishlist, status: 'backlog' },
+      'users/dan': {},
+    });
+    expect(sent).toEqual([]);
+    expect((data.get('psPrices/7') as PsPriceRecord).alertFrom).toBeNull();
+  });
+
+  it('does not alert a price rise', async () => {
+    const { sent } = await run({
+      'psPrices/7': record({ at: 2, final: 5999, plusFinal: 5999 }),
+      'users/ann': { psn: { plus: true } },
+      'users/ann/games/7': wishlist,
+    });
+    expect(sent).toEqual([]);
   });
 });

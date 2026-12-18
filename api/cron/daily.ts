@@ -1,9 +1,11 @@
 // Daily job (Vercel Cron, once a day): refresh release dates from IGDB, send any alerts that
-// are due, then update OpenCritic scores. The hourly trigger (/api/cron/notify) sends alerts closer to the chosen time.
+// are due, then update OpenCritic scores and rebuild the queue of library games whose PS Store price is
+// checked. The hourly trigger (/api/cron/notify) sends alerts closer to the chosen time.
 import { adminDb } from '../_lib/admin.js';
 import { isCron, json } from '../_lib/auth.js';
 import { runDailyRefresh, runEventRefresh, runNotify, runPreorderArrivals } from '../_lib/jobs.js';
 import { runOpenCriticRefresh } from '../_lib/opencritic.js';
+import { runPsPriceRefresh } from '../_lib/ps-prices.js';
 
 export async function GET(request: Request): Promise<Response> {
   if (!isCron(request)) return json({ error: 'Forbidden' }, 403);
@@ -24,8 +26,18 @@ export async function GET(request: Request): Promise<Response> {
       console.error(error);
       return { error: 'OpenCritic refresh failed' };
     });
-    console.log('daily', JSON.stringify({ refresh, arrivals, notify, events, opencritic }));
-    return json({ refresh, arrivals, notify, events, opencritic });
+    // Also rebuilds the PS Store price queue (reads every library once, like OpenCritic's).
+    const psPrices = await runPsPriceRefresh(db, Date.now(), 40, { rebuild: true }).catch(
+      (error: unknown) => {
+        console.error(error);
+        return { error: 'PS price refresh failed' };
+      },
+    );
+    console.log(
+      'daily',
+      JSON.stringify({ refresh, arrivals, notify, events, opencritic, psPrices }),
+    );
+    return json({ refresh, arrivals, notify, events, opencritic, psPrices });
   } catch (error) {
     console.error(error);
     return json({ error: 'Daily job failed' }, 500);
