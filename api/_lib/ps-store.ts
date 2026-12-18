@@ -148,31 +148,22 @@ function pricesOf(cache: Cache, productId: string, product: Entry): StorePriceBl
   return blocks;
 }
 
-/**
- * The price of the concept `conceptId` on its page; nothing when the page doesn't hold that
- * concept (better no price than another game's).
- */
-export function parseConceptPage(
-  html: string,
-  gameName: string,
+export interface StoreEditions {
+  conceptId: string;
+  /** Named like the game, else the store's default product if priced, else the first priced. */
+  defaultProductId: string;
+  /** Every product of the concept with a price or free, in the store's order. */
+  editions: StorePrice[];
+}
+
+/** One product's prices and history; null when it has no price and isn't free. */
+function editionOf(
+  cache: Cache,
   conceptId: string,
+  productKey: string,
+  product: Entry,
 ): StorePrice | null {
-  const cache = mergedCache(html);
-  const conceptKey = `Concept:${conceptId}`;
-  const concept = cache[conceptKey];
-  if (!concept?.defaultProduct) return null;
-  const defaultKey = refOf(concept.defaultProduct);
-  if (!defaultKey || !cache[defaultKey]) return null;
-
-  const wanted = normaliseStoreName(gameName);
-  const candidates = (concept.products ?? [])
-    .map(refOf)
-    .filter((key): key is string => !!key && !!cache[key]);
-  const chosenKey =
-    candidates.find((key) => normaliseStoreName(cache[key].name ?? '') === wanted) ?? defaultKey;
-  const product = cache[chosenKey];
-  const productId = chosenKey.slice('Product:'.length);
-
+  const productId = productKey.slice('Product:'.length);
   const blocks = pricesOf(cache, productId, product);
   const lowest = (found: StorePriceBlock[]): StorePriceBlock | undefined =>
     found.sort((x, y) => (x.discountedValue ?? 0) - (y.discountedValue ?? 0))[0];
@@ -211,4 +202,67 @@ export function parseConceptPage(
         : null,
     lowest30: history?.lowestRecentPrice ? moneyToCents(history.lowestRecentPrice) : null,
   };
+}
+
+/**
+ * Every priced edition of the concept `conceptId` on its page, with the default one; nothing when
+ * the page doesn't hold that concept or no edition has a price (better no price than another
+ * game's).
+ */
+export function parseConceptEditions(
+  html: string,
+  gameName: string,
+  conceptId: string,
+): StoreEditions | null {
+  const cache = mergedCache(html);
+  const concept = cache[`Concept:${conceptId}`];
+  if (!concept?.defaultProduct) return null;
+  const defaultKey = refOf(concept.defaultProduct);
+  if (!defaultKey || !cache[defaultKey]) return null;
+
+  const keys = (concept.products ?? [])
+    .map(refOf)
+    .filter((key): key is string => !!key && !!cache[key]);
+  if (!keys.includes(defaultKey)) keys.push(defaultKey);
+
+  const editions: StorePrice[] = [];
+  for (const key of new Set(keys)) {
+    const edition = editionOf(cache, conceptId, key, cache[key]);
+    if (edition) editions.push(edition);
+  }
+  if (!editions.length) return null;
+
+  const wanted = normaliseStoreName(gameName);
+  const chosen =
+    editions.find((e) => normaliseStoreName(e.edition) === wanted) ??
+    editions.find((e) => `Product:${e.productId}` === defaultKey) ??
+    editions[0];
+  return { conceptId, defaultProductId: chosen.productId, editions };
+}
+
+/** Trailing platform tags: "(PS4™ & PS5™)", "(PlayStation®5)", "PS4 & PS5", "PS5". */
+const PLATFORM_TAG =
+  /(?:\s*\(\s*(?:PS[45]|PlayStation)[^)]*\)|\s+PS[45][™®]?(?:\s*(?:&|and)\s*PS[45][™®]?)?)\s*$/i;
+
+/**
+ * An edition's name as a row label: platform tags dropped, and the game's own name too when the
+ * rest still reads as a name (starts with an uppercase letter or a digit).
+ */
+export function shortEditionName(edition: string, gameName: string): string {
+  let name = edition.trim();
+  for (
+    let next = name.replace(PLATFORM_TAG, '');
+    next !== name;
+    next = name.replace(PLATFORM_TAG, '')
+  ) {
+    name = next.trim();
+  }
+  const game = gameName.trim();
+  if (!game || name.length <= game.length || !name.toLowerCase().startsWith(game.toLowerCase())) {
+    return name;
+  }
+  const rest = name.slice(game.length);
+  if (/[\p{L}\p{N}]/u.test(rest[0])) return name;
+  const left = rest.replace(/^[\s:\-\u2013]+/, '');
+  return /^[\p{Lu}\p{N}]/u.test(left) ? left : name;
 }

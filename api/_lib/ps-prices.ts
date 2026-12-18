@@ -9,7 +9,12 @@ import type { PricePoint, PsPriceRecord, TrackedGame } from './models.js';
 import { QUEUE_HORIZON_MS } from './opencritic-match.js';
 import { isPriceStale, recordPrice } from './ps-price-record.js';
 import { psnAccessToken } from './psn.js';
-import { normaliseStoreName, parseConceptPage, storeIdsOf, type StorePrice } from './ps-store.js';
+import {
+  normaliseStoreName,
+  parseConceptEditions,
+  storeIdsOf,
+  type StorePrice,
+} from './ps-store.js';
 
 export { isPriceStale, recordPrice };
 
@@ -149,11 +154,12 @@ export async function lookUpPrice(
   const found = knownConcept ?? (await findConcept(game, token));
   if (!found) return { supported: true, conceptId: null, foundBy: null, price: null };
   const html = await fetchPage(`https://store.playstation.com/en-gr/concept/${found.conceptId}`);
+  const parsed = html ? parseConceptEditions(html, game.name, found.conceptId) : null;
   return {
     supported: true,
     conceptId: found.conceptId,
     foundBy: found.foundBy,
-    price: html ? parseConceptPage(html, game.name, found.conceptId) : null,
+    price: parsed?.editions.find((e) => e.productId === parsed.defaultProductId) ?? null,
   };
 }
 

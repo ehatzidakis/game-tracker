@@ -1,7 +1,8 @@
 import {
   moneyToCents,
   normaliseStoreName,
-  parseConceptPage,
+  parseConceptEditions,
+  shortEditionName,
   storeIdsOf,
 } from '../../../api/_lib/ps-store.js';
 import er from './fixtures/ps-store-10000333.json';
@@ -10,9 +11,13 @@ import gta from './fixtures/ps-store-201930.json';
 const page = (fixture: unknown): string =>
   `<html><script id="env:a" type="application/json">${JSON.stringify(fixture)}</script></html>`;
 
-describe('parseConceptPage', () => {
+/** The default edition of a parse (null when nothing was found). */
+const defaultOf = (result: ReturnType<typeof parseConceptEditions>) =>
+  result?.editions.find((e) => e.productId === result.defaultProductId) ?? null;
+
+describe('parseConceptEditions', () => {
   it('reads Elden Ring: the base price, the PS Plus sale and the history', () => {
-    const found = parseConceptPage(page(er), 'Elden Ring', '10000333');
+    const found = defaultOf(parseConceptEditions(page(er), 'Elden Ring', '10000333'));
     expect(found).toMatchObject({
       conceptId: '10000333',
       productId: 'EP0700-PPSA04609_00-ELDENRING0000000',
@@ -27,7 +32,7 @@ describe('parseConceptPage', () => {
   });
 
   it('picks the edition named like the game and ignores GTA+ "Included"', () => {
-    const found = parseConceptPage(page(gta), 'Grand Theft Auto V', '201930');
+    const found = defaultOf(parseConceptEditions(page(gta), 'Grand Theft Auto V', '201930'));
     expect(found?.productId.endsWith('GTAVCROSSGENBUND')).toBe(true);
     expect(found?.edition).toBe('Grand Theft Auto V (PS4™ & PS5™)');
     expect(found?.price?.final).toBe(3999);
@@ -35,27 +40,29 @@ describe('parseConceptPage', () => {
   });
 
   it("falls back to the store's default product when no name matches", () => {
-    const found = parseConceptPage(page(gta), 'Something Else', '201930');
+    const found = defaultOf(parseConceptEditions(page(gta), 'Something Else', '201930'));
     expect(found?.productId.endsWith('GTAOSTANDALONE01')).toBe(true);
     expect(found?.price?.final).toBe(1999);
   });
 
   it('finds nothing in a page with no store data', () => {
-    expect(parseConceptPage('<html></html>', 'x', '1')).toBeNull();
+    expect(parseConceptEditions('<html></html>', 'x', '1')).toBeNull();
   });
 
   it('finds nothing when the page is for another concept than the one asked for', () => {
-    expect(parseConceptPage(page(er), 'Elden Ring', '201930')).toBeNull();
+    expect(parseConceptEditions(page(er), 'Elden Ring', '201930')).toBeNull();
   });
 
   it('reads the asked-for concept even when another one comes first', () => {
     const merged = {
       cache: { ...(gta.cache as object), ...(er.cache as object) },
     };
-    const first = parseConceptPage(page(merged), 'Elden Ring', '10000333');
+    const first = defaultOf(parseConceptEditions(page(merged), 'Elden Ring', '10000333'));
     expect(first?.conceptId).toBe('10000333');
     expect(first?.price?.final).toBe(5999);
-    expect(parseConceptPage(page(merged), 'Grand Theft Auto V', '201930')?.price?.final).toBe(3999);
+    expect(
+      defaultOf(parseConceptEditions(page(merged), 'Grand Theft Auto V', '201930'))?.price?.final,
+    ).toBe(3999);
   });
 
   it('finds nothing unless the prices are in euros', () => {
@@ -64,7 +71,7 @@ describe('parseConceptPage', () => {
       const block = (entry as { price?: { currencyCode?: string } }).price;
       if (block?.currencyCode) block.currencyCode = 'USD';
     }
-    expect(parseConceptPage(page(usd), 'Elden Ring', '10000333')).toBeNull();
+    expect(parseConceptEditions(page(usd), 'Elden Ring', '10000333')).toBeNull();
   });
 
   it('finds nothing when no CTA carries a price', () => {
@@ -72,13 +79,90 @@ describe('parseConceptPage', () => {
     for (const [key, entry] of Object.entries(bare.cache)) {
       if (key.startsWith('GameCTA:')) delete (entry as { price?: unknown }).price;
     }
-    expect(parseConceptPage(page(bare), 'Elden Ring', '10000333')).toBeNull();
+    expect(parseConceptEditions(page(bare), 'Elden Ring', '10000333')).toBeNull();
   });
 
   it('survives a page whose script blobs are not all JSON', () => {
     const html = `<script type="application/json">{oops</script>${page(er)}`;
-    expect(parseConceptPage(html, 'Elden Ring', '10000333')?.conceptId).toBe('10000333');
+    expect(parseConceptEditions(html, 'Elden Ring', '10000333')?.conceptId).toBe('10000333');
   });
+});
+
+describe('parseConceptEditions editions', () => {
+  /** The GTA fixture with the CTAs of the store's default product (GTAOSTANDALONE01) removed. */
+  const withoutDefaultCtas = (): string => {
+    const copy = JSON.parse(JSON.stringify(gta)) as typeof gta;
+    const cache = copy.cache as Record<string, unknown>;
+    for (const key of Object.keys(cache)) {
+      if (key.startsWith('GameCTA:') && key.includes('GTAOSTANDALONE01')) delete cache[key];
+    }
+    const product = cache['Product:EP1004-PPSA01721_00-GTAOSTANDALONE01'] as { webctas?: unknown };
+    delete product.webctas;
+    return page(copy);
+  };
+
+  it('reads every Elden Ring edition in the store order, the base game as default', () => {
+    const result = parseConceptEditions(page(er), 'Elden Ring', '10000333')!;
+    expect(result.defaultProductId).toBe('EP0700-PPSA04609_00-ELDENRING0000000');
+    expect(
+      result.editions.map((e) => [e.productId, e.price?.final, e.plusPrice?.final ?? null]),
+    ).toEqual([
+      ['EP0700-PPSA04609_00-ELDENRING0000000', 5999, 3899],
+      ['EP0700-PPSA04609_00-ELDENRINGSOTEE00', 7999, null],
+      ['EP0700-PPSA04609_00-ELDENRINGSOTEPB0', 4999, null],
+      ['EP0700-PPSA04609_00-ELDENRINGDX00001', 9999, null],
+    ]);
+    expect(result.editions[1].edition).toBe('ELDEN RING Shadow of the Erdtree Edition PS4 & PS5');
+  });
+
+  it('defaults to the edition named like the game, not the store default (GTA V)', () => {
+    const result = parseConceptEditions(page(gta), 'Grand Theft Auto V', '201930')!;
+    expect(result.defaultProductId).toBe('EP1004-PPSA01721_00-GTAVCROSSGENBUND');
+    expect(result.editions.map((e) => e.price?.final)).toEqual([3999, 1999, 4999]);
+    expect(result.editions[2].plusPrice?.final).toBe(2499);
+  });
+
+  it("defaults to the store's default product when no name matches", () => {
+    expect(parseConceptEditions(page(gta), 'Something Else', '201930')!.defaultProductId).toBe(
+      'EP1004-PPSA01721_00-GTAOSTANDALONE01',
+    );
+  });
+
+  it('defaults to the first priced edition when the default product has no price', () => {
+    expect(
+      parseConceptEditions(withoutDefaultCtas(), 'Something Else', '201930')!.defaultProductId,
+    ).toBe('EP1004-PPSA01721_00-GTAVCROSSGENBUND');
+  });
+
+  it('leaves out an edition with no price', () => {
+    expect(
+      parseConceptEditions(withoutDefaultCtas(), 'Something Else', '201930')!.editions,
+    ).toHaveLength(2);
+  });
+});
+
+describe('shortEditionName', () => {
+  it.each([
+    [
+      'ELDEN RING Shadow of the Erdtree Edition PS4 & PS5',
+      'Elden Ring',
+      'Shadow of the Erdtree Edition',
+    ],
+    ['ELDEN RING PS4 & PS5', 'Elden Ring', 'ELDEN RING'],
+    ['Grand Theft Auto V (PS4™ & PS5™)', 'Grand Theft Auto V', 'Grand Theft Auto V'],
+    ['Grand Theft Auto Online (PlayStation®5)', 'Grand Theft Auto V', 'Grand Theft Auto Online'],
+    ['Grand Theft Auto VI: Ultimate Edition', 'Grand Theft Auto VI', 'Ultimate Edition'],
+    [
+      'Grand Theft Auto V and Great White Shark Card Bundle',
+      'Grand Theft Auto V',
+      'Grand Theft Auto V and Great White Shark Card Bundle',
+    ],
+    [
+      'Grand Theft Auto VI: Ultimate Edition',
+      'Grand Theft Auto V',
+      'Grand Theft Auto VI: Ultimate Edition',
+    ],
+  ])('%s -> %s', (edition, game, short) => expect(shortEditionName(edition, game)).toBe(short));
 });
 
 describe('normaliseStoreName', () => {
@@ -118,7 +202,7 @@ describe('storeIdsOf', () => {
   });
 });
 
-describe('parseConceptPage CTA rules', () => {
+describe('parseConceptEditions CTA rules', () => {
   const ID = 'EP0700-PPSA04609_00-ELDENRING0000000';
   const cta = (applicability: string, over: Record<string, unknown>) => ({
     id: 'x',
@@ -160,14 +244,14 @@ describe('parseConceptPage CTA rules', () => {
         }),
       },
     ]);
-    expect(parseConceptPage(html, 'Elden Ring', '10000333')?.plusPrice).toBeNull();
+    expect(defaultOf(parseConceptEditions(html, 'Elden Ring', '10000333'))?.plusPrice).toBeNull();
   });
 
   it('does not take a non-APPLICABLE, non-UPSELL CTA as the everyone price', () => {
     const html = withCtas([
       { key: key('PREORDER', `${ID}-E005`), value: cta('NOT_APPLICABLE', {}) },
     ]);
-    expect(parseConceptPage(html, 'Elden Ring', '10000333')).toBeNull();
+    expect(parseConceptEditions(html, 'Elden Ring', '10000333')).toBeNull();
   });
 
   it('does not mix in a product whose id extends this one', () => {
@@ -178,7 +262,9 @@ describe('parseConceptPage CTA rules', () => {
       },
       { key: key('ADD_TO_CART', `${ID}-E005`), value: cta('APPLICABLE', {}) },
     ]);
-    expect(parseConceptPage(html, 'Elden Ring', '10000333')?.price?.final).toBe(5999);
+    expect(defaultOf(parseConceptEditions(html, 'Elden Ring', '10000333'))?.price?.final).toBe(
+      5999,
+    );
   });
 
   it('takes the lowest valid offers whatever the order', () => {
@@ -192,7 +278,7 @@ describe('parseConceptPage CTA rules', () => {
     });
     const ctas = [all(1, 5999), all(5, 4999), plus(1, 3999), plus(5, 2999)];
     for (const order of [ctas, [...ctas].reverse()]) {
-      const found = parseConceptPage(withCtas(order), 'Elden Ring', '10000333');
+      const found = defaultOf(parseConceptEditions(withCtas(order), 'Elden Ring', '10000333'));
       expect(found?.price?.final).toBe(4999);
       expect(found?.plusPrice?.final).toBe(2999);
     }
