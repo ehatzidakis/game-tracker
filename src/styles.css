@@ -41,9 +41,8 @@
 /*
  * Themes, chosen in Settings → Theme (core/ground.ts) and kept on this device. Black is the
  * @theme values above, and Slate is as plain; the rest are gradients (--theme-image) that fill the
- * whole screen behind everything, drawn by .wall-img below. They start black at the very top, to
- * meet the iPhone's status bar (always black in the home-screen app), and the colour grows from
- * there. Each has its own lists, sheets, tab bar and accent: colour only, no glowing outlines,
+ * whole screen behind everything, drawn by .wall-img below. They start black at the very top and
+ * the colour grows from there (the game screen's strip is the page colour: see .ios-strip). Each has its own lists, sheets, tab bar and accent: colour only, no glowing outlines,
  * nothing borrowed from a console's interface. Text keeps 4.5:1 or more everywhere, also straight
  * on the gradient's brightest part.
  *
@@ -961,6 +960,14 @@ app-event-art:has(+ .cover-bottom .foot-name) app-event-icon > svg {
   right: 0;
   margin-inline: auto;
   max-width: 28rem;
+}
+/* The game screen's artwork starts right under the strip, so there the theme's or wallpaper's
+   black top showed as a bar between the status bar and the art: the home-screen app paints the
+   status bar in the page colour (<html>'s background), not black. Until you scroll, the strip is
+   that plain colour, so it runs on from the status bar; scrolled, it matches the top bar's fade
+   again. */
+:root:has(.wall-layer.on-hero):not(:has(main.is-scrolled)) .ios-strip .wall-img {
+  display: none;
 }
 
 /*

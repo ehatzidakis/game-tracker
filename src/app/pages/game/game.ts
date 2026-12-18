@@ -26,7 +26,7 @@ import {
   LucideUsers,
 } from '@lucide/angular';
 import { eventCompany, igdbEventDocId } from '../../../../api/_lib/igdb-events.js';
-import { releaseDatesOf } from '../../../../api/_lib/igdb-sync.js';
+import { psStoreUrlOf, releaseDatesOf } from '../../../../api/_lib/igdb-sync.js';
 import {
   type TrophyCounts,
   MAX_PLAYING,
@@ -817,10 +817,27 @@ export class GamePage {
     const d = this.details.data();
     return d ? linksOf(d) : [];
   });
-  /** The game's PlayStation Store page, for the logo under its name; null if IGDB has none. */
-  protected readonly psStoreUrl = computed(
-    () => this.links().find((l) => l.label === 'PlayStation Store')?.url ?? null,
-  );
+  /**
+   * The game's PlayStation Store page, for the logo under its name; null if IGDB has none. Your
+   * library copy has it before IGDB's details load, so it shows with the name it sits under.
+   */
+  protected readonly psStoreUrl = computed(() => {
+    const d = this.details.data();
+    return d ? psStoreUrlOf(d) : (this.tracked()?.psStoreUrl ?? null);
+  });
+  /**
+   * Keeps the logo's room while IGDB's details load, for a library game on PlayStation whose copy
+   * doesn't have the store page yet (stored before it was copied), so the name doesn't jump up.
+   */
+  protected readonly psStoreSlot = computed(() => {
+    const t = this.tracked();
+    return (
+      !!t &&
+      t.psStoreUrl === undefined &&
+      this.details.isPending() &&
+      t.platforms.some((p) => p === platformIgdbId('ps5') || p === platformIgdbId('ps4'))
+    );
+  });
 
   protected readonly maxPlaying = MAX_PLAYING;
   protected readonly coverUrl = coverUrl;

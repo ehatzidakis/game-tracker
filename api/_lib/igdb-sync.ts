@@ -18,6 +18,8 @@ export const SYNC_FIELDS = [
   'release_dates.release_region',
   'release_dates.human',
   'game_status',
+  'websites.url',
+  'websites.type.type',
 ].join(', ');
 
 export interface IgdbSyncGame {
@@ -31,6 +33,7 @@ export interface IgdbSyncGame {
   release_dates?: IgdbReleaseDate[];
   /** 6 = cancelled. */
   game_status?: number;
+  websites?: { url: string; type?: { type: string } }[];
 }
 
 export type SyncedFields = Pick<
@@ -46,7 +49,16 @@ export type SyncedFields = Pick<
   | 'releaseLabel'
   | 'igdbSyncedAt'
   | 'cancelled'
+  | 'psStoreUrl'
 >;
+
+/** The game's PlayStation Store page (an https link IGDB lists), or null when it has none. */
+export function psStoreUrlOf(game: Pick<IgdbSyncGame, 'websites'>): string | null {
+  return (
+    game.websites?.find((w) => w.type?.type === 'Playstation' && w.url.startsWith('https://'))
+      ?.url ?? null
+  );
+}
 
 export function releaseDatesOf(game: IgdbSyncGame): ReleaseDateInfo[] {
   return (game.release_dates ?? []).map(toReleaseDateInfo);
@@ -70,6 +82,7 @@ export function syncedFields(
     releaseLabel: release.label,
     igdbSyncedAt: now,
     cancelled: game.game_status === CANCELLED,
+    psStoreUrl: psStoreUrlOf(game),
   };
 }
 
@@ -109,16 +122,23 @@ export function syncUpdate(
   };
 }
 
-/** True when IGDB's copy differs from the stored one: name, cover, date, or cancelled or not. */
+/**
+ * True when IGDB's copy differs from the stored one: name, cover, date, cancelled or not, or its
+ * PlayStation Store page (a game stored before it was copied counts as having none).
+ */
 export function syncChanged(
-  game: Pick<TrackedGame, 'name' | 'coverId' | 'releaseDate' | 'releaseLabel' | 'cancelled'>,
+  game: Pick<
+    TrackedGame,
+    'name' | 'coverId' | 'releaseDate' | 'releaseLabel' | 'cancelled' | 'psStoreUrl'
+  >,
   synced: SyncedFields,
 ): boolean {
   return (
     synced.name !== game.name ||
     synced.coverId !== game.coverId ||
     releaseMoved(game, synced) ||
-    !!game.cancelled !== !!synced.cancelled
+    !!game.cancelled !== !!synced.cancelled ||
+    (game.psStoreUrl ?? null) !== synced.psStoreUrl
   );
 }
 

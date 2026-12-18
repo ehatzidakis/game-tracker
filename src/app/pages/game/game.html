@@ -87,6 +87,8 @@
             <path [attr.d]="playstationLogo" />
           </svg>
         </a>
+      } @else if (psStoreSlot()) {
+        <div class="mt-2.5 size-9" aria-hidden="true"></div>
       }
     </div>
   </header>

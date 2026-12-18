@@ -1699,8 +1699,8 @@ export function buildDetailsQuery(id: number): string {
     'collections.games.version_parent,',
     'collections.games.cover.image_id, collections.games.first_release_date,',
     'involved_companies.publisher, involved_companies.company.id, age_ratings.organization.name,',
-    'age_ratings.rating_category.rating, game_modes.name, genres.id, themes.id, themes.name,',
-    'websites.url, websites.type.type;',
+    // The websites come with SYNC_FIELDS.
+    'age_ratings.rating_category.rating, game_modes.name, genres.id, themes.id, themes.name;',
     `where id = ${Math.trunc(id)};`,
     'limit 1;',
   ].join(' ');

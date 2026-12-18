@@ -137,6 +137,8 @@ async function render(
   }),
   /** Shown beside another game's page while swiping to it. */
   preview = false,
+  /** IGDB's details arrive when this settles (at once by default). */
+  igdbLoaded: Promise<unknown> = Promise.resolve(),
 ) {
   const games = signal(game ? [game, ...others] : others);
   const settings = signal(DEFAULT_SETTINGS);
@@ -149,7 +151,10 @@ async function render(
       {
         provide: IgdbService,
         useValue: {
-          game: async () => ({ ...igdb, award_entries: undefined }),
+          game: async () => {
+            await igdbLoaded;
+            return { ...igdb, award_entries: undefined };
+          },
           eventsOf: async () => shownAt,
           awardsOfGame: awards,
         },
@@ -477,6 +482,40 @@ describe('GamePage', () => {
     const link = el.querySelector('header a[aria-label="PlayStation Store"]') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe(url);
     expect(link.target).toBe('_blank');
+  });
+
+  it('shows the PlayStation Store logo from your library copy before IGDB loads', async () => {
+    const url = 'https://store.playstation.com/en-gb/concept/1';
+    const { el } = await render(
+      tracked({ psStoreUrl: url }),
+      details,
+      NO_OPENCRITIC,
+      [],
+      [],
+      {},
+      undefined,
+      false,
+      new Promise(() => {}),
+    );
+    const link = el.querySelector('header a[aria-label="PlayStation Store"]') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe(url);
+  });
+
+  it('keeps the logo’s room while IGDB loads, for a PlayStation game not copied yet', async () => {
+    const pending = (game: TrackedGame) =>
+      render(game, details, NO_OPENCRITIC, [], [], {}, undefined, false, new Promise(() => {}));
+    const room = (el: HTMLElement) => el.querySelector('header div.size-9[aria-hidden="true"]');
+    expect(room((await pending(tracked({}))).el)).not.toBeNull();
+    TestBed.resetTestingModule();
+    // Known to have no store page, or not on PlayStation: no room kept.
+    expect(room((await pending(tracked({ psStoreUrl: null }))).el)).toBeNull();
+    TestBed.resetTestingModule();
+    expect(room((await pending(tracked({ platforms: [130] }))).el)).toBeNull();
+  });
+
+  it('keeps no room once IGDB says there’s no store page', async () => {
+    const { el } = await render(tracked({}));
+    expect(el.querySelector('header div.size-9[aria-hidden="true"]')).toBeNull();
   });
 
   it('shows no PlayStation Store logo for a game without a store page', async () => {

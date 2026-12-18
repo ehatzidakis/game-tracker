@@ -150,6 +150,11 @@ export interface TrackedGame {
   /** IGDB says its makers cancelled it (game_status 6). Copied like the release date. */
   cancelled?: boolean;
   /**
+   * Its PlayStation Store page from IGDB, null when IGDB has none; missing on games stored before
+   * 2026-12-18 until the next refresh. Copied so the logo under the name shows with the name.
+   */
+  psStoreUrl?: string | null;
+  /**
    * The dates it had before, oldest first, kept from 2026-11-12 on: IGDB only has the current
    * date, so each move is saved when the daily job (or opening the game) sees it.
    */

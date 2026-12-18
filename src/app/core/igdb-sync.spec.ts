@@ -34,6 +34,7 @@ const synced = (extra: Partial<SyncedFields> = {}): SyncedFields => ({
   releaseLabel: '19 Nov 2026',
   igdbSyncedAt: now,
   cancelled: false,
+  psStoreUrl: null,
   ...extra,
 });
 
@@ -147,5 +148,38 @@ describe('cancelled games', () => {
       url: '/game/7',
       tag: 'cancelled-7',
     });
+  });
+});
+
+describe('PlayStation Store page', () => {
+  const store = 'https://store.playstation.com/en-gb/concept/1';
+  const game = {
+    name: 'Game',
+    coverId: null,
+    releaseDate: '2026-11-19',
+    releaseLabel: '19 Nov 2026',
+  };
+
+  it('copies the store page IGDB lists, https only', () => {
+    const fields = (websites: { url: string; type?: { type: string } }[]) =>
+      syncedFields({ id: 1, name: 'Game', websites }, 'ps5').psStoreUrl;
+    expect(
+      fields([
+        { url: 'https://x.com', type: { type: 'Official Website' } },
+        { url: store, type: { type: 'Playstation' } },
+      ]),
+    ).toBe(store);
+    expect(
+      fields([{ url: 'http://store.playstation.com/x', type: { type: 'Playstation' } }]),
+    ).toBeNull();
+    expect(syncedFields({ id: 1, name: 'Game' }, 'ps5').psStoreUrl).toBeNull();
+  });
+
+  it('counts a new, changed or removed store page as a change', () => {
+    expect(syncChanged(game, synced({ psStoreUrl: store }))).toBe(true);
+    expect(syncChanged({ ...game, psStoreUrl: store }, synced({ psStoreUrl: store }))).toBe(false);
+    expect(syncChanged({ ...game, psStoreUrl: store }, synced())).toBe(true);
+    // Stored before the page was copied, and IGDB has none: nothing to write.
+    expect(syncChanged(game, synced())).toBe(false);
   });
 });
