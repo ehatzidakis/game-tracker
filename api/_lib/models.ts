@@ -420,6 +420,8 @@ export interface UserSettings {
   defaultPlatform: PlatformKey;
   /** A notification when the app gets something new (What's new). On unless turned off. */
   updateAlerts?: boolean;
+  /** Release-day alerts for bell games, and new-date and cancelled notifications for every game. On unless turned off. */
+  releaseAlerts?: boolean;
   /** A notification when a Wishlist game's PS Store price drops. On unless turned off. */
   priceAlerts?: boolean;
   /** PS Store prices on library games outside the Wishlist. On unless turned off. */

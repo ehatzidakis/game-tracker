@@ -30,7 +30,7 @@ import {
   type UserSettings,
 } from './models.js';
 import { platformLabel } from './platforms.js';
-import { addDays, alertDueAt, daysBetween, todayIn } from './release.js';
+import { addDays, alertDueAt, daysBetween, gameAlertsOn, todayIn } from './release.js';
 
 /** A game's small cover, as a notification's icon. */
 export function coverIcon(coverId: string | null | undefined): string | undefined {
@@ -137,11 +137,13 @@ export async function runPreorderArrivals(db: Firestore, now = Date.now()) {
 /**
  * Sends release alerts that are due: games with the bell on and an exact release day, once the
  * chosen time (e.g. 1 day before at 13:00) has passed. Each alert is sent once per release date.
+ * Skips users who turned game alerts off (releaseAlerts).
  */
 export async function runNotify(db: Firestore, now = Date.now()) {
   let sent = 0;
   for (const userRef of await userRefs(db)) {
     const settings = await settingsOf(userRef);
+    if (!gameAlertsOn(settings)) continue;
     const today = todayIn(settings.timezone, new Date(now));
     const games = await userRef.collection('games').where('notify', '==', true).get();
 
@@ -251,7 +253,8 @@ function needsRefresh(game: TrackedGame, today: string): boolean {
 /**
  * Re-reads release dates (and name, cover and whether it was cancelled) from IGDB for upcoming
  * games. When a date moves, sends a "new date" alert, whether or not the game has the release-alert
- * bell on; when a Wishlist game turns cancelled, a "was cancelled" one.
+ * bell on; when a Wishlist game turns cancelled, a "was cancelled" one. Users who turned game
+ * alerts off (releaseAlerts) get neither, but their games are still updated.
  */
 export async function runDailyRefresh(db: Firestore, now = Date.now()) {
   let checked = 0;
@@ -259,6 +262,7 @@ export async function runDailyRefresh(db: Firestore, now = Date.now()) {
 
   for (const userRef of await userRefs(db)) {
     const settings = await settingsOf(userRef);
+    const alertsOn = gameAlertsOn(settings);
     const today = todayIn(settings.timezone, new Date(now));
     const snap = await userRef.collection('games').get();
     const tracked = new Map(
@@ -292,7 +296,7 @@ export async function runDailyRefresh(db: Firestore, now = Date.now()) {
         });
         writes++;
         if (dateMoved) changes.push(`${game.name}: ${game.releaseLabel} → ${synced.releaseLabel}`);
-        if (announceNewDate(game, synced)) {
+        if (alertsOn && announceNewDate(game, synced)) {
           // Every game, not only those with the release-alert bell on; never a cancelled one.
           await sendToUser(userRef, {
             title: `New date for ${synced.name}`,
@@ -302,7 +306,7 @@ export async function runDailyRefresh(db: Firestore, now = Date.now()) {
           });
         }
         // Once, when a Wishlist game turns cancelled: it moves to the Wishlist's Cancelled group.
-        if (newlyCancelled(game, synced)) {
+        if (alertsOn && newlyCancelled(game, synced)) {
           await sendToUser(userRef, { ...cancelledNotice(game), icon: coverIcon(game.coverId) });
         }
       }
