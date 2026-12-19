@@ -11,7 +11,8 @@ import type { SearchField } from './search-field';
   imports: [LucideSearch],
   host: { class: 'shrink-0' },
   template: `
-    <!-- Keeps the field's focus on pointerdown, so leaving the field doesn't close it first. -->
+    <!-- Notes whether the field was open as the finger went down (on iPhone leaving the field can
+         close it before the click), and keeps the field's focus where the browser allows. -->
     <button
       type="button"
       class="grid size-8 place-items-center rounded-full"
@@ -23,8 +24,8 @@ import type { SearchField } from './search-field';
       aria-label="Search"
       [attr.aria-expanded]="field().shown()"
       [attr.aria-controls]="field().fieldId"
-      (pointerdown)="$event.preventDefault()"
-      (click)="field().toggle()"
+      (pointerdown)="openAtPress = field().shown(); $event.preventDefault()"
+      (click)="field().toggle(openAtPress ?? undefined); openAtPress = null"
     >
       <svg lucideSearch [size]="17" [strokeWidth]="2.25"></svg>
     </button>
@@ -32,4 +33,5 @@ import type { SearchField } from './search-field';
 })
 export class SearchButton {
   readonly field = input.required<SearchField>();
+  protected openAtPress: boolean | null = null;
 }

@@ -1,4 +1,13 @@
-import { Component, computed, ElementRef, input, model, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  model,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { LucideCircleX, LucideSearch } from '@lucide/angular';
 
 let nextId = 0;
@@ -8,7 +17,10 @@ let nextId = 0;
  *
  * Collapsible (the Calendar and Library): hidden until its page's search button opens it, sliding
  * down into its own row; shown while opened or while there's a search. Closed, it takes no space
- * and is inert. The page's button calls `toggle()` and reads `shown()` and `fieldId`.
+ * and is inert. The page's button calls `toggle()` and reads `shown()` and `fieldId`. A tap
+ * anywhere else (not a scroll) leaves it: an empty field closes, a search stays with the keyboard
+ * down. iOS doesn't take focus from a field for a tap on something that isn't a control, so taps
+ * are watched rather than relying on blur.
  */
 @Component({
   selector: 'app-search-field',
@@ -17,6 +29,9 @@ let nextId = 0;
     class: 'block',
     '[class.search-collapsible]': 'collapsible()',
     '[class.search-closed]': '!shown()',
+    '(document:pointerdown)': 'press($event)',
+    '(document:pointerup)': 'release($event)',
+    '(document:pointercancel)': 'pressAt = null',
   },
   template: `
     <!-- Collapsible: the 8px above the field is inside the part that folds away, so a closed
@@ -78,15 +93,20 @@ export class SearchField {
   /** On screen: always when not collapsible; else while opened or holding a search. */
   readonly shown = computed(() => !this.collapsible() || this.opened() || this.query() !== '');
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly inner = viewChild.required<ElementRef<HTMLElement>>('inner');
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
+  /** Where a finger went down outside the open field, to tell a tap from a scroll. */
+  protected pressAt: { x: number; y: number } | null = null;
+
   /**
    * The page's search button: opens the field with the keyboard up, or closes it and clears the
-   * search. The button keeps the field's focus on pointerdown, so leaving doesn't close it first.
+   * search. `wasShown` is whether it was open when the finger went down: on iPhone the field
+   * loses focus on the way to the tap, and an empty field closes then, before the click.
    */
-  toggle(): void {
-    if (this.shown()) {
+  toggle(wasShown = this.shown()): void {
+    if (wasShown) {
       this.opened.set(false);
       this.query.set('');
       this.field().nativeElement.blur();
@@ -102,5 +122,25 @@ export class SearchField {
   /** Leaving an empty field closes it, giving its row back. */
   protected leave(): void {
     if (this.collapsible() && !this.query()) this.opened.set(false);
+  }
+
+  protected press(event: PointerEvent): void {
+    const target = event.target as Element | null;
+    const outside =
+      this.collapsible() &&
+      this.shown() &&
+      !!target &&
+      !this.host.nativeElement.contains(target) &&
+      !target.closest?.('app-search-button');
+    this.pressAt = outside ? { x: event.clientX, y: event.clientY } : null;
+  }
+
+  /** A tap outside (moved under 10px; a scroll moves further or is cancelled) leaves the field. */
+  protected release(event: PointerEvent): void {
+    const at = this.pressAt;
+    this.pressAt = null;
+    if (!at || Math.hypot(event.clientX - at.x, event.clientY - at.y) >= 10) return;
+    this.field().nativeElement.blur();
+    if (!this.query()) this.opened.set(false);
   }
 }
