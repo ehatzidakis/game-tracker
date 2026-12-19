@@ -406,6 +406,75 @@ describe('DetailsSheetOutlet', () => {
       other.click(other.button('Adjust artwork'));
       expect(zoomRange(other.el).value).toBe('1');
     });
+
+    it('keeps the saved framing of an art picked again after adjusting another', async () => {
+      const frame = { id: 'a1', x: 0.2, y: 0.5, zoom: 1.5 };
+      const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1', frame }));
+      sheet.click(arts(sheet.el)[2]);
+      sheet.click(sheet.button('Adjust artwork'));
+      zoomTo(sheet, '2');
+      sheet.click(sheet.button('Done'));
+      sheet.click(arts(sheet.el)[1]);
+      sheet.click(sheet.button('Adjust artwork'));
+      expect(zoomRange(sheet.el).value).toBe('1.5');
+      sheet.click(sheet.button('Done'));
+      sheet.save();
+      await Promise.resolve();
+      expect(sheet.result()).not.toHaveProperty('artworkFrame');
+      expect(sheet.result()).not.toHaveProperty('artworkId');
+    });
+
+    it('keeps the saved framing of an art picked again after resetting another', async () => {
+      const frame = { id: 'a1', x: 0.2, y: 0.5, zoom: 1.5 };
+      const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1', frame }));
+      sheet.click(arts(sheet.el)[2]);
+      sheet.click(sheet.button('Adjust artwork'));
+      sheet.click(sheet.button('Reset'));
+      sheet.click(sheet.button('Done'));
+      sheet.click(arts(sheet.el)[1]);
+      sheet.save();
+      await Promise.resolve();
+      expect(sheet.result()).not.toHaveProperty('artworkFrame');
+    });
+
+    it('keeps the saved framing of a screenshot picked again after adjusting another', async () => {
+      const shots = (el: HTMLElement) =>
+        [...el.querySelectorAll('button[aria-label^="Background"]')] as HTMLButtonElement[];
+      const extras = both(null);
+      extras.backgrounds!.frame = { id: 's1', x: 0.5, y: 0.3, zoom: 1.5 };
+      const sheet = await open({ completion: 'main' }, {}, extras);
+      sheet.click(tab(sheet.el, 'Background')!);
+      sheet.click(shots(sheet.el)[1]);
+      sheet.click(sheet.button('Adjust background'));
+      zoomTo(sheet, '2');
+      sheet.click(sheet.button('Done'));
+      sheet.click(shots(sheet.el)[0]);
+      sheet.click(sheet.button('Adjust background'));
+      expect(zoomRange(sheet.el).value).toBe('1.5');
+      sheet.click(sheet.button('Done'));
+      sheet.save();
+      await Promise.resolve();
+      expect(sheet.result()).not.toHaveProperty('backgroundFrame');
+    });
+
+    it('saves no framing when Adjust is closed untouched', async () => {
+      const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1' }));
+      sheet.click(sheet.button('Adjust artwork'));
+      sheet.click(sheet.button('Done'));
+      sheet.save();
+      await Promise.resolve();
+      expect(sheet.result()).not.toHaveProperty('artworkFrame');
+    });
+
+    it('Cancel drops a framing made in Adjust', async () => {
+      const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1' }));
+      sheet.click(sheet.button('Adjust artwork'));
+      zoomTo(sheet, '2');
+      sheet.click(sheet.button('Done'));
+      sheet.click(sheet.button('Cancel'));
+      await Promise.resolve();
+      expect(sheet.result()).toBeNull();
+    });
   });
 
   describe('a DLC', () => {

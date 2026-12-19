@@ -659,7 +659,7 @@ export function parsePrice(text: string): number | null | undefined {
                     [imageId]="artworkShownId()!"
                     [aspect]="3 / 4"
                     [frame]="artworkFrameNow()"
-                    (frameChange)="artworkFrameEdit.set($event)"
+                    (frameChange)="artworkFrameEdit.set({ id: artworkShownId()!, frame: $event })"
                     (done)="adjusting.set(null)"
                   />
                 } @else {
@@ -714,7 +714,7 @@ export function parsePrice(text: string): number | null | undefined {
                     [imageId]="backgroundNow()!"
                     [aspect]="bannerAspect()"
                     [frame]="backgroundFrameNow()"
-                    (frameChange)="backgroundFrameEdit.set($event)"
+                    (frameChange)="backgroundFrameEdit.set({ id: backgroundNow()!, frame: $event })"
                     (done)="adjusting.set(null)"
                   />
                 } @else {
@@ -1003,9 +1003,12 @@ export class DetailsSheetOutlet {
   });
   /** The art card's Adjust editor, open in place of that tab's grid; null: the grids. */
   protected readonly adjusting = signal<'artwork' | 'background' | null>(null);
-  /** The framings from Adjust (null: Reset); undefined: untouched. Saved with Save. */
-  protected readonly artworkFrameEdit = signal<ArtFrame | null | undefined>(undefined);
-  protected readonly backgroundFrameEdit = signal<ArtFrame | null | undefined>(undefined);
+  /**
+   * The last framing from Adjust (frame null: Reset), with the image it was made on; undefined:
+   * untouched. It holds only while that image is shown. Saved with Save.
+   */
+  protected readonly artworkFrameEdit = signal<FrameEdit | undefined>(undefined);
+  protected readonly backgroundFrameEdit = signal<FrameEdit | undefined>(undefined);
   /** The image the card shows as ticked: your artwork, else IGDB's cover (none without one). */
   protected readonly artworkShownId = computed(
     () => this.artworkNow() ?? this.sheet.request()?.extras?.artworks?.cover ?? null,
@@ -1016,17 +1019,24 @@ export class DetailsSheetOutlet {
     if (!id) return '';
     return coverUrl(id, this.artworkNow() === null ? 'cover_big' : 'screenshot_big');
   });
-  /** The framing shown for the ticked art: yours from Adjust, else the saved one, if it's for it. */
-  protected readonly artworkFrameNow = computed(() => {
-    const edit = this.artworkFrameEdit();
-    const saved = this.sheet.request()?.extras?.artworks?.frame;
-    return frameFor(edit !== undefined ? edit : saved, this.artworkShownId());
-  });
-  protected readonly backgroundFrameNow = computed(() => {
-    const edit = this.backgroundFrameEdit();
-    const saved = this.sheet.request()?.extras?.backgrounds?.frame;
-    return frameFor(edit !== undefined ? edit : saved, this.backgroundNow());
-  });
+  /**
+   * The framing shown for the ticked art: yours from Adjust if made on it, else the saved one if
+   * it's for it.
+   */
+  protected readonly artworkFrameNow = computed(() =>
+    shownFrame(
+      this.artworkFrameEdit(),
+      this.sheet.request()?.extras?.artworks?.frame,
+      this.artworkShownId(),
+    ),
+  );
+  protected readonly backgroundFrameNow = computed(() =>
+    shownFrame(
+      this.backgroundFrameEdit(),
+      this.sheet.request()?.extras?.backgrounds?.frame,
+      this.backgroundNow(),
+    ),
+  );
   /** The game page's banner: the phone's width by 300px. */
   protected bannerAspect(): number {
     return window.innerWidth / 300;
@@ -1259,6 +1269,24 @@ export class DetailsSheetOutlet {
   protected onBackdropClick(event: MouseEvent): void {
     if (event.target === this.dialog().nativeElement) this.sheet.finish(null);
   }
+}
+
+/** A framing from Adjust (null: Reset) and the image it was made on. */
+interface FrameEdit {
+  id: string;
+  frame: ArtFrame | null;
+}
+
+/**
+ * The framing shown for an image: the edit from Adjust while it is for that image (so an edit made
+ * on another one never hides this one's saved framing), else the saved framing if it's for it.
+ */
+function shownFrame(
+  edit: FrameEdit | undefined,
+  saved: ArtFrame | null | undefined,
+  id: string | null,
+): ArtFrame | null {
+  return edit && edit.id === id ? frameFor(edit.frame, id) : frameFor(saved, id);
 }
 
 /** "2026-03-10": the day of a time, in this phone's time zone, as a date field shows it. */
