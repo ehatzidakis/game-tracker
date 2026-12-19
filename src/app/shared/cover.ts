@@ -58,10 +58,15 @@ export class Cover {
   protected readonly src = computed(() => {
     const id = this.coverId();
     if (!id) return null;
-    // Zoomed past 1.5×, the image is stretched enough to need the next size up.
+    // Zoomed past 1.5×, the image is stretched enough to need the next size up (one step only).
+    // Artworks stay in the screenshot family, which keeps the 16:9 crop the editor shows.
     const zoomed = Math.min(this.applied()?.zoom ?? 1, ZOOM_MAX) > 1.5;
-    if (!this.artwork()) return coverUrl(id, zoomed ? '720p' : this.size());
-    if (zoomed) return coverUrl(id, '1080p');
-    return coverUrl(id, this.size() === 'cover_small' ? 'screenshot_med' : 'screenshot_big');
+    const small = this.size() === 'cover_small';
+    if (!this.artwork()) {
+      if (!zoomed) return coverUrl(id, this.size());
+      return coverUrl(id, small ? 'cover_big' : '720p');
+    }
+    if (zoomed) return coverUrl(id, small ? 'screenshot_big' : 'screenshot_huge');
+    return coverUrl(id, small ? 'screenshot_med' : 'screenshot_big');
   });
 }

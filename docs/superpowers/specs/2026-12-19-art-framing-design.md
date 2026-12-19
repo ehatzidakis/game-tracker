@@ -24,9 +24,9 @@ IGDB's images are mostly much wider than where we show them. A card is 3:4, and 
 - It is drawn with CSS only, with no image-size lookup: `object-position: x% y%`, `transform: scale(zoom)` and `transform-origin: x% y%` on the cover-fitted image. This zooms about the point it is moved to. 0 and 1 are always the image's edges at any zoom, and the same framing looks the same at every card size.
 - In the editor, a drag of `d` pixels moves `x` by `−d ÷ (overflow)`, where the overflow is how far the zoomed, cover-fitted image is wider (or taller) than the frame. It is worked out from the image's natural size, read when it loads.
 - Zoomed art loads a larger IGDB size so it stays sharp:
-  - card artwork: `1080p` past zoom 1.5 (else as today);
-  - the IGDB cover: `720p` past zoom 1.5;
-  - the banner: `1080p` past zoom 1.25.
+  - card artwork: one screenshot size up past zoom 1.5 (`screenshot_huge`, or `screenshot_big` at list size), not `1080p`: the screenshot sizes keep the 16:9 crop the editor shows;
+  - the IGDB cover: one size up past zoom 1.5 (`720p`, or `cover_big` at list size);
+  - the banner: `screenshot_huge` past zoom 1.25 (keeps the 16:9 crop the editor shows; `1080p` keeps the image's own shape).
 
 ## Not doing
 

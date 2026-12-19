@@ -21,9 +21,9 @@
 - A framing applies only when `frame.id` equals the image id being drawn (`frameFor`). Missing or mismatched means centred and unzoomed, exactly as today.
 - CSS for a framing: `object-position: X% Y%; transform: scale(Z); transform-origin: X% Y%`, with X = x·100 and Y = y·100. No framing: no style at all.
 - Sharper sizes when zoomed:
-  - card artwork `1080p` when zoom > 1.5 (else today's `screenshot_big` / `screenshot_med`);
-  - IGDB cover `720p` when zoom > 1.5 (else today's size);
-  - banner `1080p` when zoom > 1.25 (else `screenshot_big`).
+  - card artwork one size up when zoom > 1.5: `screenshot_huge` (else today's `screenshot_big`), or `screenshot_big` at list size (else `screenshot_med`); not `1080p`, because the screenshot sizes keep the 16:9 crop the editor shows;
+  - IGDB cover one size up when zoom > 1.5: `720p` (else `cover_big`), or `cover_big` at list size (else `cover_small`);
+  - banner `screenshot_huge` when zoom > 1.25 (else `screenshot_big`); not `1080p`, which keeps the image's own shape, while `screenshot_huge` keeps the 16:9 crop the editor shows.
 - Mobile only: no sideways scroll, no page zoom. Only the editor's frame takes `touch-action: none`.
 - No new Vercel function file. Fields are saved through `library.edit` (`GameEdits`).
 - Tests:

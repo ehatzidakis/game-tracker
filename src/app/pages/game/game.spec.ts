@@ -1128,7 +1128,7 @@ describe('GamePage', () => {
         tracked({ backgroundFrame: { id: 'sc1', x: 0.25, y: 0.5, zoom: 2 } }),
         shots,
       );
-      expect(hero(el)).toContain('t_1080p/sc1.jpg');
+      expect(hero(el)).toContain('t_screenshot_huge/sc1.jpg');
       const img = el.querySelector<HTMLImageElement>('.hero-art img')!;
       expect(img.style.transform).toBe('scale(2)');
     });

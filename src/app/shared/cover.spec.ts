@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ArtFrame } from '../../../api/_lib/models.js';
+import type { ImageSize } from '../core/igdb';
 import { Cover } from './cover';
 
 @Component({
@@ -24,18 +25,30 @@ class ArtHost {}
 
 @Component({
   imports: [Cover],
-  template: `<app-cover [coverId]="id()" [artwork]="artwork()" [frame]="frame()" />`,
+  template: `<app-cover
+    [coverId]="id()"
+    [artwork]="artwork()"
+    [frame]="frame()"
+    [size]="size()"
+  />`,
 })
 class FrameHost {
   readonly id = signal('a1');
+  readonly size = signal<ImageSize>('cover_big');
   readonly artwork = signal(true);
   readonly frame = signal<ArtFrame | null>(null);
 }
 
 describe('Cover framing', () => {
-  function render(id: string, artwork: boolean, frame: ArtFrame | null): HTMLImageElement {
+  function render(
+    id: string,
+    artwork: boolean,
+    frame: ArtFrame | null,
+    size: ImageSize = 'cover_big',
+  ): HTMLImageElement {
     const fixture = TestBed.createComponent(FrameHost);
     fixture.componentInstance.id.set(id);
+    fixture.componentInstance.size.set(size);
     fixture.componentInstance.artwork.set(artwork);
     fixture.componentInstance.frame.set(frame);
     fixture.detectChanges();
@@ -47,7 +60,8 @@ describe('Cover framing', () => {
     expect(img.style.transform).toBe('scale(2)');
     expect(img.style.objectPosition).toBe('30% 50%');
     expect(img.style.transformOrigin).toBe('30% 50%');
-    expect(img.getAttribute('src')).toContain('t_1080p');
+    // One size up within the screenshot family: same 16:9 crop as the editor's preview.
+    expect(img.getAttribute('src')).toContain('t_screenshot_huge');
   });
 
   it('ignores a framing for another image', () => {
@@ -59,6 +73,16 @@ describe('Cover framing', () => {
   it('loads a zoomed IGDB cover at 720p', () => {
     const img = render('c1', false, { id: 'c1', x: 0.5, y: 0.5, zoom: 1.6 });
     expect(img.getAttribute('src')).toContain('t_720p');
+  });
+
+  it('loads a zoomed small size only one step up', () => {
+    const zoomed = { x: 0.5, y: 0.5, zoom: 2 };
+    expect(
+      render('a1', true, { id: 'a1', ...zoomed }, 'cover_small').getAttribute('src'),
+    ).toContain('t_screenshot_big/a1.jpg');
+    expect(
+      render('c1', false, { id: 'c1', ...zoomed }, 'cover_small').getAttribute('src'),
+    ).toContain('t_cover_big/c1.jpg');
   });
 });
 

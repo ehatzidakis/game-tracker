@@ -1322,10 +1322,13 @@ function heroIdOf(d: GameDetails | null | undefined, picked?: string | null): st
   return picked ?? d?.screenshots?.[0]?.image_id ?? d?.artworks?.[0]?.image_id ?? null;
 }
 
-/** The banner's picture: a sharper size once your framing zooms it in past 1.25×. */
+/**
+ * The banner's picture: a sharper size once your framing zooms it in past 1.25×. screenshot_huge,
+ * not 1080p: it keeps the 16:9 crop the editor shows (1080p keeps the image's own shape).
+ */
 function heroUrl(id: string, frame: ArtFrame | null): string {
   const zoomed = Math.min(frame?.zoom ?? 1, ZOOM_MAX) > 1.25;
-  return coverUrl(id, zoomed ? '1080p' : 'screenshot_big');
+  return coverUrl(id, zoomed ? 'screenshot_huge' : 'screenshot_big');
 }
 
 /** Moves the page from one place to another along the x axis; resolves when it's there. */
