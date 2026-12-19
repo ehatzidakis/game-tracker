@@ -902,13 +902,24 @@ export class GamePage {
   protected readonly editionRows = computed(() =>
     editionRows(this.priceQuery.data(), this.shownEdition()?.productId ?? null, this.name()),
   );
-  protected readonly priceTag = computed(() => priceTag(this.shownEdition(), this.hasPlus()));
+  /**
+   * Prices for owned games turned off in Settings: a library game outside the Wishlist shows no
+   * price (its store button stays). Wishlist games and games not in the library keep theirs.
+   */
+  private readonly priceHidden = computed(() => {
+    const game = this.tracked();
+    return this.library.settings().ownedPrices === false && !!game && game.status !== 'wishlist';
+  });
+  protected readonly priceTag = computed(() =>
+    this.priceHidden() ? null : priceTag(this.shownEdition(), this.hasPlus()),
+  );
   protected readonly saleLines = computed(() => saleLines(this.shownEdition()));
   protected readonly historyRows = computed(() => historyRows(this.shownEdition()));
   protected readonly priceCurrent = computed(() => this.shownEdition()?.current ?? null);
   /** A PS4/PS5 game's price is on its way: the button row keeps its room so nothing moves. */
   protected readonly priceSlot = computed(
-    () => this.onPlayStation() && !this.preview() && this.priceQuery.isPending(),
+    () =>
+      this.onPlayStation() && !this.preview() && !this.priceHidden() && this.priceQuery.isPending(),
   );
   /** The price panel under the header; folded on every visit. */
   protected readonly priceOpen = signal(false);

@@ -397,6 +397,8 @@ export interface UserSettings {
   updateAlerts?: boolean;
   /** A notification when a Wishlist game's PS Store price drops. On unless turned off. */
   priceAlerts?: boolean;
+  /** PS Store prices on library games outside the Wishlist. On unless turned off. */
+  ownedPrices?: boolean;
   /** The Now playing area at the top of the Calendar. On unless turned off. */
   nowPlaying?: boolean;
   /** The Playing game it shows (igdbId); the most recently played one when unset or not Playing. */
