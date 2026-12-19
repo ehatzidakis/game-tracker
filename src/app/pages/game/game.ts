@@ -100,6 +100,7 @@ import {
 import { Grow } from '../../shared/fit-content';
 import { ScoreRing } from '../../shared/score-ring';
 import { PsPlusIcon } from '../../shared/ps-plus-icon';
+import { rememberSettingsTab } from '../settings/settings-tabs';
 
 /** IGDB game types counted as remakes and remasters in a series (remake, remaster, expanded). */
 const REMADE_TYPES = [8, 9, 10];
@@ -1283,8 +1284,13 @@ export class GamePage {
     if (!t) return;
     const notify = !t.notify;
     this.library.edit(t, { notify });
-    if (notify && !this.push.enabledHere()) {
+    if (!notify) return;
+    if (!this.push.enabledHere()) {
+      rememberSettingsTab('alerts');
       this.toast.show('Alert saved. Turn on notifications in Settings to get it on this phone.');
+    } else if (this.library.settings().releaseAlerts === false) {
+      rememberSettingsTab('alerts');
+      this.toast.show('Alert saved. Turn on Games with alerts in Settings to get it.');
     }
   }
 

@@ -21,7 +21,6 @@ import { DELETE as psnUnlink, GET as psnPrice, POST as psnLink } from '../api/ps
 import { POST as psnImport } from '../api/psn-import.ts';
 import { POST as psnSync } from '../api/psn-sync.ts';
 import { GET as psnTrophies } from '../api/psn-trophies.ts';
-import { POST as pushTest } from '../api/push-test.ts';
 import { GET as signupCheck, POST as signup } from '../api/signup.ts';
 
 type Handler = (request: Request) => Promise<Response>;
@@ -30,7 +29,6 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/igdb': { POST: igdb },
   '/api/opencritic': { GET: opencritic, POST: opencriticScores, PUT: opencriticOwn },
   '/api/calendar.ics': { GET: calendar },
-  '/api/push-test': { POST: pushTest },
   '/api/psn': { GET: psnPrice, POST: psnLink, DELETE: psnUnlink },
   '/api/psn-sync': { POST: psnSync },
   '/api/psn-import': { POST: psnImport },

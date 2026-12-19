@@ -2,7 +2,6 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideBell,
-  LucideCalendarClock,
   LucideCalendarPlus,
   LucideCalendarSync,
   LucideChevronRight,
@@ -11,7 +10,6 @@ import {
   LucideCopy,
   LucideGamepad2,
   LucideImage,
-  LucideLayoutGrid,
   LucideLibrary,
   LucidePalette,
   LucideRotateCcw,
@@ -37,6 +35,12 @@ import { BackdropService } from '../../core/backdrop';
 import { WallpaperService } from '../../core/wallpaper';
 import { NamesService } from '../../core/names';
 import { tabLabel, tabOrder } from '../library/library-tabs';
+import {
+  rememberedSettingsTab,
+  rememberSettingsTab,
+  SETTINGS_TABS,
+  type SettingsTab,
+} from './settings-tabs';
 import { GROUNDS, GroundService } from '../../core/ground';
 import { subscribeUrl } from '../../core/calendar-link';
 import { isAndroid } from '../../core/platform';
@@ -54,8 +58,7 @@ import { TabTitle } from '../../shared/tab-title';
     PinnedTop,
     RouterLink,
     LucideBell,
-    LucideCalendarClock,
-  LucideCalendarPlus,
+    LucideCalendarPlus,
     LucideCalendarSync,
     LucideChevronRight,
     LucideChevronsUpDown,
@@ -63,7 +66,6 @@ import { TabTitle } from '../../shared/tab-title';
     LucideCopy,
     LucideGamepad2,
     LucideImage,
-    LucideLayoutGrid,
     LucideLibrary,
     LucidePalette,
     LucideRotateCcw,
@@ -76,6 +78,15 @@ import { TabTitle } from '../../shared/tab-title';
   templateUrl: './settings.html',
 })
 export class SettingsPage {
+  protected readonly settingsTabs = SETTINGS_TABS;
+  /** The tab you're on; coming back from Theme or Tab order lands on the same one. */
+  protected readonly tab = signal<SettingsTab>(rememberedSettingsTab());
+
+  protected setTab(tab: SettingsTab): void {
+    this.tab.set(tab);
+    rememberSettingsTab(tab);
+  }
+
   protected readonly auth = inject(AuthService);
   protected readonly library = inject(LibraryService);
   protected readonly push = inject(PushService);
@@ -224,15 +235,6 @@ export class SettingsPage {
     }
   }
 
-  protected async sendTest(): Promise<void> {
-    try {
-      await this.push.sendTest();
-      this.toast.show('Test sent. It should arrive in a few seconds.');
-    } catch (error) {
-      this.toast.error("Couldn't send the test notification.", error);
-    }
-  }
-
   protected setTime(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     if (/^\d{2}:\d{2}$/.test(value)) this.library.saveSettings({ notifyTime: value });
@@ -244,6 +246,7 @@ export class SettingsPage {
     });
   }
 
+  protected readonly defaultEventAlertMinutes = DEFAULT_EVENT_ALERT_MINUTES;
   protected readonly eventAlertChoices = EVENT_ALERT_CHOICES;
   protected readonly eventAlertLabel = eventAlertLabel;
 

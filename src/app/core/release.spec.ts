@@ -1,6 +1,7 @@
 import {
   alertDueAt,
   daysBetween,
+  gameAlertsOn,
   pickRelease,
   todayIn,
   toReleaseDateInfo,
@@ -118,5 +119,13 @@ describe('dates and alerts', () => {
 
   it('has no alert for vague dates', () => {
     expect(alertDueAt({ date: '2027-09-30', precision: 'quarter' }, athens)).toBeNull();
+  });
+});
+
+describe('gameAlertsOn', () => {
+  it('is on unless turned off', () => {
+    expect(gameAlertsOn({})).toBe(true);
+    expect(gameAlertsOn({ releaseAlerts: true })).toBe(true);
+    expect(gameAlertsOn({ releaseAlerts: false })).toBe(false);
   });
 });

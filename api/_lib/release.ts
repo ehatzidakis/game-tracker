@@ -1,5 +1,5 @@
 // Release-date logic shared by the app and the server functions. No dependencies.
-import type { Release, ReleaseDateInfo, ReleasePrecision } from './models.js';
+import type { Release, ReleaseDateInfo, ReleasePrecision, UserSettings } from './models.js';
 
 /** IGDB release_date as returned with `release_dates.*` fields. */
 export interface IgdbReleaseDate {
@@ -152,6 +152,11 @@ export function zonedTime(date: string, time: string, timezone: string): number 
   const first = guess - zoneOffset(timezone, guess);
   // Correct once in case the guess fell on the other side of a DST change.
   return guess - zoneOffset(timezone, first);
+}
+
+/** Whether game notifications (release day, new date, cancelled) are on: yes unless turned off. */
+export function gameAlertsOn(settings: Pick<UserSettings, 'releaseAlerts'>): boolean {
+  return settings.releaseAlerts !== false;
 }
 
 /**

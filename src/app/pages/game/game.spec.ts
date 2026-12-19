@@ -14,6 +14,8 @@ import type { OpenCriticScore } from '../../../../api/_lib/opencritic-match.js';
 import { LibraryService } from '../../core/library.service';
 import { PageTitle } from '../../core/page-title';
 import { PushService } from '../../core/push.service';
+import { ToastService } from '../../core/toast.service';
+import { rememberedSettingsTab, rememberSettingsTab } from '../settings/settings-tabs';
 import { ChoiceSheet } from '../../shared/choice-sheet';
 import { DetailsSheet, parsePrice } from '../../shared/details-sheet';
 import {
@@ -1088,6 +1090,51 @@ describe('GamePage', () => {
     expect(el.querySelector('[aria-label=Completion]')).toBeNull();
     (el.querySelector('button[aria-labelledby=alert-label]') as HTMLButtonElement).click();
     expect(edits).toEqual([{ notify: true }]);
+  });
+
+  describe('turning a bell on', () => {
+    const bell = (el: HTMLElement) =>
+      el.querySelector('button[aria-labelledby=alert-label]') as HTMLButtonElement;
+
+    it('points to Settings when push is off on this phone, and opens it on Alerts', async () => {
+      rememberSettingsTab('sync');
+      const { el } = await render(tracked({}));
+      bell(el).click();
+      expect(TestBed.inject(ToastService).current()?.message).toBe(
+        'Alert saved. Turn on notifications in Settings to get it on this phone.',
+      );
+      expect(rememberedSettingsTab()).toBe('alerts');
+    });
+
+    it('says so when Games with alerts is off in Settings', async () => {
+      rememberSettingsTab('sync');
+      const r = await render(tracked({}));
+      (TestBed.inject(PushService) as unknown as { enabledHere: () => boolean }).enabledHere = () =>
+        true;
+      r.settings.set({ ...DEFAULT_SETTINGS, releaseAlerts: false } as typeof DEFAULT_SETTINGS);
+      bell(r.el).click();
+      expect(TestBed.inject(ToastService).current()?.message).toBe(
+        'Alert saved. Turn on Games with alerts in Settings to get it.',
+      );
+      expect(rememberedSettingsTab()).toBe('alerts');
+    });
+
+    it('stays quiet when push and Games with alerts are both on', async () => {
+      rememberSettingsTab('sync');
+      const r = await render(tracked({}));
+      (TestBed.inject(PushService) as unknown as { enabledHere: () => boolean }).enabledHere = () =>
+        true;
+      bell(r.el).click();
+      expect(TestBed.inject(ToastService).current()).toBeNull();
+      expect(rememberedSettingsTab()).toBe('sync');
+    });
+
+    it('stays quiet when turning a bell off', async () => {
+      const r = await render(tracked({ notify: true }));
+      r.settings.set({ ...DEFAULT_SETTINGS, releaseAlerts: false } as typeof DEFAULT_SETTINGS);
+      bell(r.el).click();
+      expect(TestBed.inject(ToastService).current()).toBeNull();
+    });
   });
 
   it('shows how far you got in your data, and a trophy by the name for Platinum', async () => {
