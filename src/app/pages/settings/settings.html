@@ -277,7 +277,7 @@
   </p>
 </section>
 
-<!-- Library: the order of its tabs -->
+<!-- Library: the order of its tabs, and PS Store prices on games you have (pages/game). -->
 <section aria-labelledby="library-title">
   <h2 id="library-title" class="section-title">
     <span class="section-icon" aria-hidden="true"><svg lucideLibrary [size]="17" [strokeWidth]="2.25"></svg></span>
@@ -294,7 +294,23 @@
         class="-mr-1 shrink-0 text-faint"
       ></svg>
     </a>
+    <div class="row">
+      <p id="owned-prices-label" class="flex-1">Prices for owned games</p>
+      <button
+        type="button"
+        role="switch"
+        class="switch"
+        aria-labelledby="owned-prices-label"
+        [attr.aria-checked]="s.ownedPrices !== false"
+        (click)="library.saveSettings({ ownedPrices: s.ownedPrices === false })"
+      >
+        <span></span>
+      </button>
+    </div>
   </div>
+  <p class="group-footer">
+    Off, PS Store prices show only on Wishlist games and games not in your library.
+  </p>
 </section>
 
 <!-- Calendar subscription -->

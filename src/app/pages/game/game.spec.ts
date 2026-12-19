@@ -776,6 +776,50 @@ describe('GamePage', () => {
       expect(line.classList.contains('text-muted')).toBe(true);
     });
 
+    describe('with Prices for owned games off', () => {
+      const url = 'https://store.playstation.com/en-gr/concept/10000333';
+      const turnOff = (r: Awaited<ReturnType<typeof withPrice>>) => {
+        r.settings.set({ ...DEFAULT_SETTINGS, ownedPrices: false } as typeof DEFAULT_SETTINGS);
+        r.fixture.detectChanges();
+      };
+
+      it('hides the price of a library game outside the Wishlist, keeping the store button', async () => {
+        const r = await withPrice(priced(), tracked({ status: 'backlog', psStoreUrl: url }));
+        expect(pill(r.el)).not.toBeNull();
+        turnOff(r);
+        expect(pill(r.el)).toBeNull();
+        expect(r.el.querySelector('header a[aria-label="PlayStation Store"]')).not.toBeNull();
+      });
+
+      it('still shows the price of a Wishlist game', async () => {
+        const r = await withPrice(priced(), tracked({ status: 'wishlist' }));
+        turnOff(r);
+        expect(pill(r.el)).not.toBeNull();
+      });
+
+      it('still shows the price of a game not in the library', async () => {
+        const r = await render(
+          null,
+          details,
+          NO_OPENCRITIC,
+          [],
+          [],
+          {},
+          undefined,
+          false,
+          undefined,
+          [],
+          priced(),
+        );
+        // Its details load first, then its price.
+        await new Promise((res) => setTimeout(res, 20));
+        await r.fixture.whenStable();
+        r.fixture.detectChanges();
+        turnOff(r);
+        expect(pill(r.el)).not.toBeNull();
+      });
+    });
+
     it('leaves nothing beside the button when there is no price', async () => {
       const url = 'https://store.playstation.com/en-gb/concept/1';
       const { el } = await render(tracked({}), {
