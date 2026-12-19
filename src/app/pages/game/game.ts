@@ -1197,10 +1197,12 @@ export class GamePage {
           cover: this.details.data()?.cover?.image_id ?? t.coverId,
           choices: (this.details.data()?.artworks ?? []).map((a) => a.image_id),
           current: t.artworkId ?? null,
+          frame: t.artworkFrame ?? null,
         },
         backgrounds: {
           choices: (this.details.data()?.screenshots ?? []).map((s) => s.image_id),
           current: t.backgroundId ?? null,
+          frame: t.backgroundFrame ?? null,
         },
         action: {
           label: 'Check OpenCritic now',

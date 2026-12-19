@@ -1158,10 +1158,23 @@ describe('GamePage', () => {
       expect(sheet2.request()?.extras?.backgrounds).toEqual({
         choices: ['sc1', 'sc2'],
         current: 'sc2',
+        frame: null,
       });
       sheet2.finish({ backgroundId: 'sc1' });
       await Promise.resolve();
       expect(edits).toEqual([{ backgroundId: 'sc1' }]);
+    });
+
+    it('offers your framings in Edit my data', async () => {
+      const F1 = { id: 'a1', x: 0.3, y: 0.5, zoom: 1.5 };
+      const F2 = { id: 'sc2', x: 0.5, y: 0.25, zoom: 2 };
+      const { el, sheet2 } = await render(
+        tracked({ backgroundId: 'sc2', backgroundFrame: F2, artworkFrame: F1 }),
+        shots,
+      );
+      pencil(el).click();
+      expect(sheet2.request()?.extras?.backgrounds?.frame).toEqual(F2);
+      expect(sheet2.request()?.extras?.artworks?.frame).toEqual(F1);
     });
   });
 

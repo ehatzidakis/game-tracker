@@ -67,8 +67,21 @@ async function open(
   };
   const button = (text: string) =>
     [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
-  return { el, save, click, button, result: () => result };
+  return { el, save, click, button, detect: () => fixture.detectChanges(), result: () => result };
 }
+
+/** A game with artworks and screenshots; `art` overrides the artwork pick and its framing. */
+const both = (
+  current: string | null,
+  art: Partial<NonNullable<EditExtras['artworks']>> = {},
+): EditExtras => ({
+  artworks: { cover: 'c1', choices: ['a1', 'a2'], current: null, frame: null, ...art },
+  backgrounds: { choices: ['s1', 's2', 's3'], current, frame: null },
+});
+const tab = (el: HTMLElement, name: string) =>
+  [...el.querySelectorAll('[role=tablist] [role=tab]')].find(
+    (t) => t.textContent!.trim() === name,
+  ) as HTMLButtonElement | undefined;
 
 describe('DetailsSheetOutlet', () => {
   describe('the Completed date', () => {
@@ -244,7 +257,7 @@ describe('DetailsSheetOutlet', () => {
 
   describe('the card’s artwork', () => {
     const artworks = (current: string | null) => ({
-      artworks: { cover: 'c1', choices: ['a1', 'a2'], current },
+      artworks: { cover: 'c1', choices: ['a1', 'a2'], current, frame: null },
     });
     const choices = (el: HTMLElement) =>
       [...el.querySelectorAll('button[aria-label^="Artwork"]')] as HTMLButtonElement[];
@@ -279,14 +292,6 @@ describe('DetailsSheetOutlet', () => {
   });
 
   describe('the game’s background', () => {
-    const both = (current: string | null) => ({
-      artworks: { cover: 'c1', choices: ['a1', 'a2'], current: null },
-      backgrounds: { choices: ['s1', 's2', 's3'], current },
-    });
-    const tab = (el: HTMLElement, name: string) =>
-      [...el.querySelectorAll('[role=tablist] [role=tab]')].find(
-        (t) => t.textContent!.trim() === name,
-      ) as HTMLButtonElement | undefined;
     const shots = (el: HTMLElement) =>
       [...el.querySelectorAll('button[aria-label^="Background"]')] as HTMLButtonElement[];
     const arts = (el: HTMLElement) =>
@@ -332,13 +337,74 @@ describe('DetailsSheetOutlet', () => {
         { completion: 'main' },
         {},
         {
-          artworks: { cover: 'c1', choices: [], current: null },
+          artworks: { cover: 'c1', choices: [], current: null, frame: null },
           backgrounds: both(null).backgrounds,
         },
       );
       expect(el.querySelector('[role=tablist]')).toBeNull();
       expect(shots(el)).toHaveLength(3);
       expect(el.textContent).toContain('Background');
+    });
+  });
+
+  describe('framing the art', () => {
+    const arts = (el: HTMLElement) =>
+      [...el.querySelectorAll('button[aria-label^="Artwork"]')] as HTMLButtonElement[];
+    const zoomRange = (el: HTMLElement) =>
+      el.querySelector('input[aria-label="Zoom"]') as HTMLInputElement;
+    const zoomTo = (sheet: Awaited<ReturnType<typeof open>>, value: string) => {
+      zoomRange(sheet.el).value = value;
+      zoomRange(sheet.el).dispatchEvent(new Event('input'));
+      sheet.detect();
+    };
+
+    it('adjusts the picked artwork and saves its framing', async () => {
+      const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1' }));
+      sheet.click(sheet.button('Adjust artwork'));
+      expect(sheet.el.querySelector('app-art-adjust')).not.toBeNull();
+      expect(arts(sheet.el)).toHaveLength(0);
+      zoomTo(sheet, '2');
+      sheet.click(sheet.button('Done'));
+      expect(sheet.el.querySelector('app-art-adjust')).toBeNull();
+      expect(arts(sheet.el)).toHaveLength(3);
+      sheet.save();
+      await Promise.resolve();
+      expect(sheet.result()!.artworkFrame).toEqual({ id: 'a1', x: 0.5, y: 0.5, zoom: 2 });
+    });
+
+    it('frames the first screenshot when no background is picked', async () => {
+      const sheet = await open({ completion: 'main' }, {}, both(null));
+      sheet.click(tab(sheet.el, 'Background')!);
+      sheet.click(sheet.button('Adjust background'));
+      zoomTo(sheet, '2');
+      sheet.save();
+      await Promise.resolve();
+      expect(sheet.result()!.backgroundFrame!.id).toBe('s1');
+    });
+
+    it('Reset removes a saved framing', async () => {
+      const frame = { id: 'a1', x: 0.2, y: 0.5, zoom: 2 };
+      const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1', frame }));
+      sheet.click(sheet.button('Adjust artwork'));
+      sheet.click(sheet.button('Reset'));
+      sheet.click(sheet.button('Done'));
+      sheet.save();
+      await Promise.resolve();
+      expect(sheet.result()!.artworkFrame).toBeNull();
+    });
+
+    it('saves no framing when untouched, and drops it with another pick', async () => {
+      const untouched = await open({ completion: 'main' }, {}, both(null));
+      untouched.save();
+      await Promise.resolve();
+      expect(untouched.result()).not.toHaveProperty('artworkFrame');
+      TestBed.resetTestingModule();
+
+      const frame = { id: 'a1', x: 0.2, y: 0.5, zoom: 2 };
+      const other = await open({ completion: 'main' }, {}, both(null, { current: 'a1', frame }));
+      other.click(arts(other.el)[2]);
+      other.click(other.button('Adjust artwork'));
+      expect(zoomRange(other.el).value).toBe('1');
     });
   });
 
