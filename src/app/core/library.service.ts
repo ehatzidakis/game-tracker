@@ -46,6 +46,7 @@ export type GameEdits = Partial<
     | 'pricePaid'
     | 'boughtFrom'
     | 'artworkId'
+    | 'backgroundId'
     | 'orderedOn'
     | 'completedAt'
     | 'completedAtManual'

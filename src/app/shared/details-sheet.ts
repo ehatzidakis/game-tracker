@@ -23,6 +23,7 @@ import {
 } from '../../../api/_lib/models.js';
 import { LucideCheck, LucideExternalLink } from '@lucide/angular';
 import { Cover } from './cover';
+import { coverUrl } from '../core/igdb';
 import { SheetError, SheetErrorNote } from './sheet-error';
 import type { OwnScores } from '../../../api/_lib/opencritic-match.js';
 import { parsePlaytime, splitPlaytime } from '../core/playtime';
@@ -60,6 +61,8 @@ export type SheetResult = Partial<MyData> & {
   completedAtManual?: boolean;
   /** The card's art: an artwork's image id, or null for IGDB's cover. Only when it changed. */
   artworkId?: string | null;
+  /** The page's background: a screenshot's image id. Only when it changed. */
+  backgroundId?: string | null;
   status?: Status;
   rating?: number | null;
   scores?: OwnScores;
@@ -126,6 +129,8 @@ export interface EditExtras {
   action?: SheetAction;
   /** The card's art to pick: IGDB's cover, then its artworks; `current` is your pick (or null). */
   artworks?: { cover: string | null; choices: readonly string[]; current: string | null };
+  /** The page's background to pick: the game's screenshots; `current` is your pick (or null). */
+  backgrounds?: { choices: readonly string[]; current: string | null };
 }
 
 interface SheetRequest {
@@ -590,12 +595,41 @@ export function parsePrice(text: string): number | null | undefined {
             }
           </div>
           @let extras = req.extras;
-          @if (extras?.artworks; as art) {
-            @if (art.choices.length) {
-              <!-- The card's art: IGDB's cover, then its artworks, each cropped as the card shows
-                   it. A wrapping grid (no sideways scrolling); the art loads as it's scrolled to. -->
-              <div class="grouped mt-2 rounded-[14px]! bg-sheet! px-4 pt-3 pb-4 backdrop-blur-xl">
-                <h3 class="pb-2 text-[13px] leading-4.5 text-muted">Artwork</h3>
+          @let art = extras?.artworks;
+          @let bg = extras?.backgrounds;
+          @let hasArt = !!art?.choices?.length;
+          @let hasBg = !!bg?.choices?.length;
+          @if (hasArt || hasBg) {
+            <!-- The art card: Artwork (the card's art: IGDB's cover, then its artworks, each cropped as
+                 the card shows it) and Background (the screenshot across the top of the game's page),
+                 as tabs when the game has both. Wrapping grids (no sideways scrolling); the art loads
+                 as it's scrolled to. -->
+            <div class="grouped mt-2 rounded-[14px]! bg-sheet! px-4 pt-3 pb-4 backdrop-blur-xl">
+              @if (hasArt && hasBg) {
+                <div class="segmented mb-3" role="tablist" aria-label="Art">
+                  <button
+                    type="button"
+                    role="tab"
+                    [attr.aria-selected]="artTab() === 'artwork'"
+                    (click)="artTab.set('artwork')"
+                  >
+                    Artwork
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    [attr.aria-selected]="artTab() === 'background'"
+                    (click)="artTab.set('background')"
+                  >
+                    Background
+                  </button>
+                </div>
+              } @else {
+                <h3 class="pb-2 text-[13px] leading-4.5 text-muted">
+                  {{ hasArt ? 'Artwork' : 'Background' }}
+                </h3>
+              }
+              @if (hasArt && (!hasBg || artTab() === 'artwork')) {
                 <div class="grid grid-cols-3 gap-2">
                   <button
                     type="button"
@@ -605,14 +639,14 @@ export function parsePrice(text: string): number | null | undefined {
                     [attr.aria-pressed]="artworkNow() === null"
                     (click)="artworkPick.set(null)"
                   >
-                    <app-cover [coverId]="art.cover" [name]="req.name" />
+                    <app-cover [coverId]="art!.cover" [name]="req.name" />
                     @if (artworkNow() === null) {
                       <span class="art-tick" aria-hidden="true">
                         <svg lucideCheck [size]="14" [strokeWidth]="3"></svg>
                       </span>
                     }
                   </button>
-                  @for (id of art.choices; track id; let i = $index) {
+                  @for (id of art!.choices; track id; let i = $index) {
                     <button
                       type="button"
                       class="relative rounded-[6px] active:opacity-70"
@@ -630,8 +664,33 @@ export function parsePrice(text: string): number | null | undefined {
                     </button>
                   }
                 </div>
-              </div>
-            }
+              } @else if (hasBg) {
+                <div class="grid grid-cols-2 gap-2">
+                  @for (id of bg!.choices; track id; let i = $index) {
+                    <button
+                      type="button"
+                      class="relative rounded-[6px] active:opacity-70"
+                      [class.art-picked]="backgroundNow() === id"
+                      [attr.aria-label]="'Background: screenshot ' + (i + 1)"
+                      [attr.aria-pressed]="backgroundNow() === id"
+                      (click)="backgroundPick.set(id)"
+                    >
+                      <img
+                        [src]="coverUrl(id, 'screenshot_med')"
+                        alt=""
+                        loading="lazy"
+                        class="block aspect-video w-full rounded-[6px] bg-raised object-cover"
+                      />
+                      @if (backgroundNow() === id) {
+                        <span class="art-tick" aria-hidden="true">
+                          <svg lucideCheck [size]="14" [strokeWidth]="3"></svg>
+                        </span>
+                      }
+                    </button>
+                  }
+                </div>
+              }
+            </div>
           }
           @if (extras?.scores || extras?.action) {
             <!-- Scores: for the few games OpenCritic matches wrong (old ones, some editions). -->
@@ -865,6 +924,15 @@ export class DetailsSheetOutlet {
   protected readonly backToPsn = signal(false);
   /** The card's art you tapped: an artwork's id, null for IGDB's cover; undefined: untouched. */
   protected readonly artworkPick = signal<string | null | undefined>(undefined);
+  /** Which art the art card shows when it has both: the card's artwork or the page's background. */
+  protected readonly artTab = signal<'artwork' | 'background'>('artwork');
+  /** The background screenshot you tapped; undefined: untouched. */
+  protected readonly backgroundPick = signal<string | undefined>(undefined);
+  /** The background shown as picked: your tap, else your saved pick, else the first screenshot. */
+  protected readonly backgroundNow = computed(() => {
+    const bg = this.sheet.request()?.extras?.backgrounds;
+    return this.backgroundPick() ?? bg?.current ?? bg?.choices[0] ?? null;
+  });
   /** The art ticked: what you tapped, else what the card has now. */
   protected readonly artworkNow = computed(() => {
     const pick = this.artworkPick();
@@ -924,6 +992,7 @@ export class DetailsSheetOutlet {
   });
   protected readonly splitPlaytime = splitPlaytime;
   protected readonly hltbTimes = HLTB_TIMES;
+  protected readonly coverUrl = coverUrl;
 
   constructor() {
     effect(() => {
@@ -937,6 +1006,8 @@ export class DetailsSheetOutlet {
         this.completion.set(req.initial.completion ?? null);
         this.backToPsn.set(false);
         this.artworkPick.set(undefined);
+        this.artTab.set('artwork');
+        this.backgroundPick.set(undefined);
         this.status.set(req.statusEdit?.status ?? null);
         this.rating.set(req.statusEdit?.rating ?? null);
         this.ratingPreview.set(null);
@@ -1031,6 +1102,12 @@ export class DetailsSheetOutlet {
     const pick = this.artworkPick();
     if (extras?.artworks && pick !== undefined && pick !== extras.artworks.current) {
       data.artworkId = pick;
+    }
+    // The page's background, only when you picked another screenshot than the one it shows.
+    const bg = extras?.backgrounds;
+    const shot = this.backgroundPick();
+    if (bg && shot !== undefined && shot !== (bg.current ?? bg.choices[0] ?? null)) {
+      data.backgroundId = shot;
     }
     if (extras?.scores) {
       const critic = parseScore(field('critic'));

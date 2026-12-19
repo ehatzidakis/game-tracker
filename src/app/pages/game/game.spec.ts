@@ -1109,6 +1109,33 @@ describe('GamePage', () => {
     expect(platinum.el.textContent).not.toContain('Platinum ');
   });
 
+  describe('the page background', () => {
+    const shots = { ...details, screenshots: [{ image_id: 'sc1' }, { image_id: 'sc2' }] };
+    const hero = (el: HTMLElement) => el.querySelector('.hero-art img')?.getAttribute('src');
+
+    it('is the first screenshot until you pick one', async () => {
+      const { el } = await render(tracked({}), shots);
+      expect(hero(el)).toContain('/sc1.jpg');
+    });
+
+    it('is the screenshot you picked', async () => {
+      const { el } = await render(tracked({ backgroundId: 'sc2' }), shots);
+      expect(hero(el)).toContain('/sc2.jpg');
+    });
+
+    it('offers the screenshots in Edit my data and saves your pick', async () => {
+      const { el, edits, sheet2 } = await render(tracked({ backgroundId: 'sc2' }), shots);
+      pencil(el).click();
+      expect(sheet2.request()?.extras?.backgrounds).toEqual({
+        choices: ['sc1', 'sc2'],
+        current: 'sc2',
+      });
+      sheet2.finish({ backgroundId: 'sc1' });
+      await Promise.resolve();
+      expect(edits).toEqual([{ backgroundId: 'sc1' }]);
+    });
+  });
+
   it('changes how far you got in Edit my data', async () => {
     const { el, edits, sheet2 } = await render(
       tracked({ status: 'completed', releaseDate: '2020-01-01', completion: 'main' }),

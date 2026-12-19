@@ -278,6 +278,70 @@ describe('DetailsSheetOutlet', () => {
     });
   });
 
+  describe('the game’s background', () => {
+    const both = (current: string | null) => ({
+      artworks: { cover: 'c1', choices: ['a1', 'a2'], current: null },
+      backgrounds: { choices: ['s1', 's2', 's3'], current },
+    });
+    const tab = (el: HTMLElement, name: string) =>
+      [...el.querySelectorAll('[role=tablist] [role=tab]')].find(
+        (t) => t.textContent!.trim() === name,
+      ) as HTMLButtonElement | undefined;
+    const shots = (el: HTMLElement) =>
+      [...el.querySelectorAll('button[aria-label^="Background"]')] as HTMLButtonElement[];
+    const arts = (el: HTMLElement) =>
+      [...el.querySelectorAll('button[aria-label^="Artwork"]')] as HTMLButtonElement[];
+
+    it('shows Artwork and Background as tabs, Artwork first', async () => {
+      const { el, click } = await open({ completion: 'main' }, {}, both(null));
+      expect(tab(el, 'Artwork')?.getAttribute('aria-selected')).toBe('true');
+      expect(tab(el, 'Background')?.getAttribute('aria-selected')).toBe('false');
+      expect(arts(el)).toHaveLength(3);
+      expect(shots(el)).toHaveLength(0);
+      click(tab(el, 'Background')!);
+      expect(tab(el, 'Background')?.getAttribute('aria-selected')).toBe('true');
+      expect(arts(el)).toHaveLength(0);
+      expect(shots(el).map((b) => b.getAttribute('aria-pressed'))).toEqual([
+        'true',
+        'false',
+        'false',
+      ]);
+    });
+
+    it('saves the screenshot you pick, and nothing when you keep the one shown', async () => {
+      const picked = await open({ completion: 'main' }, {}, both(null));
+      picked.click(tab(picked.el, 'Background')!);
+      picked.click(shots(picked.el)[2]);
+      expect(shots(picked.el)[2].getAttribute('aria-pressed')).toBe('true');
+      picked.save();
+      await Promise.resolve();
+      expect(picked.result()).toMatchObject({ backgroundId: 's3' });
+      TestBed.resetTestingModule();
+
+      const kept = await open({ completion: 'main' }, {}, both('s2'));
+      kept.click(tab(kept.el, 'Background')!);
+      expect(shots(kept.el)[1].getAttribute('aria-pressed')).toBe('true');
+      kept.click(shots(kept.el)[1]);
+      kept.save();
+      await Promise.resolve();
+      expect(kept.result()).not.toHaveProperty('backgroundId');
+    });
+
+    it('shows only the screenshots, without tabs, for a game with no artworks', async () => {
+      const { el } = await open(
+        { completion: 'main' },
+        {},
+        {
+          artworks: { cover: 'c1', choices: [], current: null },
+          backgrounds: both(null).backgrounds,
+        },
+      );
+      expect(el.querySelector('[role=tablist]')).toBeNull();
+      expect(shots(el)).toHaveLength(3);
+      expect(el.textContent).toContain('Background');
+    });
+  });
+
   describe('a DLC', () => {
     const owned = { status: 'backlog' as const, released: true, hoursFromPsn: false };
     const bought = {

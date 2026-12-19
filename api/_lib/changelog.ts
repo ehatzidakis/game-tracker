@@ -20,6 +20,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-19-game-background',
+    date: '2026-12-19',
+    title: 'Pick a game’s background',
+    summary: 'Choose which screenshot runs across the top of a game’s page.',
+    items: [
+      'Open a game in your library, tap the pencil, then Background: pick any of its screenshots for the top of its page.',
+      'Artwork, the art on the game’s card, is the tab beside it.',
+    ],
+    silent: true,
+  },
+  {
     id: '2026-12-18-ps-store-prices',
     date: '2026-12-18',
     title: 'PlayStation Store prices',
