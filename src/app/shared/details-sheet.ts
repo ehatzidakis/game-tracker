@@ -620,7 +620,8 @@ export function parsePrice(text: string): number | null | undefined {
           @let extras = req.extras;
           @let art = extras?.artworks;
           @let bg = extras?.backgrounds;
-          @let hasArt = !!art?.choices?.length;
+          <!-- Artwork shows with the cover alone too, so a game with no artworks can frame it. -->
+          @let hasArt = !!art?.cover || !!art?.choices?.length;
           @let hasBg = !!bg?.choices?.length;
           @if (hasArt || hasBg) {
             <!-- The art card: Artwork (the card's art: IGDB's cover, then its artworks, each cropped as

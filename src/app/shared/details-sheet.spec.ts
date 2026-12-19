@@ -347,12 +347,27 @@ describe('DetailsSheetOutlet', () => {
       expect(kept.result()).not.toHaveProperty('backgroundId');
     });
 
-    it('shows only the screenshots, without tabs, for a game with no artworks', async () => {
-      const { el } = await open(
+    it('keeps the cover as the only artwork, beside Background, for a game with no artworks', async () => {
+      const { el, click } = await open(
         { completion: 'main' },
         {},
         {
           artworks: { cover: 'c1', choices: [], current: null, frame: null },
+          backgrounds: both(null).backgrounds,
+        },
+      );
+      expect(tab(el, 'Artwork')?.getAttribute('aria-selected')).toBe('true');
+      expect(arts(el).map((b) => b.getAttribute('aria-label'))).toEqual(['Artwork: IGDB cover']);
+      click(tab(el, 'Background')!);
+      expect(shots(el)).toHaveLength(3);
+    });
+
+    it('shows only the screenshots, without tabs, for a game with no cover or artworks', async () => {
+      const { el } = await open(
+        { completion: 'main' },
+        {},
+        {
+          artworks: { cover: null, choices: [], current: null, frame: null },
           backgrounds: both(null).backgrounds,
         },
       );
@@ -385,6 +400,25 @@ describe('DetailsSheetOutlet', () => {
       sheet.save();
       await Promise.resolve();
       expect(sheet.result()!.artworkFrame).toEqual({ id: 'a1', x: 0.5, y: 0.5, zoom: 2 });
+    });
+
+    it('frames the cover of a game with only a cover', async () => {
+      const sheet = await open(
+        { completion: 'main' },
+        {},
+        {
+          artworks: { cover: 'c1', choices: [], current: null, frame: null },
+          backgrounds: { choices: [], current: null, frame: null },
+        },
+      );
+      expect(sheet.el.querySelector('[role=tablist]')).toBeNull();
+      expect(sheet.el.textContent).toContain('Artwork');
+      await sheet.adjust('Adjust artwork');
+      zoomTo(sheet, '2');
+      sheet.click(sheet.button('Done'));
+      sheet.save();
+      await Promise.resolve();
+      expect(sheet.result()!.artworkFrame).toEqual({ id: 'c1', x: 0.5, y: 0.5, zoom: 2 });
     });
 
     it('frames the first screenshot when no background is picked', async () => {
