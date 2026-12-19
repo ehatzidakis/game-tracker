@@ -258,7 +258,9 @@ export class GamePage {
       publisher ? { id: publisher.id ?? null, name: publisher.name } : null,
     ].filter((m) => m !== null);
   });
-  protected readonly heroUrl = computed(() => heroUrlOf(this.details.data()));
+  protected readonly heroUrl = computed(() =>
+    heroUrlOf(this.details.data(), this.tracked()?.backgroundId),
+  );
 
   /**
    * Its makers cancelled it (IGDB's game status 6): "Cancelled" where the date would be, no
@@ -1092,7 +1094,7 @@ export class GamePage {
         staleTime: 60 * 60_000,
       })
       .catch(() => null);
-    const url = heroUrlOf(d);
+    const url = heroUrlOf(d, this.library.byId().get(id)?.backgroundId);
     if (url) new Image().src = url;
   }
 
@@ -1186,6 +1188,10 @@ export class GamePage {
           cover: this.details.data()?.cover?.image_id ?? t.coverId,
           choices: (this.details.data()?.artworks ?? []).map((a) => a.image_id),
           current: t.artworkId ?? null,
+        },
+        backgrounds: {
+          choices: (this.details.data()?.screenshots ?? []).map((s) => s.image_id),
+          current: t.backgroundId ?? null,
         },
         action: {
           label: 'Check OpenCritic now',
@@ -1297,9 +1303,12 @@ interface DlcGroupChoice {
   name: string;
 }
 
-/** The artwork across the top of a game's page. Screenshots first: IGDB "artworks" are often logos or text. */
-function heroUrlOf(d: GameDetails | null | undefined): string | null {
-  const id = d?.screenshots?.[0]?.image_id ?? d?.artworks?.[0]?.image_id;
+/**
+ * The artwork across the top of a game's page: the screenshot you picked, else the first one.
+ * Screenshots first: IGDB "artworks" are often logos or text.
+ */
+function heroUrlOf(d: GameDetails | null | undefined, picked?: string | null): string | null {
+  const id = picked ?? d?.screenshots?.[0]?.image_id ?? d?.artworks?.[0]?.image_id;
   return id ? coverUrl(id, 'screenshot_big') : null;
 }
 

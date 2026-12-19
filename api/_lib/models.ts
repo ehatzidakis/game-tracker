@@ -140,6 +140,11 @@ export interface TrackedGame {
    * Yours: the daily job and the sync never write it. Read it with cardArt().
    */
   artworkId?: string | null;
+  /**
+   * The screenshot across the top of the game's page you picked (an image id); null or missing:
+   * the first screenshot. Yours: the daily job and the sync never write it.
+   */
+  backgroundId?: string | null;
   /** The PS Store edition (a product id) whose price, history and alerts you see; missing: the default. */
   psEdition?: string | null;
   genres: string[];
