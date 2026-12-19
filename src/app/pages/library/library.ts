@@ -44,6 +44,7 @@ import { remember, remembered } from '../../core/remembered';
 import { Cover } from '../../shared/cover';
 import { EventArt } from '../../shared/event-art';
 import { ScoreRing } from '../../shared/score-ring';
+import { SearchButton } from '../../shared/search-button';
 import { SearchField } from '../../shared/search-field';
 import { cardMeta, cardRating, type CardMeta } from './card-meta';
 import {
@@ -185,6 +186,7 @@ const EMPTY: Record<Status, { title: string; text: string }> = {
     EventArt,
     ScoreRing,
     SearchField,
+    SearchButton,
     LucideArrowUpDown,
     LucideChevronDown,
     LucideChevronRight,
