@@ -820,6 +820,10 @@ app-event-art:has(+ .cover-bottom .foot-name) app-event-icon > svg {
   min-height: 0;
   overflow: hidden;
 }
+/* Settings' Alerts, until the push state is known: show where it ends up, don't slide there. */
+.reveal-still .reveal {
+  transition: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .search-collapsible,
   .reveal {

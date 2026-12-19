@@ -23,8 +23,9 @@ const ALERTS_FOOTER =
 /** Renders the Settings page over stubbed services. `click(label)` taps the switch or button with that label. */
 export function render({
   push = 'on',
+  settled = true,
   settings: patch = {},
-}: { push?: PushState; settings?: Partial<UserSettings> } = {}) {
+}: { push?: PushState; settled?: boolean; settings?: Partial<UserSettings> } = {}) {
   const settings = signal<UserSettings>({ ...DEFAULT_SETTINGS, ...patch });
   const saved: Partial<UserSettings>[] = [];
   TestBed.configureTestingModule({
@@ -45,7 +46,12 @@ export function render({
       },
       {
         provide: PushService,
-        useValue: { state: signal(push), busy: signal(false), enabledHere: () => push === 'on' },
+        useValue: {
+          state: signal(push),
+          settled: signal(settled),
+          busy: signal(false),
+          enabledHere: () => push === 'on',
+        },
       },
       { provide: GroundService, useValue: { current: signal('black') } },
       { provide: NamesService, useValue: { shown: signal(true), set: () => undefined } },
@@ -92,6 +98,27 @@ const revealAfter = (el: HTMLElement, text: string) =>
 
 describe('SettingsPage alerts', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('skips the reveal animation until the push state is known, then animates', () => {
+    const waiting = render({ push: 'on', settled: false });
+    expect(waiting.el.querySelector('section[aria-labelledby=alerts-title]')!.classList).toContain(
+      'reveal-still',
+    );
+    TestBed.resetTestingModule();
+    const known = render({ push: 'on', settled: true });
+    expect(
+      known.el.querySelector('section[aria-labelledby=alerts-title]')!.classList,
+    ).not.toContain('reveal-still');
+  });
+
+  it('lets the When rows shrink but keeps the time input whole', () => {
+    const { el } = render({ push: 'on' });
+    const when = revealOf(el, 'Games with alerts').querySelector('.reveal .reveal .row')!;
+    expect(when.querySelector('span.flex-1')!.classList).toContain('min-w-0');
+    expect(when.querySelector('span.flex-1')!.classList).toContain('truncate');
+    expect(when.querySelector('label')!.classList).toContain('min-w-0');
+    expect(when.querySelector('input[type=time]')!.classList).toContain('shrink-0');
+  });
 
   it('hides the alert switches until notifications are on', () => {
     const off = render({ push: 'off' });

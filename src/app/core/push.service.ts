@@ -19,6 +19,8 @@ export class PushService {
   private readonly auth = inject(AuthService);
   readonly state = signal<PushState>('off');
   readonly busy = signal(false);
+  /** False until the first look at this phone's subscription is done (state starts as 'off'). */
+  readonly settled = signal(false);
 
   constructor() {
     void this.refresh();
@@ -69,17 +71,28 @@ export class PushService {
   }
 
   private async refresh(): Promise<void> {
+    try {
+      await this.lookUp();
+    } finally {
+      this.settled.set(true); // Also if the lookup threw: don't hold the page still.
+    }
+  }
+
+  private async lookUp(): Promise<void> {
     if (!isSupported()) {
       this.state.set('unsupported');
+      this.settled.set(true);
       return;
     }
     if (Notification.permission === 'denied') {
       this.state.set('denied');
+      this.settled.set(true);
       return;
     }
     const registration = await navigator.serviceWorker.getRegistration();
     const subscription = await registration?.pushManager.getSubscription();
     this.state.set(subscription && Notification.permission === 'granted' ? 'on' : 'off');
+    this.settled.set(true);
     // Re-save in case the browser rotated the subscription.
     if (subscription && this.state() === 'on') {
       await this.auth.idToken().catch(() => undefined);

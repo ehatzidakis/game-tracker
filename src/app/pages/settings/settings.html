@@ -21,7 +21,7 @@
 @switch (tab()) {
   @case ('alerts') {
     <!-- Alerts: one switch for notifications; the rest reveal under it while they're on. -->
-    <section aria-labelledby="alerts-title">
+    <section aria-labelledby="alerts-title" [class.reveal-still]="!push.settled()">
       <h2 id="alerts-title" class="section-title pt-4">
         <span class="section-icon" aria-hidden="true"><svg lucideBell [size]="17" [strokeWidth]="2.25"></svg></span>
         Alerts
@@ -80,13 +80,13 @@
             <div class="reveal" [class.reveal-closed]="s.releaseAlerts === false" [attr.inert]="s.releaseAlerts === false ? '' : null">
               <div class="reveal-inner">
                 <div class="row">
-                  <span class="flex-1">When</span>
-                  <label class="relative flex items-center text-muted">
+                  <span class="min-w-0 flex-1 truncate">When</span>
+                  <label class="relative flex min-w-0 items-center text-muted">
                     <span class="sr-only">When</span>
                     <!-- 16px or more so iOS doesn't zoom in when it opens. -->
                     <select
                       sheetPicker
-                      class="appearance-none bg-transparent pr-5 text-right text-[17px] outline-none"
+                      class="min-w-0 appearance-none bg-transparent pr-5 text-right text-[17px] outline-none"
                       (change)="setDays($event)"
                     >
                       @for (d of dayOptions; track d) {
