@@ -149,6 +149,21 @@ describe('SettingsPage alerts', () => {
     expect(revealAfter(el, 'Before events').classList).not.toContain('reveal-closed');
   });
 
+  it('words the Notifications row for each push state', () => {
+    const lines = {
+      unsupported: 'Open the app from its home-screen icon to turn these on.',
+      denied: 'Blocked. Allow them in iPhone Settings \u2192 Notifications \u2192 Questloggd.',
+      on: 'On for this phone.',
+      off: 'Off. Turn on to get alerts on this phone.',
+    } as const;
+    for (const [push, line] of Object.entries(lines) as [PushState, string][]) {
+      const { el } = render({ push });
+      const text = el.querySelector('#push-label')!.nextElementSibling!.textContent!;
+      expect(text.replace(/\s+/g, ' ').trim(), push).toBe(line);
+      TestBed.resetTestingModule();
+    }
+  });
+
   it('has no test notification', () => {
     const { el } = render();
     expect(el.textContent).not.toContain('Send a test notification');
