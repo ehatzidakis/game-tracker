@@ -21,6 +21,7 @@ import { EventArt } from '../../shared/event-art';
 import { EventSheet, timeRange } from '../../shared/event-sheet';
 import { PreorderIcon } from '../../shared/preorder-icon';
 import { remember, remembered } from '../../core/remembered';
+import { SearchButton } from '../../shared/search-button';
 import { SearchField } from '../../shared/search-field';
 import {
   calendarBrowseOrder,
@@ -69,6 +70,7 @@ const MONTH_ONLY = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: '
     Cover,
     EventArt,
     SearchField,
+    SearchButton,
     LucideBell,
     LucideCalendarDays,
     LucideChevronRight,
