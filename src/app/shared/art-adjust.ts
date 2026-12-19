@@ -1,6 +1,6 @@
 import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import type { ArtFrame } from '../../../api/_lib/models.js';
-import { frameStyle, newFrame, panFrame, ZOOM_MAX, zoomFrame } from '../core/art-frame';
+import { clampFrame, frameStyle, newFrame, panFrame, ZOOM_MAX, zoomFrame } from '../core/art-frame';
 
 /**
  * Moves and zooms a picked image inside the frame it's shown in (the card's 3:4, the banner's
@@ -76,11 +76,10 @@ export class ArtAdjust {
   readonly done = output<void>();
 
   protected readonly zoomMax = ZOOM_MAX;
-  /** The framing being edited: the input, clamped to 1–3×, then each change on top of it. */
-  protected readonly current = linkedSignal(() => {
-    const frame = this.frame() ?? newFrame(this.imageId());
-    return zoomFrame(frame, frame.zoom);
-  });
+  /** The framing being edited: the input, clamped (x, y 0–1, zoom 1–3×), then each change on it. */
+  protected readonly current = linkedSignal(() =>
+    clampFrame(this.frame() ?? newFrame(this.imageId())),
+  );
   protected readonly style = computed(() => frameStyle(this.current()));
   /** The image's own size, once loaded (until then a drag moves nothing). */
   private readonly natural = linkedSignal<string, { w: number; h: number } | null>({

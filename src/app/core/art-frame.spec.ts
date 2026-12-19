@@ -1,5 +1,5 @@
 import { cardArt, frameFor, type ArtFrame } from '../../../api/_lib/models.js';
-import { frameStyle, newFrame, panFrame, zoomFrame } from './art-frame';
+import { clampFrame, frameStyle, newFrame, panFrame, zoomFrame } from './art-frame';
 
 const f = (over: Partial<ArtFrame> = {}): ArtFrame => ({
   id: 'a1',
@@ -49,6 +49,11 @@ describe('frameStyle', () => {
       'transform-origin': '0% 100%',
     });
   });
+  it('draws a value that is not a number at its default', () => {
+    const style = frameStyle({ id: 'a1', x: NaN, y: 0.5, zoom: NaN })!;
+    expect(style['object-position']).toBe('50% 50%');
+    expect(style['transform']).toBe('scale(1)');
+  });
 });
 
 describe('panFrame', () => {
@@ -71,6 +76,16 @@ describe('panFrame', () => {
     expect(panFrame(f(), -40, -40, card, null)).toEqual(f());
     expect(panFrame(f(), -40, 0, card, { w: 300, h: 400 })).toEqual(f());
   });
+  it('treats a floating-point leftover on an axis that fits exactly as no overflow', () => {
+    // 264×352 is exactly 3:4, like the 150×200 box: zoom·h·s − box.h comes out at about 3e-14.
+    const moved = panFrame(f(), -3, 1, { w: 150, h: 200 }, { w: 264, h: 352 });
+    expect(moved.y).toBe(0.5);
+    expect(moved.x).toBe(0.5);
+  });
+  it('pans a stored out-of-range zoom at the rate it is drawn (3×)', () => {
+    // Drawn at 3×: 3 × 711.1 − 300 = 1833.3px over, so 18.333px moves x by 0.01.
+    expect(panFrame(f({ zoom: 9 }), -18.3333, 0, card, wide).x).toBeCloseTo(0.51, 4);
+  });
 });
 
 describe('zoomFrame and newFrame', () => {
@@ -79,5 +94,15 @@ describe('zoomFrame and newFrame', () => {
     expect(zoomFrame(f(), 0.4).zoom).toBe(1);
     expect(zoomFrame(f(), 7).zoom).toBe(3);
     expect(newFrame('s1')).toEqual({ id: 's1', x: 0.5, y: 0.5, zoom: 1 });
+  });
+  it('takes a zoom that is not a number as 1', () => {
+    expect(zoomFrame(f(), NaN).zoom).toBe(1);
+  });
+});
+
+describe('clampFrame', () => {
+  it('clamps x, y and zoom, and puts values that are not numbers at their defaults', () => {
+    expect(clampFrame(f({ x: -1, y: 2, zoom: 9 }))).toEqual(f({ x: 0, y: 1, zoom: 3 }));
+    expect(clampFrame(f({ x: NaN, y: 0.2, zoom: NaN }))).toEqual(f({ y: 0.2 }));
   });
 });
