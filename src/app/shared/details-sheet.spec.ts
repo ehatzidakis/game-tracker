@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import type { TrackedGame } from '../../../api/_lib/models.js';
 import {
   DetailsSheet,
@@ -67,7 +67,22 @@ async function open(
   };
   const button = (text: string) =>
     [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
-  return { el, save, click, button, detect: () => fixture.detectChanges(), result: () => result };
+  /** Taps Adjust artwork / Adjust background and waits for the editor, which loads lazily. */
+  const adjust = async (text: string) => {
+    click(button(text));
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  return {
+    el,
+    fixture,
+    save,
+    click,
+    button,
+    adjust,
+    detect: () => fixture.detectChanges(),
+    result: () => result,
+  };
 }
 
 /** A game with artworks and screenshots; `art` overrides the artwork pick and its framing. */
@@ -360,7 +375,7 @@ describe('DetailsSheetOutlet', () => {
 
     it('adjusts the picked artwork and saves its framing', async () => {
       const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1' }));
-      sheet.click(sheet.button('Adjust artwork'));
+      await sheet.adjust('Adjust artwork');
       expect(sheet.el.querySelector('app-art-adjust')).not.toBeNull();
       expect(arts(sheet.el)).toHaveLength(0);
       zoomTo(sheet, '2');
@@ -375,7 +390,7 @@ describe('DetailsSheetOutlet', () => {
     it('frames the first screenshot when no background is picked', async () => {
       const sheet = await open({ completion: 'main' }, {}, both(null));
       sheet.click(tab(sheet.el, 'Background')!);
-      sheet.click(sheet.button('Adjust background'));
+      await sheet.adjust('Adjust background');
       zoomTo(sheet, '2');
       sheet.save();
       await Promise.resolve();
@@ -385,7 +400,7 @@ describe('DetailsSheetOutlet', () => {
     it('Reset removes a saved framing', async () => {
       const frame = { id: 'a1', x: 0.2, y: 0.5, zoom: 2 };
       const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1', frame }));
-      sheet.click(sheet.button('Adjust artwork'));
+      await sheet.adjust('Adjust artwork');
       sheet.click(sheet.button('Reset'));
       sheet.click(sheet.button('Done'));
       sheet.save();
@@ -403,19 +418,47 @@ describe('DetailsSheetOutlet', () => {
       const frame = { id: 'a1', x: 0.2, y: 0.5, zoom: 2 };
       const other = await open({ completion: 'main' }, {}, both(null, { current: 'a1', frame }));
       other.click(arts(other.el)[2]);
-      other.click(other.button('Adjust artwork'));
+      await other.adjust('Adjust artwork');
       expect(zoomRange(other.el).value).toBe('1');
+    });
+
+    it('loads the editor lazily, holding its frame’s space meanwhile', async () => {
+      TestBed.configureTestingModule({ deferBlockBehavior: DeferBlockBehavior.Manual });
+      const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1' }));
+      sheet.click(sheet.button('Adjust artwork'));
+      const [artBlock] = await sheet.fixture.getDeferBlocks();
+      expect(artBlock).toBeDefined();
+      await artBlock.render(DeferBlockState.Placeholder);
+      expect(sheet.el.querySelector('app-art-adjust')).toBeNull();
+      const artBox = sheet.el.querySelector<HTMLElement>('.art-adjust-placeholder')!;
+      expect(artBox.classList).toContain('w-2/3');
+      expect(artBox.style.getPropertyValue('--aspect')).toBe('0.75');
+      await artBlock.render(DeferBlockState.Complete);
+      expect(sheet.el.querySelector('app-art-adjust')).not.toBeNull();
+      expect(sheet.el.querySelector('.art-adjust-placeholder')).toBeNull();
+
+      sheet.click(sheet.button('Done'));
+      sheet.click(tab(sheet.el, 'Background')!);
+      sheet.click(sheet.button('Adjust background'));
+      const [bgBlock] = await sheet.fixture.getDeferBlocks();
+      await bgBlock.render(DeferBlockState.Placeholder);
+      const bgBox = sheet.el.querySelector<HTMLElement>('.art-adjust-placeholder')!;
+      expect(bgBox.classList).not.toContain('w-2/3');
+      expect(Number(bgBox.style.getPropertyValue('--aspect'))).toBeCloseTo(
+        window.innerWidth / 300,
+        3,
+      );
     });
 
     it('keeps the saved framing of an art picked again after adjusting another', async () => {
       const frame = { id: 'a1', x: 0.2, y: 0.5, zoom: 1.5 };
       const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1', frame }));
       sheet.click(arts(sheet.el)[2]);
-      sheet.click(sheet.button('Adjust artwork'));
+      await sheet.adjust('Adjust artwork');
       zoomTo(sheet, '2');
       sheet.click(sheet.button('Done'));
       sheet.click(arts(sheet.el)[1]);
-      sheet.click(sheet.button('Adjust artwork'));
+      await sheet.adjust('Adjust artwork');
       expect(zoomRange(sheet.el).value).toBe('1.5');
       sheet.click(sheet.button('Done'));
       sheet.save();
@@ -428,7 +471,7 @@ describe('DetailsSheetOutlet', () => {
       const frame = { id: 'a1', x: 0.2, y: 0.5, zoom: 1.5 };
       const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1', frame }));
       sheet.click(arts(sheet.el)[2]);
-      sheet.click(sheet.button('Adjust artwork'));
+      await sheet.adjust('Adjust artwork');
       sheet.click(sheet.button('Reset'));
       sheet.click(sheet.button('Done'));
       sheet.click(arts(sheet.el)[1]);
@@ -445,11 +488,11 @@ describe('DetailsSheetOutlet', () => {
       const sheet = await open({ completion: 'main' }, {}, extras);
       sheet.click(tab(sheet.el, 'Background')!);
       sheet.click(shots(sheet.el)[1]);
-      sheet.click(sheet.button('Adjust background'));
+      await sheet.adjust('Adjust background');
       zoomTo(sheet, '2');
       sheet.click(sheet.button('Done'));
       sheet.click(shots(sheet.el)[0]);
-      sheet.click(sheet.button('Adjust background'));
+      await sheet.adjust('Adjust background');
       expect(zoomRange(sheet.el).value).toBe('1.5');
       sheet.click(sheet.button('Done'));
       sheet.save();
@@ -459,7 +502,7 @@ describe('DetailsSheetOutlet', () => {
 
     it('saves no framing when Adjust is closed untouched', async () => {
       const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1' }));
-      sheet.click(sheet.button('Adjust artwork'));
+      await sheet.adjust('Adjust artwork');
       sheet.click(sheet.button('Done'));
       sheet.save();
       await Promise.resolve();
@@ -468,7 +511,7 @@ describe('DetailsSheetOutlet', () => {
 
     it('Cancel drops a framing made in Adjust', async () => {
       const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1' }));
-      sheet.click(sheet.button('Adjust artwork'));
+      await sheet.adjust('Adjust artwork');
       zoomTo(sheet, '2');
       sheet.click(sheet.button('Done'));
       sheet.click(sheet.button('Cancel'));

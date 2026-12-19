@@ -654,14 +654,23 @@ export function parsePrice(text: string): number | null | undefined {
               }
               @if (hasArt && (!hasBg || artTab() === 'artwork')) {
                 @if (adjusting() === 'artwork') {
-                  <app-art-adjust
-                    [src]="artworkSrc()"
-                    [imageId]="artworkShownId()!"
-                    [aspect]="3 / 4"
-                    [frame]="artworkFrameNow()"
-                    (frameChange)="artworkFrameEdit.set({ id: artworkShownId()!, frame: $event })"
-                    (done)="adjusting.set(null)"
-                  />
+                  <!-- The editor loads on first use, kept out of the app's first download; until
+                       then a box the size of its frame holds the space. -->
+                  @defer (on immediate) {
+                    <app-art-adjust
+                      [src]="artworkSrc()"
+                      [imageId]="artworkShownId()!"
+                      [aspect]="3 / 4"
+                      [frame]="artworkFrameNow()"
+                      (frameChange)="artworkFrameEdit.set({ id: artworkShownId()!, frame: $event })"
+                      (done)="adjusting.set(null)"
+                    />
+                  } @placeholder {
+                    <div
+                      class="art-adjust-placeholder mx-auto aspect-(--aspect) w-2/3 rounded-[6px] bg-raised"
+                      [style.--aspect]="3 / 4"
+                    ></div>
+                  }
                 } @else {
                   <div class="grid grid-cols-3 gap-2">
                     <button
@@ -709,14 +718,23 @@ export function parsePrice(text: string): number | null | undefined {
                 }
               } @else if (hasBg) {
                 @if (adjusting() === 'background') {
-                  <app-art-adjust
-                    [src]="coverUrl(backgroundNow()!, 'screenshot_big')"
-                    [imageId]="backgroundNow()!"
-                    [aspect]="bannerAspect()"
-                    [frame]="backgroundFrameNow()"
-                    (frameChange)="backgroundFrameEdit.set({ id: backgroundNow()!, frame: $event })"
-                    (done)="adjusting.set(null)"
-                  />
+                  @defer (on immediate) {
+                    <app-art-adjust
+                      [src]="coverUrl(backgroundNow()!, 'screenshot_big')"
+                      [imageId]="backgroundNow()!"
+                      [aspect]="bannerAspect()"
+                      [frame]="backgroundFrameNow()"
+                      (frameChange)="
+                        backgroundFrameEdit.set({ id: backgroundNow()!, frame: $event })
+                      "
+                      (done)="adjusting.set(null)"
+                    />
+                  } @placeholder {
+                    <div
+                      class="art-adjust-placeholder aspect-(--aspect) rounded-[6px] bg-raised"
+                      [style.--aspect]="bannerAspect()"
+                    ></div>
+                  }
                 } @else {
                   <div class="grid grid-cols-2 gap-2">
                     @for (id of bg!.choices; track id; let i = $index) {
