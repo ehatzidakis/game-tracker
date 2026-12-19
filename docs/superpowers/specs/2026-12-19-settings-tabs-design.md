@@ -43,7 +43,8 @@ Friends, What's new and Account are unchanged apart from moving to the Account t
 
 - `releaseAlerts === false` stops release-day alerts for bell games (`runNotify`) and, the owner
   having raised no objection to it, the "New date for …" and "… was cancelled" notifications
-  (`runDailyRefresh`). The dates themselves still refresh.
+  (`runDailyRefresh`). The dates themselves still refresh. The owner wants this told: the Alerts
+  footer says that with Games with alerts off, new dates and cancellations don't notify either.
 - `api/push-test.ts` and its `scripts/dev.ts` route go, with `PushService.sendTest` (my call:
   nothing else uses them, and it frees a Vercel function).
 
