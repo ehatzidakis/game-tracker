@@ -194,7 +194,7 @@ Expected: FAIL (the module and its exports don't exist yet).
   - `src/app/pages/trophies/trophies.ts`
 - Modify: `src/app/pages/game/game.ts` and `game.html`:
   - the header cover carries `frameFor(t.artworkFrame, id)` for whichever art it shows;
-  - the banner `img` gets `frameStyle(frameFor(t.backgroundFrame, heroId))` and `1080p` past zoom 1.25.
+  - the banner `img` gets `frameStyle(frameFor(t.backgroundFrame, heroId))` and `screenshot_huge` past zoom 1.25.
 - Test: `src/app/shared/cover.spec.ts`, `src/app/shared/card-grid.spec.ts`, `src/app/pages/game/game.spec.ts`
 
 **Interfaces:**
@@ -211,7 +211,7 @@ Expected: FAIL (the module and its exports don't exist yet).
 
 - "draws its own framing": coverId `a1`, artwork true, frame `{id:'a1',x:0.3,y:0.5,zoom:2}`.
   - The img's `style.transform` is `scale(2)`, `style.objectPosition` is `30% 50%`, and `style.transformOrigin` is `30% 50%`.
-  - The src contains `t_1080p`.
+  - The src contains `t_screenshot_huge`.
 - "ignores a framing for another image": frame id `a2`. No transform, and the src contains `t_screenshot_big`.
 - "loads a zoomed IGDB cover at 720p": artwork false, frame `{id:'c1',…,zoom:1.6}`. The src contains `t_720p`.
 
@@ -222,7 +222,7 @@ Expected: FAIL (the module and its exports don't exist yet).
 `game.spec.ts`, in `describe('the page background')`:
 
 - "frames the background with your framing, sharper when zoomed": `tracked({ backgroundFrame: { id: 'sc1', x: 0.25, y: 0.5, zoom: 2 } })` with the `shots` details.
-  - The `.hero-art img` src contains `t_1080p/sc1.jpg`.
+  - The `.hero-art img` src contains `t_screenshot_huge/sc1.jpg`.
   - Its `style.transform` is `scale(2)`.
 - "drops a framing for another screenshot": `backgroundId: 'sc2'` with a framing for `sc1`. No transform, and the src contains `t_screenshot_big/sc2.jpg`.
 - "frames the header cover with your artwork framing": `tracked({ artworkId: 'a1', artworkFrame: {id:'a1',x:0.5,y:0.5,zoom:1.5} })`. The header's `app-cover img` `style.transform` is `scale(1.5)`.
