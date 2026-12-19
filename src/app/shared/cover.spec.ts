@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { ArtFrame } from '../../../api/_lib/models.js';
 import { Cover } from './cover';
 
 @Component({
@@ -20,6 +21,46 @@ class Host {}
   `,
 })
 class ArtHost {}
+
+@Component({
+  imports: [Cover],
+  template: `<app-cover [coverId]="id()" [artwork]="artwork()" [frame]="frame()" />`,
+})
+class FrameHost {
+  readonly id = signal('a1');
+  readonly artwork = signal(true);
+  readonly frame = signal<ArtFrame | null>(null);
+}
+
+describe('Cover framing', () => {
+  function render(id: string, artwork: boolean, frame: ArtFrame | null): HTMLImageElement {
+    const fixture = TestBed.createComponent(FrameHost);
+    fixture.componentInstance.id.set(id);
+    fixture.componentInstance.artwork.set(artwork);
+    fixture.componentInstance.frame.set(frame);
+    fixture.detectChanges();
+    return fixture.nativeElement.querySelector('img');
+  }
+
+  it('draws its own framing', () => {
+    const img = render('a1', true, { id: 'a1', x: 0.3, y: 0.5, zoom: 2 });
+    expect(img.style.transform).toBe('scale(2)');
+    expect(img.style.objectPosition).toBe('30% 50%');
+    expect(img.style.transformOrigin).toBe('30% 50%');
+    expect(img.getAttribute('src')).toContain('t_1080p');
+  });
+
+  it('ignores a framing for another image', () => {
+    const img = render('a1', true, { id: 'a2', x: 0.3, y: 0.5, zoom: 2 });
+    expect(img.style.transform).toBe('');
+    expect(img.getAttribute('src')).toContain('t_screenshot_big');
+  });
+
+  it('loads a zoomed IGDB cover at 720p', () => {
+    const img = render('c1', false, { id: 'c1', x: 0.5, y: 0.5, zoom: 1.6 });
+    expect(img.getAttribute('src')).toContain('t_720p');
+  });
+});
 
 describe('Cover', () => {
   it('loads an artwork big enough to crop to the card, a cover at its own size', () => {

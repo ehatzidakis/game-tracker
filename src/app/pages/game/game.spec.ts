@@ -1123,6 +1123,35 @@ describe('GamePage', () => {
       expect(hero(el)).toContain('/sc2.jpg');
     });
 
+    it('frames the background with your framing, sharper when zoomed', async () => {
+      const { el } = await render(
+        tracked({ backgroundFrame: { id: 'sc1', x: 0.25, y: 0.5, zoom: 2 } }),
+        shots,
+      );
+      expect(hero(el)).toContain('t_1080p/sc1.jpg');
+      const img = el.querySelector<HTMLImageElement>('.hero-art img')!;
+      expect(img.style.transform).toBe('scale(2)');
+    });
+
+    it('drops a framing for another screenshot', async () => {
+      const { el } = await render(
+        tracked({ backgroundId: 'sc2', backgroundFrame: { id: 'sc1', x: 0.25, y: 0.5, zoom: 2 } }),
+        shots,
+      );
+      expect(hero(el)).toContain('t_screenshot_big/sc2.jpg');
+      expect(el.querySelector<HTMLImageElement>('.hero-art img')!.style.transform).toBe('');
+    });
+
+    it('frames the header cover with your artwork framing', async () => {
+      const { el } = await render(
+        tracked({ artworkId: 'a1', artworkFrame: { id: 'a1', x: 0.5, y: 0.5, zoom: 1.5 } }),
+        shots,
+      );
+      expect(el.querySelector<HTMLImageElement>('header app-cover img')!.style.transform).toBe(
+        'scale(1.5)',
+      );
+    });
+
     it('offers the screenshots in Edit my data and saves your pick', async () => {
       const { el, edits, sheet2 } = await render(tracked({ backgroundId: 'sc2' }), shots);
       pencil(el).click();

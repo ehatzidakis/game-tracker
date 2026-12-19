@@ -13,6 +13,7 @@ import { LucideChevronDown, LucideChevronRight, LucideTrophy } from '@lucide/ang
 import {
   cardArt,
   statusLabel,
+  type ArtFrame,
   type EventKind,
   type TrackedGame,
 } from '../../../api/_lib/models.js';
@@ -33,6 +34,8 @@ export interface GridCard {
   coverId?: string | null;
   /** coverId is an artwork you picked: loaded big enough to crop to the card. */
   artwork?: boolean;
+  /** Your framing of that image (it applies only while its id is the one drawn). */
+  frame?: ArtFrame | null;
   /** An event: its logo, or its host's icon when it has none. */
   event?: { logoId: string | null; kind: EventKind };
   /** Under the card: "2019", "Dec 2024", "Cancelled". */
@@ -78,7 +81,7 @@ export function eventDateLine(ms: number, now = new Date()): string {
 /** Your status and Platinum for a game card, from your copy of the game (if you have one). */
 export function gameMarks(
   game: TrackedGame | undefined,
-): Pick<GridCard, 'status' | 'platinum' | 'coverId' | 'artwork'> {
+): Pick<GridCard, 'status' | 'platinum' | 'coverId' | 'artwork' | 'frame'> {
   if (!game) return {};
   // The artwork you picked replaces IGDB's cover (the card spreads these after its own).
   const art = cardArt(game);
@@ -86,6 +89,7 @@ export function gameMarks(
     status: statusLabel(game.status),
     platinum: game.status === 'completed' && game.completion === 'platinum',
     ...(art.artwork ? { coverId: art.id, artwork: true } : {}),
+    frame: art.frame,
   };
 }
 
@@ -201,6 +205,7 @@ export function gameMarks(
                 <app-cover
                   [coverId]="card.coverId"
                   [artwork]="!!card.artwork"
+                  [frame]="card.frame ?? null"
                   [name]="card.name"
                   [class.dimmed]="card.dim"
                 />

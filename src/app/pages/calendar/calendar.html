@@ -186,6 +186,7 @@
               <app-cover
                 [coverId]="art.id"
                 [artwork]="art.artwork"
+                [frame]="art.frame"
                 [name]="game.name"
                 [class.playing-cover]="game.playing && game.status === 'backlog'"
               >
@@ -326,6 +327,7 @@
                       class="w-10 shrink-0 rounded-[5px]!"
                       [coverId]="listArt.id"
                       [artwork]="listArt.artwork"
+                      [frame]="listArt.frame"
                       [name]="''"
                       [class.playing-cover]="game.playing && game.status === 'backlog'"
                     />

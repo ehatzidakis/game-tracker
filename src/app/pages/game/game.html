@@ -16,8 +16,8 @@
 <article>
   <!-- Artwork, full width under the see-through top bar, fading into the page. -->
   <div class="hero-art relative -mx-4 h-75 overflow-hidden bg-group">
-    @if (heroUrl(); as url) {
-      <img [src]="url" alt="" class="size-full object-cover" />
+    @if (hero(); as h) {
+      <img [src]="h.url" [style]="h.style" alt="" class="size-full object-cover" />
     }
     <div class="hero-fade absolute inset-0"></div>
     <div class="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-black/50 to-transparent"></div>
@@ -28,6 +28,7 @@
       class="w-28 shrink-0 shadow-[0_10px_30px_rgb(0_0_0/0.6)]"
       [coverId]="cover().id"
       [artwork]="cover().artwork"
+      [frame]="cover().frame"
       [name]="name()"
       [eager]="true"
     />

@@ -157,6 +157,7 @@ export function psnPlaytime(game: TrackedGame): string {
         size="cover_small"
         [coverId]="art.id"
         [artwork]="art.artwork"
+        [frame]="art.frame"
         [name]="g.name"
       />
       <span class="min-w-0 flex-1">

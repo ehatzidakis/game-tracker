@@ -78,6 +78,7 @@ function played(seconds: number): string {
                   class="w-10 shrink-0 rounded-[5px]!"
                   [coverId]="art.id"
                   [artwork]="art.artwork"
+                  [frame]="art.frame"
                   [name]="''"
                 >
                   @if (g.platinumEarned) {

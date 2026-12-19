@@ -32,6 +32,8 @@ import {
   MAX_PLAYING,
   completionLabel,
   cardArt,
+  frameFor,
+  type ArtFrame,
   copyLabel,
   copyOf,
   storeOf,
@@ -43,6 +45,7 @@ import {
 import { PLATFORMS, platformIgdbId, type PlatformKey } from '../../../../api/_lib/platforms.js';
 import { daysBetween, pickRelease } from '../../../../api/_lib/release.js';
 import { trophiesFromMain, trophyDateOf } from '../../../../api/_lib/psn-groups.js';
+import { frameStyle, ZOOM_MAX } from '../../core/art-frame';
 import { countdown, isReleased, today } from '../../core/dates';
 import { formatPlaytime } from '../../core/playtime';
 import {
@@ -230,9 +233,9 @@ export class GamePage {
   /** The cover: your library game's card art (the artwork you picked, else its cover), else IGDB's. */
   protected readonly cover = computed(() => {
     const t = this.tracked();
-    return t?.artworkId
-      ? cardArt(t)
-      : { id: t?.coverId ?? this.details.data()?.cover?.image_id ?? null, artwork: false };
+    if (t?.artworkId) return cardArt(t);
+    const id = t?.coverId ?? this.details.data()?.cover?.image_id ?? null;
+    return { id, artwork: false, frame: frameFor(t?.artworkFrame, id) };
   });
   protected readonly developer = computed(
     () =>
@@ -258,9 +261,14 @@ export class GamePage {
       publisher ? { id: publisher.id ?? null, name: publisher.name } : null,
     ].filter((m) => m !== null);
   });
-  protected readonly heroUrl = computed(() =>
-    heroUrlOf(this.details.data(), this.tracked()?.backgroundId),
-  );
+  /** The banner across the top: its picture, and your framing of it (when it is for this one). */
+  protected readonly hero = computed(() => {
+    const t = this.tracked();
+    const id = heroIdOf(this.details.data(), t?.backgroundId);
+    if (!id) return null;
+    const frame = frameFor(t?.backgroundFrame, id);
+    return { url: heroUrl(id, frame), style: frameStyle(frame) };
+  });
 
   /**
    * Its makers cancelled it (IGDB's game status 6): "Cancelled" where the date would be, no
@@ -1094,8 +1102,9 @@ export class GamePage {
         staleTime: 60 * 60_000,
       })
       .catch(() => null);
-    const url = heroUrlOf(d, this.library.byId().get(id)?.backgroundId);
-    if (url) new Image().src = url;
+    const t = this.library.byId().get(id);
+    const heroId = heroIdOf(d, t?.backgroundId);
+    if (heroId) new Image().src = heroUrl(heroId, frameFor(t?.backgroundFrame, heroId));
   }
 
   protected async add(): Promise<void> {
@@ -1307,9 +1316,14 @@ interface DlcGroupChoice {
  * The artwork across the top of a game's page: the screenshot you picked, else the first one.
  * Screenshots first: IGDB "artworks" are often logos or text.
  */
-function heroUrlOf(d: GameDetails | null | undefined, picked?: string | null): string | null {
-  const id = picked ?? d?.screenshots?.[0]?.image_id ?? d?.artworks?.[0]?.image_id;
-  return id ? coverUrl(id, 'screenshot_big') : null;
+function heroIdOf(d: GameDetails | null | undefined, picked?: string | null): string | null {
+  return picked ?? d?.screenshots?.[0]?.image_id ?? d?.artworks?.[0]?.image_id ?? null;
+}
+
+/** The banner's picture: a sharper size once your framing zooms it in past 1.25×. */
+function heroUrl(id: string, frame: ArtFrame | null): string {
+  const zoomed = Math.min(frame?.zoom ?? 1, ZOOM_MAX) > 1.25;
+  return coverUrl(id, zoomed ? '1080p' : 'screenshot_big');
 }
 
 /** Moves the page from one place to another along the x axis; resolves when it's there. */
