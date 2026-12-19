@@ -1,410 +1,398 @@
 <!-- Pinned, like every tab's title. -->
-<div class="pinned-top"><app-tab-title>Settings</app-tab-title></div>
-
-@let s = library.settings();
-
-<!-- Alerts: one switch for notifications; the rest reveal under it while they're on. -->
-<section aria-labelledby="alerts-title">
-  <h2 id="alerts-title" class="section-title pt-4">
-    <span class="section-icon" aria-hidden="true"><svg lucideBell [size]="17" [strokeWidth]="2.25"></svg></span>
-    Alerts
-  </h2>
-  <div class="grouped">
-    <div class="row">
-      <div class="min-w-0 flex-1">
-        <p id="push-label">Notifications</p>
-        <p class="text-[13px] leading-4.5 text-muted">
-          @switch (push.state()) {
-            @case ('unsupported') {
-              Open the app from its home-screen icon to turn these on.
-            }
-            @case ('denied') {
-              Blocked. Allow them in iPhone Settings → Notifications → Questloggd.
-            }
-            @case ('on') {
-              On for this phone.
-            }
-            @default {
-              Off. Turn on to get alerts on this phone.
-            }
-          }
-        </p>
-      </div>
-      @if (push.state() === 'on' || push.state() === 'off') {
-        <button
-          type="button"
-          role="switch"
-          class="switch"
-          aria-labelledby="push-label"
-          [attr.aria-checked]="push.state() === 'on'"
-          [disabled]="push.busy()"
-          (click)="togglePush()"
-        >
-          <span></span>
-        </button>
-      }
-    </div>
-
-    <div class="reveal" [class.reveal-closed]="push.state() !== 'on'" [attr.inert]="push.state() === 'on' ? null : ''">
-      <div class="reveal-inner">
-        <div class="row">
-          <p id="game-alerts-label" class="flex-1">Games with alerts</p>
-          <button
-            type="button"
-            role="switch"
-            class="switch"
-            aria-labelledby="game-alerts-label"
-            [attr.aria-checked]="s.releaseAlerts !== false"
-            (click)="library.saveSettings({ releaseAlerts: s.releaseAlerts === false })"
-          >
-            <span></span>
-          </button>
-        </div>
-        <div class="reveal" [class.reveal-closed]="s.releaseAlerts === false" [attr.inert]="s.releaseAlerts === false ? '' : null">
-          <div class="reveal-inner">
-            <div class="row">
-              <span class="flex-1">When</span>
-              <label class="relative flex items-center text-muted">
-                <span class="sr-only">When</span>
-                <!-- 16px or more so iOS doesn't zoom in when it opens. -->
-                <select
-                  sheetPicker
-                  class="appearance-none bg-transparent pr-5 text-right text-[17px] outline-none"
-                  (change)="setDays($event)"
-                >
-                  @for (d of dayOptions; track d) {
-                    <option [value]="d" [selected]="d === s.notifyDaysBefore">{{ dayLabel(d) }}</option>
-                  }
-                </select>
-                <svg lucideChevronsUpDown [size]="15" class="pointer-events-none absolute right-0"></svg>
-              </label>
-              <input
-                type="time"
-                step="900"
-                aria-label="Time"
-                class="num shrink-0 rounded-lg bg-raised px-2 py-1 text-[17px] outline-none scheme-dark"
-                [value]="s.notifyTime"
-                (change)="setTime($event)"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div class="row">
-          <p id="price-alerts-label" class="flex-1">Wishlist price drops</p>
-          <button
-            type="button"
-            role="switch"
-            class="switch"
-            aria-labelledby="price-alerts-label"
-            [attr.aria-checked]="s.priceAlerts !== false"
-            (click)="library.saveSettings({ priceAlerts: s.priceAlerts === false })"
-          >
-            <span></span>
-          </button>
-        </div>
-
-        <div class="row">
-          <p id="event-alerts-label" class="flex-1">Before events</p>
-          <button
-            type="button"
-            role="switch"
-            class="switch"
-            aria-labelledby="event-alerts-label"
-            [attr.aria-checked]="!!s.eventAlertMinutes"
-            (click)="toggleEventAlerts()"
-          >
-            <span></span>
-          </button>
-        </div>
-        <div class="reveal" [class.reveal-closed]="!s.eventAlertMinutes" [attr.inert]="s.eventAlertMinutes ? null : ''">
-          <div class="reveal-inner">
-            <div class="row">
-              <span class="flex-1">When</span>
-              <label class="relative flex items-center text-muted">
-                <span class="sr-only">When</span>
-                <!-- 16px or more so iOS doesn't zoom in when it opens. -->
-                <select
-                  sheetPicker
-                  class="appearance-none bg-transparent pr-5 text-right text-[17px] outline-none"
-                  (change)="setEventAlertMinutes($event)"
-                >
-                  @for (m of eventAlertChoices; track m) {
-                    <option [value]="m" [selected]="m === (s.eventAlertMinutes ?? defaultEventAlertMinutes)">
-                      {{ eventAlertLabel(m) }}
-                    </option>
-                  }
-                </select>
-                <svg lucideChevronsUpDown [size]="15" class="pointer-events-none absolute right-0"></svg>
-              </label>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  @if (push.state() === 'on') {
-    <p class="group-footer">
-      Games with alerts covers games with the bell on, and new dates and cancellations for every
-      game: off, none of those are sent, but dates still update in the app. Archived events stay
-      quiet.
-    </p>
-  }
-</section>
-
-<!-- Default platform -->
-<section aria-labelledby="platform-title">
-  <h2 id="platform-title" class="section-title">
-    <span class="section-icon" aria-hidden="true"><svg lucideGamepad2 [size]="17" [strokeWidth]="2.25"></svg></span>
-    Default platform
-  </h2>
-  <div class="segmented" role="radiogroup" aria-labelledby="platform-title">
-    @for (p of platforms; track p.key) {
+<div class="pinned-top">
+  <app-tab-title>Settings</app-tab-title>
+  <div class="segmented mt-3" role="tablist" aria-label="Settings">
+    @for (t of settingsTabs; track t.key) {
       <button
         type="button"
-        role="radio"
-        class="text-[12.5px]!"
-        [attr.aria-checked]="s.defaultPlatform === p.key"
-        (click)="setPlatform(p.key)"
+        role="tab"
+        [attr.aria-selected]="tab() === t.key"
+        class="px-0! text-[12.5px]!"
+        (click)="setTab(t.key)"
       >
-        {{ p.label }}
+        {{ t.label }}
       </button>
     }
   </div>
-  <p class="group-footer">
-    For new games and their release dates. Change it per game on its page.
-  </p>
-</section>
+</div>
 
-<!-- Background: the theme (pages/theme), a wallpaper (pages/wallpaper) and game art (pages/art),
-     each on its own screen; only one picture shows at a time. All are kept on this device and
-     apply at once. -->
-<section aria-labelledby="ground-title">
-  <h2 id="ground-title" class="section-title">
-    <span class="section-icon" aria-hidden="true"><svg lucidePalette [size]="17" [strokeWidth]="2.25"></svg></span>
-    Background
-  </h2>
-  <div class="grouped" style="--sep-inset: 60px">
-    @let g = currentGround();
-    <a routerLink="/settings/theme" class="row">
-      <!-- The theme in use: its background, with a list and its accent on it. -->
-      <span
-        class="relative size-8 shrink-0 overflow-hidden rounded-lg ring-[0.5px] ring-white/20"
-        [attr.data-ground]="g.key"
-        aria-hidden="true"
-      >
-        <span class="theme-tile absolute inset-0"></span>
-        <span class="absolute inset-x-1.25 bottom-1.25 h-2.5 rounded-[3px] bg-group">
-          <span class="absolute top-0.75 left-0.75 size-1 rounded-full bg-accent"></span>
-        </span>
-      </span>
-      <span class="flex-1">Theme</span>
-      <span class="row-value">{{ g.label }}</span>
-      <svg
-        lucideChevronRight
-        [size]="18"
-        [strokeWidth]="2.25"
-        class="-mr-1 shrink-0 text-faint"
-      ></svg>
-    </a>
+@let s = library.settings();
 
-    <a routerLink="/settings/wallpaper" class="row">
-      <span
-        class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-fill text-muted ring-[0.5px] ring-white/20"
-        aria-hidden="true"
-      >
-        @if (wallpaper.option(); as w) {
-          <img
-            [src]="w.src"
-            alt=""
-            class="size-full object-cover"
-            [style.image-rendering]="w.pixelated ? 'pixelated' : 'auto'"
-          />
-        } @else {
-          <svg lucideWallpaper [size]="17" [strokeWidth]="1.75"></svg>
-        }
-      </span>
-      <span class="flex-1">Wallpaper</span>
-      <span class="row-value max-w-[50%] truncate">{{ wallpaper.option()?.label ?? 'None' }}</span>
-      <svg
-        lucideChevronRight
-        [size]="18"
-        [strokeWidth]="2.25"
-        class="-mr-1 shrink-0 text-faint"
-      ></svg>
-    </a>
-
-    <a routerLink="/settings/art" class="row">
-      <span
-        class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-fill text-muted ring-[0.5px] ring-white/20"
-        aria-hidden="true"
-      >
-        @if (backdrop.url(); as art) {
-          <img [src]="art" alt="" class="size-full object-cover" />
-        } @else {
-          <svg lucideImage [size]="17" [strokeWidth]="1.75"></svg>
-        }
-      </span>
-      <span class="flex-1">Game art</span>
-      <span class="row-value max-w-[50%] truncate">{{ backdrop.current()?.game ?? 'None' }}</span>
-      <svg
-        lucideChevronRight
-        [size]="18"
-        [strokeWidth]="2.25"
-        class="-mr-1 shrink-0 text-faint"
-      ></svg>
-    </a>
-  </div>
-  <p class="group-footer">
-    On this phone only.
-  </p>
-</section>
-
-<!-- Covers: names under them, or not (core/names.ts). -->
-<section aria-labelledby="covers-title">
-  <h2 id="covers-title" class="section-title">
-    <span class="section-icon" aria-hidden="true"><svg lucideLayoutGrid [size]="17" [strokeWidth]="2.25"></svg></span>
-    Covers
-  </h2>
-  <div class="grouped">
-    <div class="row">
-      <span id="names-label" class="flex-1">Game names</span>
-      <button
-        type="button"
-        role="switch"
-        class="switch"
-        aria-labelledby="names-label"
-        [attr.aria-checked]="names.shown()"
-        (click)="names.set(!names.shown())"
-      >
-        <span></span>
-      </button>
-    </div>
-  </div>
-  <p class="group-footer">
-    Off, dates and other details move onto the covers. On this phone only.
-  </p>
-</section>
-
-<!-- Library: the order of its tabs, and PS Store prices on games you have (pages/game). -->
-<section aria-labelledby="library-title">
-  <h2 id="library-title" class="section-title">
-    <span class="section-icon" aria-hidden="true"><svg lucideLibrary [size]="17" [strokeWidth]="2.25"></svg></span>
-    Library
-  </h2>
-  <div class="grouped">
-    <a routerLink="/settings/library-tabs" class="row">
-      <span class="shrink-0">Tab order</span>
-      <span class="row-value min-w-0 truncate">{{ tabSummary() }}</span>
-      <svg
-        lucideChevronRight
-        [size]="18"
-        [strokeWidth]="2.25"
-        class="-mr-1 shrink-0 text-faint"
-      ></svg>
-    </a>
-    <div class="row">
-      <p id="owned-prices-label" class="flex-1">Prices for owned games</p>
-      <button
-        type="button"
-        role="switch"
-        class="switch"
-        aria-labelledby="owned-prices-label"
-        [attr.aria-checked]="s.ownedPrices !== false"
-        (click)="library.saveSettings({ ownedPrices: s.ownedPrices === false })"
-      >
-        <span></span>
-      </button>
-    </div>
-  </div>
-  <p class="group-footer">
-    Off, PS Store prices show only on Wishlist games and games not in your library.
-  </p>
-</section>
-
-<!-- Calendar subscription -->
-<section aria-labelledby="calendar-title">
-  <h2 id="calendar-title" class="section-title">
-    <span class="section-icon" aria-hidden="true"><svg lucideCalendarSync [size]="17" [strokeWidth]="2.25"></svg></span>
-    Calendar subscription
-  </h2>
-  @if (calendarUrl(); as url) {
-    <div class="grouped" style="--sep-inset: 52px">
-      <p class="row text-[13px] leading-4.5 break-all text-muted select-all">{{ url }}</p>
-      <a
-        [href]="addCalendarUrl()"
-        [attr.target]="onAndroid ? '_blank' : null"
-        rel="noopener"
-        class="row text-accent"
-      >
-        <svg lucideCalendarPlus [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
-        {{ onAndroid ? 'Add to Google Calendar' : 'Add to Calendar app' }}
-      </a>
-      <button type="button" class="row text-accent" (click)="copyCalendarLink()">
-        <svg lucideCopy [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
-        Copy link
-      </button>
-      <button type="button" class="row text-danger" (click)="resetCalendarLink()">
-        <svg lucideRotateCcw [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
-        Make a new link
-      </button>
-    </div>
-    <p class="group-footer">
-      Delays show up on their own{{ onAndroid ? ' (in Google Calendar, within a day)' : '' }}.
-      Anyone with the link sees your upcoming games: make a new one if it leaks.
-    </p>
-  } @else {
-    <div class="grouped">
-      <button type="button" class="row text-accent" (click)="subscribe()">
-        <svg lucideCalendarPlus [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
-        {{ onAndroid ? 'Add to Google Calendar' : 'Add to Calendar app' }}
-      </button>
-    </div>
-    <p class="group-footer">
-      @if (onAndroid) {
-        Your upcoming games in Google Calendar, kept up to date. Opens in the browser to add.
-      } @else {
-        Your upcoming games in your calendar, kept up to date.
-      }
-    </p>
-  }
-</section>
-
-<!-- PlayStation: your Online ID, so playtime and trophies can come from your profile. -->
-<section aria-labelledby="psn-title">
-  <h2 id="psn-title" class="section-title">
-    <span class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path [attr.d]="playstation" /></svg></span>
-    PlayStation
-  </h2>
-  @if (s.psn; as psn) {
-    <div class="grouped">
-      <div class="row">
-        <span class="flex-1">Online ID</span>
-        <span class="row-value">{{ psn.onlineId }}</span>
-      </div>
-      <a routerLink="/playstation" class="row">
-        <span class="flex-1">Games</span>
-        <span class="row-value num">
-          @if (psnGames.loaded()) {
-            {{ psnGames.matched().length }} matched
-            @if (psnGames.unmatched().length) {
-              · {{ psnGames.unmatched().length }} not in library
-            }
-          } @else {
-            …
+@switch (tab()) {
+  @case ('alerts') {
+    <!-- Alerts: one switch for notifications; the rest reveal under it while they're on. -->
+    <section aria-labelledby="alerts-title">
+      <h2 id="alerts-title" class="section-title pt-4">
+        <span class="section-icon" aria-hidden="true"><svg lucideBell [size]="17" [strokeWidth]="2.25"></svg></span>
+        Alerts
+      </h2>
+      <div class="grouped">
+        <div class="row">
+          <div class="min-w-0 flex-1">
+            <p id="push-label">Notifications</p>
+            <p class="text-[13px] leading-4.5 text-muted">
+              @switch (push.state()) {
+                @case ('unsupported') {
+                  Open the app from its home-screen icon to turn these on.
+                }
+                @case ('denied') {
+                  Blocked. Allow them in iPhone Settings → Notifications → Questloggd.
+                }
+                @case ('on') {
+                  On for this phone.
+                }
+                @default {
+                  Off. Turn on to get alerts on this phone.
+                }
+              }
+            </p>
+          </div>
+          @if (push.state() === 'on' || push.state() === 'off') {
+            <button
+              type="button"
+              role="switch"
+              class="switch"
+              aria-labelledby="push-label"
+              [attr.aria-checked]="push.state() === 'on'"
+              [disabled]="push.busy()"
+              (click)="togglePush()"
+            >
+              <span></span>
+            </button>
           }
-        </span>
-        <svg
-          lucideChevronRight
-          [size]="18"
-          [strokeWidth]="2.25"
-          class="-mr-1 shrink-0 text-faint"
-        ></svg>
-      </a>
-      <!-- Games found on IGDB that aren't in the library: all in at once (PsnAddAll). -->
-      @if (libraryEmpty() && addAll.addable().length) {
-        <a routerLink="/setup" class="row text-accent">
-          <span class="flex-1">Set up your Library from PlayStation</span>
+        </div>
+
+        <div class="reveal" [class.reveal-closed]="push.state() !== 'on'" [attr.inert]="push.state() === 'on' ? null : ''">
+          <div class="reveal-inner">
+            <div class="row">
+              <p id="game-alerts-label" class="flex-1">Games with alerts</p>
+              <button
+                type="button"
+                role="switch"
+                class="switch"
+                aria-labelledby="game-alerts-label"
+                [attr.aria-checked]="s.releaseAlerts !== false"
+                (click)="library.saveSettings({ releaseAlerts: s.releaseAlerts === false })"
+              >
+                <span></span>
+              </button>
+            </div>
+            <div class="reveal" [class.reveal-closed]="s.releaseAlerts === false" [attr.inert]="s.releaseAlerts === false ? '' : null">
+              <div class="reveal-inner">
+                <div class="row">
+                  <span class="flex-1">When</span>
+                  <label class="relative flex items-center text-muted">
+                    <span class="sr-only">When</span>
+                    <!-- 16px or more so iOS doesn't zoom in when it opens. -->
+                    <select
+                      sheetPicker
+                      class="appearance-none bg-transparent pr-5 text-right text-[17px] outline-none"
+                      (change)="setDays($event)"
+                    >
+                      @for (d of dayOptions; track d) {
+                        <option [value]="d" [selected]="d === s.notifyDaysBefore">{{ dayLabel(d) }}</option>
+                      }
+                    </select>
+                    <svg lucideChevronsUpDown [size]="15" class="pointer-events-none absolute right-0"></svg>
+                  </label>
+                  <input
+                    type="time"
+                    step="900"
+                    aria-label="Time"
+                    class="num shrink-0 rounded-lg bg-raised px-2 py-1 text-[17px] outline-none scheme-dark"
+                    [value]="s.notifyTime"
+                    (change)="setTime($event)"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
+              <p id="price-alerts-label" class="flex-1">Wishlist price drops</p>
+              <button
+                type="button"
+                role="switch"
+                class="switch"
+                aria-labelledby="price-alerts-label"
+                [attr.aria-checked]="s.priceAlerts !== false"
+                (click)="library.saveSettings({ priceAlerts: s.priceAlerts === false })"
+              >
+                <span></span>
+              </button>
+            </div>
+
+            <div class="row">
+              <p id="event-alerts-label" class="flex-1">Before events</p>
+              <button
+                type="button"
+                role="switch"
+                class="switch"
+                aria-labelledby="event-alerts-label"
+                [attr.aria-checked]="!!s.eventAlertMinutes"
+                (click)="toggleEventAlerts()"
+              >
+                <span></span>
+              </button>
+            </div>
+            <div class="reveal" [class.reveal-closed]="!s.eventAlertMinutes" [attr.inert]="s.eventAlertMinutes ? null : ''">
+              <div class="reveal-inner">
+                <div class="row">
+                  <span class="flex-1">When</span>
+                  <label class="relative flex items-center text-muted">
+                    <span class="sr-only">When</span>
+                    <!-- 16px or more so iOS doesn't zoom in when it opens. -->
+                    <select
+                      sheetPicker
+                      class="appearance-none bg-transparent pr-5 text-right text-[17px] outline-none"
+                      (change)="setEventAlertMinutes($event)"
+                    >
+                      @for (m of eventAlertChoices; track m) {
+                        <option [value]="m" [selected]="m === (s.eventAlertMinutes ?? defaultEventAlertMinutes)">
+                          {{ eventAlertLabel(m) }}
+                        </option>
+                      }
+                    </select>
+                    <svg lucideChevronsUpDown [size]="15" class="pointer-events-none absolute right-0"></svg>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      @if (push.state() === 'on') {
+        <p class="group-footer">
+          Games with alerts covers games with the bell on, and new dates and cancellations for every
+          game: off, none of those are sent, but dates still update in the app. Archived events stay
+          quiet.
+        </p>
+      }
+    </section>
+  }
+  @case ('sync') {
+    <!-- Calendar subscription -->
+    <section aria-labelledby="calendar-title">
+      <h2 id="calendar-title" class="section-title pt-4">
+        <span class="section-icon" aria-hidden="true"><svg lucideCalendarSync [size]="17" [strokeWidth]="2.25"></svg></span>
+        Calendar subscription
+      </h2>
+      @if (calendarUrl(); as url) {
+        <div class="grouped" style="--sep-inset: 52px">
+          <p class="row text-[13px] leading-4.5 break-all text-muted select-all">{{ url }}</p>
+          <a
+            [href]="addCalendarUrl()"
+            [attr.target]="onAndroid ? '_blank' : null"
+            rel="noopener"
+            class="row text-accent"
+          >
+            <svg lucideCalendarPlus [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
+            {{ onAndroid ? 'Add to Google Calendar' : 'Add to Calendar app' }}
+          </a>
+          <button type="button" class="row text-accent" (click)="copyCalendarLink()">
+            <svg lucideCopy [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
+            Copy link
+          </button>
+          <button type="button" class="row text-danger" (click)="resetCalendarLink()">
+            <svg lucideRotateCcw [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
+            Make a new link
+          </button>
+        </div>
+        <p class="group-footer">
+          Delays show up on their own{{ onAndroid ? ' (in Google Calendar, within a day)' : '' }}.
+          Anyone with the link sees your upcoming games: make a new one if it leaks.
+        </p>
+      } @else {
+        <div class="grouped">
+          <button type="button" class="row text-accent" (click)="subscribe()">
+            <svg lucideCalendarPlus [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
+            {{ onAndroid ? 'Add to Google Calendar' : 'Add to Calendar app' }}
+          </button>
+        </div>
+        <p class="group-footer">
+          @if (onAndroid) {
+            Your upcoming games in Google Calendar, kept up to date. Opens in the browser to add.
+          } @else {
+            Your upcoming games in your calendar, kept up to date.
+          }
+        </p>
+      }
+    </section>
+
+    <!-- PlayStation: your Online ID, so playtime and trophies can come from your profile. -->
+    <section aria-labelledby="psn-title">
+      <h2 id="psn-title" class="section-title">
+        <span class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path [attr.d]="playstation" /></svg></span>
+        PlayStation
+      </h2>
+      @if (s.psn; as psn) {
+        <div class="grouped">
+          <div class="row">
+            <span class="flex-1">Online ID</span>
+            <span class="row-value">{{ psn.onlineId }}</span>
+          </div>
+          <a routerLink="/playstation" class="row">
+            <span class="flex-1">Games</span>
+            <span class="row-value num">
+              @if (psnGames.loaded()) {
+                {{ psnGames.matched().length }} matched
+                @if (psnGames.unmatched().length) {
+                  · {{ psnGames.unmatched().length }} not in library
+                }
+              } @else {
+                …
+              }
+            </span>
+            <svg
+              lucideChevronRight
+              [size]="18"
+              [strokeWidth]="2.25"
+              class="-mr-1 shrink-0 text-faint"
+            ></svg>
+          </a>
+          <!-- Games found on IGDB that aren't in the library: all in at once (PsnAddAll). -->
+          @if (libraryEmpty() && addAll.addable().length) {
+            <a routerLink="/setup" class="row text-accent">
+              <span class="flex-1">Set up your Library from PlayStation</span>
+              <svg
+                lucideChevronRight
+                [size]="18"
+                [strokeWidth]="2.25"
+                class="-mr-1 shrink-0 text-faint"
+              ></svg>
+            </a>
+          } @else if (addAll.addable().length; as count) {
+            <button
+              type="button"
+              class="row text-accent disabled:opacity-40"
+              [disabled]="addAll.busy()"
+              (click)="addAll.addAll()"
+            >
+              {{ addAll.busy() ? 'Adding…' : 'Add all ' + count + ' to Library' }}
+            </button>
+          }
+          <!-- When playtime and trophies were last read; runs by itself every 8 hours. -->
+          <div class="row">
+            <div class="min-w-0 flex-1">
+              <p>Synced</p>
+              <p
+                class="num text-[13px] leading-4.5"
+                [class]="s.psnSync?.ok === false ? 'text-danger' : 'text-muted'"
+              >
+                {{ syncedLine() }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="shrink-0 text-[17px] text-accent active:opacity-60 disabled:opacity-40"
+              [disabled]="psnSyncing()"
+              (click)="syncPsn()"
+            >
+              {{ psnSyncing() ? 'Syncing…' : 'Sync now' }}
+            </button>
+          </div>
+          <button type="button" class="row text-danger" [disabled]="psnBusy()" (click)="unlinkPsn()">
+            Disconnect
+          </button>
+        </div>
+        <p class="group-footer">
+          @if (s.psnSync?.needsToken) {
+            Playtime and trophies are paused, and nothing was changed: the app’s PlayStation sign-in
+            stopped working. To renew it, sign in to playstation.com as the spare account, open
+            ca.account.sony.com/api/v1/ssocookie, and put the 64 characters after “npsso” in Vercel as
+            PSN_NPSSO (then redeploy). The next sync picks it up.
+          } @else if (psn.games && psn.trophies) {
+            Playtime, last played and trophies come from your PlayStation every 8 hours.
+          } @else if (psn.trophies) {
+            Your trophies can be read, but not the games you’ve played (and their playtime): in your
+            PlayStation privacy settings, let others see your gaming history.
+          } @else if (psn.games) {
+            Your games and playtime can be read, but not your trophies: in your PlayStation privacy
+            settings, let others see your trophies.
+          } @else {
+            Your profile is hidden: in your PlayStation privacy settings, let others see your trophies
+            and gaming history.
+          }
+        </p>
+      } @else {
+        <!-- 17px: 16px or more stops iOS zooming in on focus. -->
+        <form class="grouped" (submit)="linkPsn($event, onlineId)">
+          <label class="row">
+            <span class="sr-only">PlayStation Online ID</span>
+            <input
+              #onlineId
+              type="text"
+              placeholder="Online ID, like Tatius94"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              enterkeyhint="go"
+              maxlength="16"
+              class="min-w-0 flex-1 bg-transparent text-[17px] outline-none"
+            />
+            <button
+              type="submit"
+              class="shrink-0 text-[17px] text-accent active:opacity-60 disabled:opacity-40"
+              [disabled]="psnBusy()"
+            >
+              {{ psnBusy() ? 'Checking…' : 'Connect' }}
+            </button>
+          </label>
+        </form>
+        <p class="group-footer">
+          Your PlayStation name, not your email. Playtime and trophies then come from your profile.
+        </p>
+      }
+    </section>
+  }
+  @case ('personalize') {
+    <!-- Default platform -->
+    <section aria-labelledby="platform-title">
+      <h2 id="platform-title" class="section-title pt-4">
+        <span class="section-icon" aria-hidden="true"><svg lucideGamepad2 [size]="17" [strokeWidth]="2.25"></svg></span>
+        Default platform
+      </h2>
+      <div class="segmented" role="radiogroup" aria-labelledby="platform-title">
+        @for (p of platforms; track p.key) {
+          <button
+            type="button"
+            role="radio"
+            class="text-[12.5px]!"
+            [attr.aria-checked]="s.defaultPlatform === p.key"
+            (click)="setPlatform(p.key)"
+          >
+            {{ p.label }}
+          </button>
+        }
+      </div>
+      <p class="group-footer">
+        For new games and their release dates. Change it per game on its page.
+      </p>
+    </section>
+
+    <!-- Background: the theme (pages/theme), a wallpaper (pages/wallpaper) and game art (pages/art),
+         each on its own screen; only one picture shows at a time. All are kept on this device and
+         apply at once. -->
+    <section aria-labelledby="ground-title">
+      <h2 id="ground-title" class="section-title">
+        <span class="section-icon" aria-hidden="true"><svg lucidePalette [size]="17" [strokeWidth]="2.25"></svg></span>
+        Background
+      </h2>
+      <div class="grouped" style="--sep-inset: 60px">
+        @let g = currentGround();
+        <a routerLink="/settings/theme" class="row">
+          <!-- The theme in use: its background, with a list and its accent on it. -->
+          <span
+            class="relative size-8 shrink-0 overflow-hidden rounded-lg ring-[0.5px] ring-white/20"
+            [attr.data-ground]="g.key"
+            aria-hidden="true"
+          >
+            <span class="theme-tile absolute inset-0"></span>
+            <span class="absolute inset-x-1.25 bottom-1.25 h-2.5 rounded-[3px] bg-group">
+              <span class="absolute top-0.75 left-0.75 size-1 rounded-full bg-accent"></span>
+            </span>
+          </span>
+          <span class="flex-1">Theme</span>
+          <span class="row-value">{{ g.label }}</span>
           <svg
             lucideChevronRight
             [size]="18"
@@ -412,201 +400,225 @@
             class="-mr-1 shrink-0 text-faint"
           ></svg>
         </a>
-      } @else if (addAll.addable().length; as count) {
-        <button
-          type="button"
-          class="row text-accent disabled:opacity-40"
-          [disabled]="addAll.busy()"
-          (click)="addAll.addAll()"
-        >
-          {{ addAll.busy() ? 'Adding…' : 'Add all ' + count + ' to Library' }}
-        </button>
-      }
-      <!-- When playtime and trophies were last read; runs by itself every 8 hours. -->
-      <div class="row">
-        <div class="min-w-0 flex-1">
-          <p>Synced</p>
-          <p
-            class="num text-[13px] leading-4.5"
-            [class]="s.psnSync?.ok === false ? 'text-danger' : 'text-muted'"
+
+        <a routerLink="/settings/wallpaper" class="row">
+          <span
+            class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-fill text-muted ring-[0.5px] ring-white/20"
+            aria-hidden="true"
           >
-            {{ syncedLine() }}
-          </p>
+            @if (wallpaper.option(); as w) {
+              <img
+                [src]="w.src"
+                alt=""
+                class="size-full object-cover"
+                [style.image-rendering]="w.pixelated ? 'pixelated' : 'auto'"
+              />
+            } @else {
+              <svg lucideWallpaper [size]="17" [strokeWidth]="1.75"></svg>
+            }
+          </span>
+          <span class="flex-1">Wallpaper</span>
+          <span class="row-value max-w-[50%] truncate">{{ wallpaper.option()?.label ?? 'None' }}</span>
+          <svg
+            lucideChevronRight
+            [size]="18"
+            [strokeWidth]="2.25"
+            class="-mr-1 shrink-0 text-faint"
+          ></svg>
+        </a>
+
+        <a routerLink="/settings/art" class="row">
+          <span
+            class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-fill text-muted ring-[0.5px] ring-white/20"
+            aria-hidden="true"
+          >
+            @if (backdrop.url(); as art) {
+              <img [src]="art" alt="" class="size-full object-cover" />
+            } @else {
+              <svg lucideImage [size]="17" [strokeWidth]="1.75"></svg>
+            }
+          </span>
+          <span class="flex-1">Game art</span>
+          <span class="row-value max-w-[50%] truncate">{{ backdrop.current()?.game ?? 'None' }}</span>
+          <svg
+            lucideChevronRight
+            [size]="18"
+            [strokeWidth]="2.25"
+            class="-mr-1 shrink-0 text-faint"
+          ></svg>
+        </a>
+      </div>
+      <p class="group-footer">
+        On this phone only.
+      </p>
+    </section>
+
+    <!-- Library: the order of its tabs, names under the covers (core/names.ts), and PS Store
+         prices on games you have (pages/game). -->
+    <section aria-labelledby="library-title">
+      <h2 id="library-title" class="section-title">
+        <span class="section-icon" aria-hidden="true"><svg lucideLibrary [size]="17" [strokeWidth]="2.25"></svg></span>
+        Library
+      </h2>
+      <div class="grouped">
+        <a routerLink="/settings/library-tabs" class="row">
+          <span class="shrink-0">Tab order</span>
+          <span class="row-value min-w-0 truncate">{{ tabSummary() }}</span>
+          <svg
+            lucideChevronRight
+            [size]="18"
+            [strokeWidth]="2.25"
+            class="-mr-1 shrink-0 text-faint"
+          ></svg>
+        </a>
+        <div class="row">
+          <span id="names-label" class="flex-1">Game names</span>
+          <button
+            type="button"
+            role="switch"
+            class="switch"
+            aria-labelledby="names-label"
+            [attr.aria-checked]="names.shown()"
+            (click)="names.set(!names.shown())"
+          >
+            <span></span>
+          </button>
         </div>
-        <button
-          type="button"
-          class="shrink-0 text-[17px] text-accent active:opacity-60 disabled:opacity-40"
-          [disabled]="psnSyncing()"
-          (click)="syncPsn()"
-        >
-          {{ psnSyncing() ? 'Syncing…' : 'Sync now' }}
+        <div class="row">
+          <p id="owned-prices-label" class="flex-1">Prices for owned games</p>
+          <button
+            type="button"
+            role="switch"
+            class="switch"
+            aria-labelledby="owned-prices-label"
+            [attr.aria-checked]="s.ownedPrices !== false"
+            (click)="library.saveSettings({ ownedPrices: s.ownedPrices === false })"
+          >
+            <span></span>
+          </button>
+        </div>
+      </div>
+      <p class="group-footer">
+        Game names off: dates and other details move onto the covers, on this phone only. Prices
+        for owned games off: PS Store prices show only on Wishlist games and games not in your
+        library.
+      </p>
+    </section>
+  }
+  @case ('account') {
+    <!-- Invite a friend: a one-time link to make their own account (api/invite.ts, /signup). -->
+    <section aria-labelledby="invite-title">
+      <h2 id="invite-title" class="section-title pt-4">
+        <span class="section-icon" aria-hidden="true"><svg lucideUsers [size]="17" [strokeWidth]="2.25"></svg></span>
+        Friends
+      </h2>
+      @if (invite(); as inv) {
+        <div class="grouped" style="--sep-inset: 52px">
+          <p class="row text-[13px] leading-4.5 break-all text-muted select-all">{{ inv.url }}</p>
+          @if (canShare) {
+            <button type="button" class="row text-accent" (click)="shareInvite()">
+              <svg lucideShare [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
+              Share link
+            </button>
+          }
+          <button type="button" class="row text-accent" (click)="copyInvite()">
+            <svg lucideCopy [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
+            Copy link
+          </button>
+          <button
+            type="button"
+            class="row text-accent disabled:opacity-40"
+            [disabled]="inviteBusy()"
+            (click)="createInvite()"
+          >
+            <svg lucideUserPlus [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
+            {{ inviteBusy() ? 'Making a link…' : 'New link for another friend' }}
+          </button>
+        </div>
+        <p class="group-footer">
+          Works once, until {{ inv.until }}. Whoever opens it can make an account, so send it only to
+          your friend.
+        </p>
+      } @else {
+        <div class="grouped">
+          <button
+            type="button"
+            class="row text-accent disabled:opacity-40"
+            [disabled]="inviteBusy()"
+            (click)="createInvite()"
+          >
+            <svg lucideUserPlus [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
+            {{ inviteBusy() ? 'Making a link…' : 'Invite a friend' }}
+          </button>
+        </div>
+        <p class="group-footer">
+          A one-time link for a friend to make their own account.
+        </p>
+      }
+    </section>
+
+    <!-- What's new (api/_lib/changelog.ts): the list, marked New until this phone has opened the
+         newest entry, and the switch for the note sent when one goes live (runAnnounce). -->
+    <section aria-labelledby="news-title">
+      <h2 id="news-title" class="section-title">
+        <span class="section-icon" aria-hidden="true"><svg lucideSparkles [size]="17" [strokeWidth]="2.25"></svg></span>
+        What’s new
+      </h2>
+      <div class="grouped">
+        @if (news.latest; as latest) {
+          <a routerLink="/whats-new" class="row">
+            <span class="min-w-0 flex-1 truncate">{{ latest.title }}</span>
+            @if (news.unseen()) {
+              <span
+                class="shrink-0 rounded-full bg-accent-fill px-2 py-0.5 text-[13px] leading-4 font-semibold text-white"
+              >
+                New
+              </span>
+            } @else {
+              <span class="row-value num shrink-0">{{ newsDate(latest.date) }}</span>
+            }
+            <svg
+              lucideChevronRight
+              [size]="18"
+              [strokeWidth]="2.25"
+              class="-mr-1 shrink-0 text-faint"
+            ></svg>
+          </a>
+        }
+        <div class="row">
+          <p id="news-alerts-label" class="flex-1">Tell me about updates</p>
+          <button
+            type="button"
+            role="switch"
+            class="switch"
+            aria-labelledby="news-alerts-label"
+            [attr.aria-checked]="s.updateAlerts !== false"
+            (click)="library.saveSettings({ updateAlerts: s.updateAlerts === false })"
+          >
+            <span></span>
+          </button>
+        </div>
+      </div>
+      <p class="group-footer">
+        A short notification when something new arrives.
+      </p>
+    </section>
+
+    <!-- Account -->
+    <section aria-labelledby="account-title">
+      <h2 id="account-title" class="section-title">
+        <span class="section-icon" aria-hidden="true"><svg lucideCircleUser [size]="17" [strokeWidth]="2.25"></svg></span>
+        Account
+      </h2>
+      <div class="grouped">
+        <div class="row">
+          <span>Signed in as</span>
+          <span class="row-value min-w-0 truncate">{{ auth.user()?.email }}</span>
+        </div>
+        <button type="button" class="row justify-center text-danger" (click)="signOut()">
+          Sign Out
         </button>
       </div>
-      <button type="button" class="row text-danger" [disabled]="psnBusy()" (click)="unlinkPsn()">
-        Disconnect
-      </button>
-    </div>
-    <p class="group-footer">
-      @if (s.psnSync?.needsToken) {
-        Playtime and trophies are paused, and nothing was changed: the app’s PlayStation sign-in
-        stopped working. To renew it, sign in to playstation.com as the spare account, open
-        ca.account.sony.com/api/v1/ssocookie, and put the 64 characters after “npsso” in Vercel as
-        PSN_NPSSO (then redeploy). The next sync picks it up.
-      } @else if (psn.games && psn.trophies) {
-        Playtime, last played and trophies come from your PlayStation every 8 hours.
-      } @else if (psn.trophies) {
-        Your trophies can be read, but not the games you’ve played (and their playtime): in your
-        PlayStation privacy settings, let others see your gaming history.
-      } @else if (psn.games) {
-        Your games and playtime can be read, but not your trophies: in your PlayStation privacy
-        settings, let others see your trophies.
-      } @else {
-        Your profile is hidden: in your PlayStation privacy settings, let others see your trophies
-        and gaming history.
-      }
-    </p>
-  } @else {
-    <!-- 17px: 16px or more stops iOS zooming in on focus. -->
-    <form class="grouped" (submit)="linkPsn($event, onlineId)">
-      <label class="row">
-        <span class="sr-only">PlayStation Online ID</span>
-        <input
-          #onlineId
-          type="text"
-          placeholder="Online ID, like Tatius94"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck="false"
-          enterkeyhint="go"
-          maxlength="16"
-          class="min-w-0 flex-1 bg-transparent text-[17px] outline-none"
-        />
-        <button
-          type="submit"
-          class="shrink-0 text-[17px] text-accent active:opacity-60 disabled:opacity-40"
-          [disabled]="psnBusy()"
-        >
-          {{ psnBusy() ? 'Checking…' : 'Connect' }}
-        </button>
-      </label>
-    </form>
-    <p class="group-footer">
-      Your PlayStation name, not your email. Playtime and trophies then come from your profile.
-    </p>
+    </section>
   }
-</section>
-
-<!-- Invite a friend: a one-time link to make their own account (api/invite.ts, /signup). -->
-<section aria-labelledby="invite-title">
-  <h2 id="invite-title" class="section-title">
-    <span class="section-icon" aria-hidden="true"><svg lucideUsers [size]="17" [strokeWidth]="2.25"></svg></span>
-    Friends
-  </h2>
-  @if (invite(); as inv) {
-    <div class="grouped" style="--sep-inset: 52px">
-      <p class="row text-[13px] leading-4.5 break-all text-muted select-all">{{ inv.url }}</p>
-      @if (canShare) {
-        <button type="button" class="row text-accent" (click)="shareInvite()">
-          <svg lucideShare [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
-          Share link
-        </button>
-      }
-      <button type="button" class="row text-accent" (click)="copyInvite()">
-        <svg lucideCopy [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
-        Copy link
-      </button>
-      <button
-        type="button"
-        class="row text-accent disabled:opacity-40"
-        [disabled]="inviteBusy()"
-        (click)="createInvite()"
-      >
-        <svg lucideUserPlus [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
-        {{ inviteBusy() ? 'Making a link…' : 'New link for another friend' }}
-      </button>
-    </div>
-    <p class="group-footer">
-      Works once, until {{ inv.until }}. Whoever opens it can make an account, so send it only to
-      your friend.
-    </p>
-  } @else {
-    <div class="grouped">
-      <button
-        type="button"
-        class="row text-accent disabled:opacity-40"
-        [disabled]="inviteBusy()"
-        (click)="createInvite()"
-      >
-        <svg lucideUserPlus [size]="22" [strokeWidth]="1.75" class="shrink-0"></svg>
-        {{ inviteBusy() ? 'Making a link…' : 'Invite a friend' }}
-      </button>
-    </div>
-    <p class="group-footer">
-      A one-time link for a friend to make their own account.
-    </p>
-  }
-</section>
-
-<!-- What's new (api/_lib/changelog.ts): the list, marked New until this phone has opened the
-     newest entry, and the switch for the note sent when one goes live (runAnnounce). -->
-<section aria-labelledby="news-title">
-  <h2 id="news-title" class="section-title">
-    <span class="section-icon" aria-hidden="true"><svg lucideSparkles [size]="17" [strokeWidth]="2.25"></svg></span>
-    What’s new
-  </h2>
-  <div class="grouped">
-    @if (news.latest; as latest) {
-      <a routerLink="/whats-new" class="row">
-        <span class="min-w-0 flex-1 truncate">{{ latest.title }}</span>
-        @if (news.unseen()) {
-          <span
-            class="shrink-0 rounded-full bg-accent-fill px-2 py-0.5 text-[13px] leading-4 font-semibold text-white"
-          >
-            New
-          </span>
-        } @else {
-          <span class="row-value num shrink-0">{{ newsDate(latest.date) }}</span>
-        }
-        <svg
-          lucideChevronRight
-          [size]="18"
-          [strokeWidth]="2.25"
-          class="-mr-1 shrink-0 text-faint"
-        ></svg>
-      </a>
-    }
-    <div class="row">
-      <p id="news-alerts-label" class="flex-1">Tell me about updates</p>
-      <button
-        type="button"
-        role="switch"
-        class="switch"
-        aria-labelledby="news-alerts-label"
-        [attr.aria-checked]="s.updateAlerts !== false"
-        (click)="library.saveSettings({ updateAlerts: s.updateAlerts === false })"
-      >
-        <span></span>
-      </button>
-    </div>
-  </div>
-  <p class="group-footer">
-    A short notification when something new arrives.
-  </p>
-</section>
-
-<!-- Account -->
-<section aria-labelledby="account-title">
-  <h2 id="account-title" class="section-title">
-    <span class="section-icon" aria-hidden="true"><svg lucideCircleUser [size]="17" [strokeWidth]="2.25"></svg></span>
-    Account
-  </h2>
-  <div class="grouped">
-    <div class="row">
-      <span>Signed in as</span>
-      <span class="row-value min-w-0 truncate">{{ auth.user()?.email }}</span>
-    </div>
-    <button type="button" class="row justify-center text-danger" (click)="signOut()">
-      Sign Out
-    </button>
-  </div>
-</section>
+}

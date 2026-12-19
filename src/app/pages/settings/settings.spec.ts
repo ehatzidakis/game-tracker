@@ -15,6 +15,7 @@ import { ToastService } from '../../core/toast.service';
 import { WallpaperService } from '../../core/wallpaper';
 import { WhatsNew } from '../../core/whats-new';
 import { SettingsPage } from './settings';
+import { forgetSettingsTab } from './settings-tabs';
 
 const ALERTS_FOOTER =
   'Games with alerts covers games with the bell on, and new dates and cancellations for every game: off, none of those are sent, but dates still update in the app. Archived events stay quiet.';
@@ -176,5 +177,73 @@ describe('SettingsPage alerts', () => {
       .closest('section')!
       .querySelector('.group-footer')!;
     expect(footer.textContent!.replace(/\s+/g, ' ').trim()).toBe(ALERTS_FOOTER);
+  });
+});
+
+const tabButtons = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[role="tab"]')];
+const sectionTitles = (el: HTMLElement) =>
+  [...el.querySelectorAll('.section-title')].map((n) => n.textContent!.trim());
+
+describe('SettingsPage tabs', () => {
+  afterEach(() => {
+    forgetSettingsTab();
+    TestBed.resetTestingModule();
+  });
+
+  it('opens on Alerts with four tabs', () => {
+    const { el } = render();
+    const tabs = tabButtons(el);
+    expect(tabs.map((t) => t.textContent!.trim())).toEqual([
+      'Alerts',
+      'Sync',
+      'Personalize',
+      'Account',
+    ]);
+    expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+    ]);
+  });
+
+  it("shows each tab's sections", () => {
+    const { fixture, el } = render();
+    const expected: Record<string, string[]> = {
+      Alerts: ['Alerts'],
+      Sync: ['Calendar subscription', 'PlayStation'],
+      Personalize: ['Default platform', 'Background', 'Library'],
+      Account: ['Friends', 'What’s new', 'Account'],
+    };
+    for (const [label, titles] of Object.entries(expected)) {
+      tabButtons(el)
+        .find((t) => t.textContent!.trim() === label)!
+        .click();
+      fixture.detectChanges();
+      expect(sectionTitles(el), label).toEqual(titles);
+    }
+  });
+
+  it('remembers the tab while the app is open', () => {
+    const first = render();
+    tabButtons(first.el)[2].click();
+    first.fixture.detectChanges();
+    first.fixture.destroy();
+    TestBed.resetTestingModule();
+    const { el } = render();
+    expect(tabButtons(el)[2].getAttribute('aria-selected')).toBe('true');
+    expect(sectionTitles(el)).toEqual(['Default platform', 'Background', 'Library']);
+  });
+
+  it('keeps Game names in Library', () => {
+    const { fixture, el } = render();
+    tabButtons(el)[2].click();
+    fixture.detectChanges();
+    const library = el.querySelector('#library-title')!.closest('section')!;
+    const labels = [...library.querySelectorAll('.row')].map((r) =>
+      r.querySelector('span, p')!.textContent!.trim(),
+    );
+    expect(labels).toEqual(['Tab order', 'Game names', 'Prices for owned games']);
+    expect(sectionTitles(el)).not.toContain('Covers');
   });
 });
