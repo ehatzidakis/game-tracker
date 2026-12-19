@@ -2,7 +2,6 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideBell,
-  LucideCalendarClock,
   LucideCalendarPlus,
   LucideCalendarSync,
   LucideChevronRight,
@@ -54,8 +53,7 @@ import { TabTitle } from '../../shared/tab-title';
     PinnedTop,
     RouterLink,
     LucideBell,
-    LucideCalendarClock,
-  LucideCalendarPlus,
+    LucideCalendarPlus,
     LucideCalendarSync,
     LucideChevronRight,
     LucideChevronsUpDown,
@@ -224,15 +222,6 @@ export class SettingsPage {
     }
   }
 
-  protected async sendTest(): Promise<void> {
-    try {
-      await this.push.sendTest();
-      this.toast.show('Test sent. It should arrive in a few seconds.');
-    } catch (error) {
-      this.toast.error("Couldn't send the test notification.", error);
-    }
-  }
-
   protected setTime(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     if (/^\d{2}:\d{2}$/.test(value)) this.library.saveSettings({ notifyTime: value });
@@ -244,6 +233,7 @@ export class SettingsPage {
     });
   }
 
+  protected readonly defaultEventAlertMinutes = DEFAULT_EVENT_ALERT_MINUTES;
   protected readonly eventAlertChoices = EVENT_ALERT_CHOICES;
   protected readonly eventAlertLabel = eventAlertLabel;
 

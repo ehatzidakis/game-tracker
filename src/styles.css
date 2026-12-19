@@ -420,6 +420,16 @@
     height: 0.5px;
     background: var(--color-sep);
   }
+  /* Rows inside a reveal sit under another row, so each carries its own line. */
+  .grouped .reveal .row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: var(--sep-inset, 16px);
+    height: 0.5px;
+    background: var(--color-sep);
+  }
   /* A section heading in a picker sheet has its own line above; none between it and its rows. */
   .grouped > .group-scroll > .sheet-group-title + .row::before {
     display: none;
@@ -791,7 +801,8 @@ app-event-art:has(+ .cover-bottom .foot-name) app-event-icon > svg {
 
 /* The Calendar's and Library's search slides down into its own row when opened, and folds away
    (height and fade together) when closed; the pinned top follows its height, so the list does too. */
-.search-collapsible {
+.search-collapsible,
+.reveal {
   display: grid;
   grid-template-rows: 1fr;
   opacity: 1;
@@ -799,16 +810,19 @@ app-event-art:has(+ .cover-bottom .foot-name) app-event-icon > svg {
     grid-template-rows 250ms cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 200ms ease-out;
 }
-.search-collapsible.search-closed {
+.search-collapsible.search-closed,
+.reveal.reveal-closed {
   grid-template-rows: 0fr;
   opacity: 0;
 }
-.search-collapsible > .search-inner {
+.search-collapsible > .search-inner,
+.reveal > .reveal-inner {
   min-height: 0;
   overflow: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
-  .search-collapsible {
+  .search-collapsible,
+  .reveal {
     transition: none;
   }
 }

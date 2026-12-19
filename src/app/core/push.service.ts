@@ -68,15 +68,6 @@ export class PushService {
     }
   }
 
-  /** Sends a test notification to this account's devices. */
-  async sendTest(): Promise<void> {
-    const res = await fetch('/api/push-test', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${await this.auth.idToken()}` },
-    });
-    if (!res.ok) throw new Error(`Test failed (${res.status})`);
-  }
-
   private async refresh(): Promise<void> {
     if (!isSupported()) {
       this.state.set('unsupported');
