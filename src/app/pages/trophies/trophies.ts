@@ -81,6 +81,7 @@ const EARNED_DATE = new Intl.DateTimeFormat('en-GB', {
           class="w-22 shrink-0"
           [coverId]="tr.cover.id"
           [artwork]="tr.cover.artwork"
+          [frame]="tr.cover.frame"
           [name]="tr.name"
           [eager]="true"
         />

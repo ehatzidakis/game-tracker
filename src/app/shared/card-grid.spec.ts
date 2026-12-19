@@ -234,4 +234,17 @@ describe('gameMarks', () => {
     expect(gameMarks({ ...mine, artworkId: 'a9' })).toMatchObject({ coverId: 'a9', artwork: true });
     expect(gameMarks(mine)).not.toHaveProperty('coverId');
   });
+
+  it('passes the framing of your picked artwork', () => {
+    const frame = { id: 'a1', x: 0.2, y: 0.5, zoom: 1.4 };
+    const g = {
+      igdbId: 2,
+      name: 'Game',
+      status: 'backlog',
+      coverId: 'c1',
+      artworkId: 'a1',
+      artworkFrame: frame,
+    } as TrackedGame;
+    expect(gameMarks(g).frame).toEqual(frame);
+  });
 });

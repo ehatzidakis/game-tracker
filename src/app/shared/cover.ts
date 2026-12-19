@@ -1,4 +1,6 @@
 import { Component, computed, input } from '@angular/core';
+import { frameFor, type ArtFrame } from '../../../api/_lib/models.js';
+import { frameStyle, ZOOM_MAX } from '../core/art-frame';
 import { coverUrl, type ImageSize } from '../core/igdb';
 
 /** A game's box art, or its name on a plain tile when IGDB has no cover. */
@@ -9,6 +11,7 @@ import { coverUrl, type ImageSize } from '../core/igdb';
     @if (src(); as url) {
       <img
         [src]="url"
+        [style]="style()"
         alt=""
         [attr.loading]="eager() ? null : 'lazy'"
         decoding="async"
@@ -48,10 +51,22 @@ export class Cover {
    * screenshot size, big enough to stay sharp once cropped to the card.
    */
   readonly artwork = input(false);
+  /** Your framing of the image; drawn only while it is for this coverId. */
+  readonly frame = input<ArtFrame | null>(null);
+  private readonly applied = computed(() => frameFor(this.frame(), this.coverId()));
+  protected readonly style = computed(() => frameStyle(this.applied()));
   protected readonly src = computed(() => {
     const id = this.coverId();
     if (!id) return null;
-    if (!this.artwork()) return coverUrl(id, this.size());
-    return coverUrl(id, this.size() === 'cover_small' ? 'screenshot_med' : 'screenshot_big');
+    // Zoomed past 1.5×, the image is stretched enough to need the next size up (one step only).
+    // Artworks stay in the screenshot family, which keeps the 16:9 crop the editor shows.
+    const zoomed = Math.min(this.applied()?.zoom ?? 1, ZOOM_MAX) > 1.5;
+    const small = this.size() === 'cover_small';
+    if (!this.artwork()) {
+      if (!zoomed) return coverUrl(id, this.size());
+      return coverUrl(id, small ? 'cover_big' : '720p');
+    }
+    if (zoomed) return coverUrl(id, small ? 'screenshot_big' : 'screenshot_huge');
+    return coverUrl(id, small ? 'screenshot_med' : 'screenshot_big');
   });
 }

@@ -34,10 +34,18 @@ describe('where a game was bought', () => {
 
 describe('a card’s art', () => {
   it('is your pick of IGDB’s artworks, else IGDB’s cover', () => {
-    expect(cardArt({ coverId: 'c1' })).toEqual({ id: 'c1', artwork: false });
-    expect(cardArt({ coverId: 'c1', artworkId: 'a9' })).toEqual({ id: 'a9', artwork: true });
+    expect(cardArt({ coverId: 'c1' })).toEqual({ id: 'c1', artwork: false, frame: null });
+    expect(cardArt({ coverId: 'c1', artworkId: 'a9' })).toEqual({
+      id: 'a9',
+      artwork: true,
+      frame: null,
+    });
     // Back on the cover: IGDB's, whatever it is now.
-    expect(cardArt({ coverId: 'c2', artworkId: null })).toEqual({ id: 'c2', artwork: false });
+    expect(cardArt({ coverId: 'c2', artworkId: null })).toEqual({
+      id: 'c2',
+      artwork: false,
+      frame: null,
+    });
   });
 });
 

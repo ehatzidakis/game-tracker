@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { LucideChevronRight, LucideListPlus, LucideTrophy } from '@lucide/angular';
 import {
   cardArt,
+  type ArtFrame,
   statusLabel,
   type PsnGameRecord,
   type TrackedGame,
@@ -77,6 +78,7 @@ function played(seconds: number): string {
                   class="w-10 shrink-0 rounded-[5px]!"
                   [coverId]="art.id"
                   [artwork]="art.artwork"
+                  [frame]="art.frame"
                   [name]="''"
                 >
                   @if (g.platinumEarned) {
@@ -150,9 +152,15 @@ export class PlaystationPage {
 
   /** The library game's cover when it's matched, else the cover of the IGDB game it was found as. */
   /** Its card art: the library game's (your pick, else its cover), else IGDB's cover. */
-  protected coverOf(game: PsnGameRecord): { id: string | null; artwork: boolean } {
+  protected coverOf(game: PsnGameRecord): {
+    id: string | null;
+    artwork: boolean;
+    frame: ArtFrame | null;
+  } {
     const tracked = game.igdbId === null ? undefined : this.library.byId().get(game.igdbId);
-    return tracked ? cardArt(tracked) : { id: game.igdb?.coverId ?? null, artwork: false };
+    return tracked
+      ? cardArt(tracked)
+      : { id: game.igdb?.coverId ?? null, artwork: false, frame: null };
   }
 
   /**

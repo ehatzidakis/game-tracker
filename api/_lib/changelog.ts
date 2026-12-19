@@ -20,6 +20,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-19-art-framing',
+    date: '2026-12-19',
+    title: 'Frame a game’s art',
+    summary: 'Move and zoom a game’s card art and page background until it sits just right.',
+    items: [
+      'Tap the pencil on a game, then Adjust under Artwork or Background.',
+      'Drag to move the picture, and pinch or use the slider to zoom in up to 3×.',
+      'Your framing shows on the game’s card everywhere, and across the top of its page.',
+    ],
+    silent: true,
+  },
+  {
     id: '2026-12-19-game-background',
     date: '2026-12-19',
     title: 'Pick a game’s background',

@@ -73,14 +73,30 @@ export function storeOf(game: {
   return game.parentId != null ? 'PlayStation Store' : (game.boughtFrom ?? null);
 }
 
-/** What a game's card shows: the artwork you picked, else IGDB's cover. */
-export function cardArt(game: Pick<TrackedGame, 'coverId' | 'artworkId'>): {
+/** How a picked image is framed: where it sits (x, y: 0-1) and how far it is zoomed (1-3). */
+export interface ArtFrame {
+  id: string;
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+/** A framing applies only to the image it was made for: another image is centred, unzoomed. */
+export function frameFor(
+  frame: ArtFrame | null | undefined,
+  id: string | null | undefined,
+): ArtFrame | null {
+  return frame && id && frame.id === id ? frame : null;
+}
+
+/** What a game's card shows: the artwork you picked, else IGDB's cover, and how it is framed. */
+export function cardArt(game: Pick<TrackedGame, 'coverId' | 'artworkId' | 'artworkFrame'>): {
   id: string | null;
   artwork: boolean;
+  frame: ArtFrame | null;
 } {
-  return game.artworkId
-    ? { id: game.artworkId, artwork: true }
-    : { id: game.coverId ?? null, artwork: false };
+  const id = game.artworkId || (game.coverId ?? null);
+  return { id, artwork: !!game.artworkId, frame: frameFor(game.artworkFrame, id) };
 }
 
 /** Copies you didn't buy: no price, store or date, and never on a pre-order. */
@@ -140,11 +156,15 @@ export interface TrackedGame {
    * Yours: the daily job and the sync never write it. Read it with cardArt().
    */
   artworkId?: string | null;
+  /** How the card's art is framed. Yours: the daily job and the sync never write it. */
+  artworkFrame?: ArtFrame | null;
   /**
    * The screenshot across the top of the game's page you picked (an image id); null or missing:
    * the first screenshot. Yours: the daily job and the sync never write it.
    */
   backgroundId?: string | null;
+  /** How the background is framed. Yours: the daily job and the sync never write it. */
+  backgroundFrame?: ArtFrame | null;
   /** The PS Store edition (a product id) whose price, history and alerts you see; missing: the default. */
   psEdition?: string | null;
   genres: string[];

@@ -1123,16 +1123,58 @@ describe('GamePage', () => {
       expect(hero(el)).toContain('/sc2.jpg');
     });
 
+    it('frames the background with your framing, sharper when zoomed', async () => {
+      const { el } = await render(
+        tracked({ backgroundFrame: { id: 'sc1', x: 0.25, y: 0.5, zoom: 2 } }),
+        shots,
+      );
+      expect(hero(el)).toContain('t_screenshot_huge/sc1.jpg');
+      const img = el.querySelector<HTMLImageElement>('.hero-art img')!;
+      expect(img.style.transform).toBe('scale(2)');
+    });
+
+    it('drops a framing for another screenshot', async () => {
+      const { el } = await render(
+        tracked({ backgroundId: 'sc2', backgroundFrame: { id: 'sc1', x: 0.25, y: 0.5, zoom: 2 } }),
+        shots,
+      );
+      expect(hero(el)).toContain('t_screenshot_big/sc2.jpg');
+      expect(el.querySelector<HTMLImageElement>('.hero-art img')!.style.transform).toBe('');
+    });
+
+    it('frames the header cover with your artwork framing', async () => {
+      const { el } = await render(
+        tracked({ artworkId: 'a1', artworkFrame: { id: 'a1', x: 0.5, y: 0.5, zoom: 1.5 } }),
+        shots,
+      );
+      expect(el.querySelector<HTMLImageElement>('header app-cover img')!.style.transform).toBe(
+        'scale(1.5)',
+      );
+    });
+
     it('offers the screenshots in Edit my data and saves your pick', async () => {
       const { el, edits, sheet2 } = await render(tracked({ backgroundId: 'sc2' }), shots);
       pencil(el).click();
       expect(sheet2.request()?.extras?.backgrounds).toEqual({
         choices: ['sc1', 'sc2'],
         current: 'sc2',
+        frame: null,
       });
       sheet2.finish({ backgroundId: 'sc1' });
       await Promise.resolve();
       expect(edits).toEqual([{ backgroundId: 'sc1' }]);
+    });
+
+    it('offers your framings in Edit my data', async () => {
+      const F1 = { id: 'a1', x: 0.3, y: 0.5, zoom: 1.5 };
+      const F2 = { id: 'sc2', x: 0.5, y: 0.25, zoom: 2 };
+      const { el, sheet2 } = await render(
+        tracked({ backgroundId: 'sc2', backgroundFrame: F2, artworkFrame: F1 }),
+        shots,
+      );
+      pencil(el).click();
+      expect(sheet2.request()?.extras?.backgrounds?.frame).toEqual(F2);
+      expect(sheet2.request()?.extras?.artworks?.frame).toEqual(F1);
     });
   });
 

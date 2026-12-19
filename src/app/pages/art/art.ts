@@ -114,6 +114,7 @@ type Pictures = { state: 'loading' } | { state: 'ready'; ids: string[] } | { sta
               class="w-10 shrink-0 rounded-[5px]!"
               [coverId]="art.id"
               [artwork]="art.artwork"
+              [frame]="art.frame"
               [name]="''"
             />
             <span class="min-w-0 flex-1 truncate">{{ game.name }}</span>

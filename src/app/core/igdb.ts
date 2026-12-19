@@ -238,8 +238,19 @@ export function toSearchResult(game: IgdbGame): GameSearchResult {
   };
 }
 
+/**
+ * IGDB's image sizes. The screenshot_* sizes crop the image to 16:9 around its centre; 720p and
+ * 1080p keep the image's own shape.
+ */
 export type ImageSize =
-  'cover_small' | 'cover_big' | 'logo_med' | 'screenshot_med' | 'screenshot_big' | '720p' | '1080p';
+  | 'cover_small'
+  | 'cover_big'
+  | 'logo_med'
+  | 'screenshot_med'
+  | 'screenshot_big'
+  | 'screenshot_huge'
+  | '720p'
+  | '1080p';
 
 export function coverUrl(imageId: string, size: ImageSize = 'cover_big'): string {
   return `https://images.igdb.com/igdb/image/upload/t_${size}/${imageId}.jpg`;
