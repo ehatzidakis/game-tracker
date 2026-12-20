@@ -435,27 +435,15 @@ export class LibraryPage {
 
   /** Physical or digital only, on the tabs of games you own. */
   protected readonly copy = signal<CopyFilter>(copyNow);
-  /** The copy menu, with On sale only last where prices are shown (it's that menu's other filter). */
-  protected readonly copyOptions = computed<{ key: CopyFilter | 'sale'; label: string }[]>(() =>
-    this.saleShown() ? [...COPY_OPTIONS, { key: 'sale', label: 'On sale only' }] : COPY_OPTIONS,
-  );
-  /** What the copy menu shows as picked: On sale only, or the copy. */
-  protected readonly copyPicked = computed<CopyFilter | 'sale'>(() =>
-    this.saleActive() ? 'sale' : this.copy(),
-  );
+  protected readonly copyOptions = COPY_OPTIONS;
   protected readonly copyShown = computed(() => COPY_TABS.includes(this.filter()));
   private readonly copyActive = computed<CopyFilter>(() =>
     this.copyShown() ? this.copy() : 'all',
   );
 
-  /**
-   * On sale on the PS Store only: on the Wishlist (its own button), and on the tabs of games you
-   * own (in the copy menu) unless their prices are off in Settings.
-   */
+  /** On sale on the PS Store only: the Wishlist's alone. */
   protected readonly saleOnly = signal(saleOnlyNow);
-  protected readonly saleShown = computed(
-    () => this.filter() === 'wishlist' || this.library.settings().ownedPrices !== false,
-  );
+  protected readonly saleShown = computed(() => this.filter() === 'wishlist');
   /** Not while searching, which lists every tab's games as usual. */
   protected readonly saleActive = computed(
     () => this.saleShown() && this.saleOnly() && !this.searching(),
@@ -463,8 +451,6 @@ export class LibraryPage {
   protected toggleSale(): void {
     saleOnlyNow = !this.saleOnly();
     this.saleOnly.set(saleOnlyNow);
-    // As in the copy menu, On sale only takes a copy's place there.
-    if (saleOnlyNow) this.copy.set((copyNow = 'all'));
   }
   /** Asked for only while On sale is on: which of the tab's games are on sale, and for how much. */
   private readonly saleGames = computed(() =>
@@ -502,14 +488,11 @@ export class LibraryPage {
     return out;
   });
 
-  /** On sale only, from the copy menu, takes the place of a copy (and a copy, of it). */
   protected setCopy(event: Event): void {
-    const picked = (event.target as HTMLSelectElement).value as CopyFilter | 'sale';
-    saleOnlyNow = picked === 'sale';
-    copyNow = picked === 'sale' ? 'all' : picked;
-    this.saleOnly.set(saleOnlyNow);
+    copyNow = (event.target as HTMLSelectElement).value as CopyFilter;
     this.copy.set(copyNow);
   }
+
   protected readonly shown = computed(() =>
     this.listed()
       .filter((g) => g.status === this.filter())

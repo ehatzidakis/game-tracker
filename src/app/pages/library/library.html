@@ -153,21 +153,18 @@
           </button>
         }
         @if (copyShown()) {
-          <!-- Physical, digital, subscription, rented or DLC only, or On sale only (see the Wishlist's
-               button): a round button with the real menu laid invisibly on top, showing the
-               copy's icon. -->
+          <!-- Physical, digital, subscription, rented or DLC only: a round button with the real menu
+               laid invisibly on top, showing the copy's icon. -->
           <label
             class="relative grid size-8 shrink-0 place-items-center rounded-full"
             [class]="
-              copyPicked() === 'all'
+              copy() === 'all'
                 ? 'bg-group text-accent active:bg-pressed'
                 : 'bg-accent-fill text-white active:brightness-90'
             "
           >
             <span class="sr-only">Copies</span>
-            @if (copyPicked() === 'sale') {
-              <svg lucideBadgePercent [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
-            } @else if (copy() === 'digital') {
+            @if (copy() === 'digital') {
               <svg lucideCloud [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
             } @else if (copy() === 'subscription') {
               <svg lucideTicket [size]="17" [strokeWidth]="2.25" aria-hidden="true"></svg>
@@ -184,16 +181,16 @@
               class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full text-base opacity-0"
               (change)="setCopy($event)"
             >
-              @for (o of copyOptions(); track o.key) {
-                <option [value]="o.key" [selected]="o.key === copyPicked()">{{ o.label }}</option>
+              @for (o of copyOptions; track o.key) {
+                <option [value]="o.key" [selected]="o.key === copy()">{{ o.label }}</option>
               }
             </select>
           </label>
         }
-        @if (saleShown() && !copyShown()) {
-          <!-- The Wishlist's own button for On sale only (the owned tabs have it in the copy menu):
-               only games on sale on the PS Store, their covers showing the price in place of
-               everything else, and the sort menu gaining Sale % and Price. -->
+        @if (saleShown()) {
+          <!-- On sale only, on the Wishlist: only games on sale on the PS Store, their covers
+               showing the price in place of everything else, and the sort menu gaining Sale % and
+               Price. -->
           <button
             type="button"
             class="grid size-8 shrink-0 place-items-center rounded-full"

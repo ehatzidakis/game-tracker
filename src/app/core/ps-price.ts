@@ -186,11 +186,14 @@ export function cardSale(sale: SaleOffers | null | undefined, plus?: boolean): C
   if (!sale) return null;
   const offer = (plus !== false && sale.plusPrice) || sale.price;
   if (!offer || offer.final >= offer.base || offer.base <= 0) return null;
+  const discount = labelOf(offer) ?? percentOff(offer.base, offer.final)!;
+  // Sorted by the store's own label (what the card shows), worked out only when it has no number.
+  const labelled = /(\d+)\s*%/.exec(discount);
   return {
     now: euros(offer.final),
-    discount: labelOf(offer) ?? percentOff(offer.base, offer.final)!,
+    discount,
     cents: offer.final,
-    percent: Math.round((1 - offer.final / offer.base) * 100),
+    percent: labelled ? Number(labelled[1]) : Math.round((1 - offer.final / offer.base) * 100),
     plus: offer === sale.plusPrice,
   };
 }

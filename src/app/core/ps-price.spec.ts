@@ -335,8 +335,11 @@ describe('cardSale', () => {
     });
   });
 
-  it('keeps the store’s own label', () => {
-    expect(cardSale({ price: offer(3000, 6000, '-55%'), plusPrice: null })?.discount).toBe('-55%');
+  it('keeps the store’s own label, and sorts by it', () => {
+    expect(cardSale({ price: offer(3000, 6000, '-55%'), plusPrice: null })).toMatchObject({
+      discount: '-55%',
+      percent: 55,
+    });
   });
 
   it('gives members (and unknown accounts) the PS Plus price, non-members what everyone pays', () => {
