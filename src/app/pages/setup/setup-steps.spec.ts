@@ -15,8 +15,8 @@ const game = (conceptId: number, platinumEarned = false) => ({
 const pool = [game(1, true), game(2), game(3), game(4), game(5, true)];
 
 describe('setup steps', () => {
-  it('go Completed, Shelved, Backlog', () => {
-    expect(SETUP_STEPS.map((s) => s.list)).toEqual(['completed', 'shelved', 'backlog']);
+  it('go Completed, Backlog, Shelved', () => {
+    expect(SETUP_STEPS.map((s) => s.list)).toEqual(['completed', 'backlog', 'shelved']);
   });
 
   it('start with the Platinums marked Completed', () => {
@@ -30,13 +30,13 @@ describe('setup steps', () => {
     let marks = initialMarks(pool);
     expect(shownAt(0, pool, marks).map((g) => g.conceptId)).toEqual([1, 2, 3, 4, 5]);
     expect(shownAt(1, pool, marks).map((g) => g.conceptId)).toEqual([2, 3, 4]);
-    marks = toggled(marks, 2, 'shelved');
+    marks = toggled(marks, 2, 'backlog');
     expect(shownAt(1, pool, marks).map((g) => g.conceptId)).toEqual([2, 3, 4]);
     expect(shownAt(2, pool, marks).map((g) => g.conceptId)).toEqual([3, 4]);
   });
 
   it('keep a game marked in a later step in an earlier step, unmarked there', () => {
-    const marks = toggled(new Map(), 3, 'backlog');
+    const marks = toggled(new Map(), 3, 'shelved');
     expect(shownAt(0, pool, marks).map((g) => g.conceptId)).toContain(3);
     expect(toggled(marks, 3, 'completed').get(3)).toBe('completed');
   });

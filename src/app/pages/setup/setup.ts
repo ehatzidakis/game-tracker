@@ -22,7 +22,7 @@ import {
 /**
  * First-time setup (/setup): after making an account with a PlayStation name, or linking one in
  * Settings with an empty library. Your PlayStation catalog (the games found on IGDB, most played
- * first) in three steps: Completed (Platinums already marked), Shelved, Backlog; each step shows
+ * first) in three steps: Completed (Platinums already marked), Backlog, Shelved; each step shows
  * only the games not marked before. Then a summary, and they're added (api/psn-import.ts).
  * Games left unmarked stay out, to add later from Settings → PlayStation.
  */
@@ -58,10 +58,12 @@ import {
         </p>
       } @else if (step() < steps.length) {
         @let s = steps[step()];
+        <!-- The list is the title, so it's clear where the games you mark go. -->
         <p class="mt-6 text-[13px] leading-4.5 font-semibold text-muted uppercase">
-          Step {{ step() + 1 }} of {{ steps.length }} · {{ s.title }}
+          Step {{ step() + 1 }} of {{ steps.length }}
         </p>
-        <h1 class="mt-1 text-[28px] leading-8.5 font-bold text-balance">{{ s.question }}</h1>
+        <h1 class="mt-1 text-[34px] leading-10 font-bold text-accent">{{ s.title }}</h1>
+        <p class="mt-1 text-[22px] leading-7 font-semibold text-balance">{{ s.question }}</p>
         <p class="mt-2 text-[15px] leading-5 text-muted">{{ s.hint }}</p>
 
         <div class="mt-4 flex min-h-11 items-center justify-between text-[15px] leading-5">
@@ -221,9 +223,12 @@ export class SetupPage {
   protected readonly counts = computed(() => setupCounts(this.pool(), this.marks()));
   protected readonly nextLabel = computed(() => {
     if (this.busy()) return `Adding ${this.gamesLabel(this.addingCount())}…`;
-    const next = SETUP_STEPS[this.step() + 1];
-    if (this.step() < SETUP_STEPS.length - 1) return `Next: ${next.title}`;
-    if (this.step() === SETUP_STEPS.length - 1) return 'Review';
+    // A step names the list its marked games go to (they're added after the summary).
+    const here = SETUP_STEPS[this.step()];
+    if (here) {
+      const marked = this.markedHere();
+      return marked ? `Add ${marked} to ${here.title}` : 'Skip';
+    }
     const total = this.counts().total;
     return total ? `Add ${this.gamesLabel(total)}` : 'Done';
   });
