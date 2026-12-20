@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { PasswordToggle } from '../../shared/password-toggle';
 import { Wordmark } from '../../shared/wordmark';
 
 const MESSAGES: Record<string, string> = {
@@ -13,7 +14,7 @@ const MESSAGES: Record<string, string> = {
 
 @Component({
   selector: 'app-login',
-  imports: [Wordmark],
+  imports: [Wordmark, PasswordToggle],
   template: `
     <main class="grid min-h-dvh place-items-center px-4">
       <form class="w-full max-w-sm" (submit)="signIn($event)">
@@ -46,7 +47,7 @@ const MESSAGES: Record<string, string> = {
           <label class="row">
             <span class="w-20 shrink-0">Password</span>
             <input
-              type="password"
+              [type]="showPassword() ? 'text' : 'password'"
               name="password"
               autocomplete="current-password"
               required
@@ -55,6 +56,7 @@ const MESSAGES: Record<string, string> = {
               [value]="password()"
               (input)="password.set(value($event))"
             />
+            <app-password-toggle [(shown)]="showPassword" />
           </label>
         </div>
 
@@ -63,9 +65,13 @@ const MESSAGES: Record<string, string> = {
         </button>
 
         @if (error()) {
-          <p class="mt-4 text-center text-[15px] leading-5 text-danger" role="alert">{{ error() }}</p>
+          <p class="mt-4 text-center text-[15px] leading-5 text-danger" role="alert">
+            {{ error() }}
+          </p>
         } @else if (notice()) {
-          <p class="mt-4 text-center text-[15px] leading-5 text-muted" role="status">{{ notice() }}</p>
+          <p class="mt-4 text-center text-[15px] leading-5 text-muted" role="status">
+            {{ notice() }}
+          </p>
         }
 
         <button
@@ -84,6 +90,8 @@ export class LoginPage {
   private readonly router = inject(Router);
   protected readonly email = signal('');
   protected readonly password = signal('');
+  /** The password shown as text (the eye). */
+  protected readonly showPassword = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');

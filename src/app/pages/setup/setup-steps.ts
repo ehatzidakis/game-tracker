@@ -19,16 +19,16 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     hint: 'Games with their Platinum are already marked. Tap a cover to mark or unmark it.',
   },
   {
-    list: 'shelved',
-    title: 'Shelved',
-    question: 'Which do you know you’ll never finish?',
-    hint: 'They go to Shelved, out of your way.',
-  },
-  {
     list: 'backlog',
     title: 'Backlog',
-    question: 'Which have you promised yourself you’ll finish?',
-    hint: 'Games you don’t mark here are left out. You can add them later from Settings → PlayStation.',
+    question: 'Which will you get back to?',
+    hint: 'Your Backlog is the games in your library you mean to play: ones you spent some time with and put down, or haven’t touched at all, but know you’ll go back to at some point.',
+  },
+  {
+    list: 'shelved',
+    title: 'Shelved',
+    question: 'Which will you most likely never finish?',
+    hint: 'Shelved is for games in your library you know, for one reason or another, you’ll most likely never go back to, to finish them or even start them. Games you don’t mark here are left out; you can add them later from Settings → PlayStation.',
   },
 ];
 

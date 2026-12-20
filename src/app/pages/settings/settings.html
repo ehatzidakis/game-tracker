@@ -23,7 +23,9 @@
     <!-- Alerts: one switch for notifications; the rest reveal under it while they're on. -->
     <section aria-labelledby="alerts-title" [class.reveal-still]="!push.settled()">
       <h2 id="alerts-title" class="section-title pt-4">
-        <span class="section-icon" aria-hidden="true"><svg lucideBell [size]="17" [strokeWidth]="2.25"></svg></span>
+        <span class="section-icon" aria-hidden="true"
+          ><svg lucideBell [size]="17" [strokeWidth]="2.25"></svg
+        ></span>
         Alerts
       </h2>
       <div class="grouped">
@@ -62,7 +64,11 @@
           }
         </div>
 
-        <div class="reveal" [class.reveal-closed]="push.state() !== 'on'" [attr.inert]="push.state() === 'on' ? null : ''">
+        <div
+          class="reveal"
+          [class.reveal-closed]="push.state() !== 'on'"
+          [attr.inert]="push.state() === 'on' ? null : ''"
+        >
           <div class="reveal-inner">
             <div class="row">
               <p id="game-alerts-label" class="flex-1">Games with alerts</p>
@@ -77,7 +83,11 @@
                 <span></span>
               </button>
             </div>
-            <div class="reveal" [class.reveal-closed]="s.releaseAlerts === false" [attr.inert]="s.releaseAlerts === false ? '' : null">
+            <div
+              class="reveal"
+              [class.reveal-closed]="s.releaseAlerts === false"
+              [attr.inert]="s.releaseAlerts === false ? '' : null"
+            >
               <div class="reveal-inner">
                 <div class="row">
                   <span class="min-w-0 flex-1 truncate">When</span>
@@ -90,10 +100,16 @@
                       (change)="setDays($event)"
                     >
                       @for (d of dayOptions; track d) {
-                        <option [value]="d" [selected]="d === s.notifyDaysBefore">{{ dayLabel(d) }}</option>
+                        <option [value]="d" [selected]="d === s.notifyDaysBefore">
+                          {{ dayLabel(d) }}
+                        </option>
                       }
                     </select>
-                    <svg lucideChevronsUpDown [size]="15" class="pointer-events-none absolute right-0"></svg>
+                    <svg
+                      lucideChevronsUpDown
+                      [size]="15"
+                      class="pointer-events-none absolute right-0"
+                    ></svg>
                   </label>
                   <input
                     type="time"
@@ -134,7 +150,11 @@
                 <span></span>
               </button>
             </div>
-            <div class="reveal" [class.reveal-closed]="!s.eventAlertMinutes" [attr.inert]="s.eventAlertMinutes ? null : ''">
+            <div
+              class="reveal"
+              [class.reveal-closed]="!s.eventAlertMinutes"
+              [attr.inert]="s.eventAlertMinutes ? null : ''"
+            >
               <div class="reveal-inner">
                 <div class="row">
                   <span class="flex-1">When</span>
@@ -147,12 +167,19 @@
                       (change)="setEventAlertMinutes($event)"
                     >
                       @for (m of eventAlertChoices; track m) {
-                        <option [value]="m" [selected]="m === (s.eventAlertMinutes ?? defaultEventAlertMinutes)">
+                        <option
+                          [value]="m"
+                          [selected]="m === (s.eventAlertMinutes ?? defaultEventAlertMinutes)"
+                        >
                           {{ eventAlertLabel(m) }}
                         </option>
                       }
                     </select>
-                    <svg lucideChevronsUpDown [size]="15" class="pointer-events-none absolute right-0"></svg>
+                    <svg
+                      lucideChevronsUpDown
+                      [size]="15"
+                      class="pointer-events-none absolute right-0"
+                    ></svg>
                   </label>
                 </div>
               </div>
@@ -173,7 +200,9 @@
     <!-- Calendar subscription -->
     <section aria-labelledby="calendar-title">
       <h2 id="calendar-title" class="section-title pt-4">
-        <span class="section-icon" aria-hidden="true"><svg lucideCalendarSync [size]="17" [strokeWidth]="2.25"></svg></span>
+        <span class="section-icon" aria-hidden="true"
+          ><svg lucideCalendarSync [size]="17" [strokeWidth]="2.25"></svg
+        ></span>
         Calendar subscription
       </h2>
       @if (calendarUrl(); as url) {
@@ -221,7 +250,10 @@
     <!-- PlayStation: your Online ID, so playtime and trophies can come from your profile. -->
     <section aria-labelledby="psn-title">
       <h2 id="psn-title" class="section-title">
-        <span class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path [attr.d]="playstation" /></svg></span>
+        <span class="section-icon" aria-hidden="true"
+          ><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <path [attr.d]="playstation" /></svg
+        ></span>
         PlayStation
       </h2>
       @if (s.psn; as psn) {
@@ -290,7 +322,12 @@
               {{ psnSyncing() ? 'Syncing…' : 'Sync now' }}
             </button>
           </div>
-          <button type="button" class="row text-danger" [disabled]="psnBusy()" (click)="unlinkPsn()">
+          <button
+            type="button"
+            class="row text-danger"
+            [disabled]="psnBusy()"
+            (click)="unlinkPsn()"
+          >
             Disconnect
           </button>
         </div>
@@ -298,8 +335,8 @@
           @if (s.psnSync?.needsToken) {
             Playtime and trophies are paused, and nothing was changed: the app’s PlayStation sign-in
             stopped working. To renew it, sign in to playstation.com as the spare account, open
-            ca.account.sony.com/api/v1/ssocookie, and put the 64 characters after “npsso” in Vercel as
-            PSN_NPSSO (then redeploy). The next sync picks it up.
+            ca.account.sony.com/api/v1/ssocookie, and put the 64 characters after “npsso” in Vercel
+            as PSN_NPSSO (then redeploy). The next sync picks it up.
           } @else if (psn.games && psn.trophies) {
             Playtime, last played and trophies come from your PlayStation every 8 hours.
           } @else if (psn.trophies) {
@@ -309,8 +346,8 @@
             Your games and playtime can be read, but not your trophies: in your PlayStation privacy
             settings, let others see your trophies.
           } @else {
-            Your profile is hidden: in your PlayStation privacy settings, let others see your trophies
-            and gaming history.
+            Your profile is hidden: in your PlayStation privacy settings, let others see your
+            trophies and gaming history.
           }
         </p>
       } @else {
@@ -321,7 +358,7 @@
             <input
               #onlineId
               type="text"
-              placeholder="Online ID, like Tatius94"
+              placeholder="Online ID"
               autocomplete="off"
               autocapitalize="off"
               spellcheck="false"
@@ -348,7 +385,9 @@
     <!-- Default platform -->
     <section aria-labelledby="platform-title">
       <h2 id="platform-title" class="section-title pt-4">
-        <span class="section-icon" aria-hidden="true"><svg lucideGamepad2 [size]="17" [strokeWidth]="2.25"></svg></span>
+        <span class="section-icon" aria-hidden="true"
+          ><svg lucideGamepad2 [size]="17" [strokeWidth]="2.25"></svg
+        ></span>
         Default platform
       </h2>
       <div class="segmented" role="radiogroup" aria-labelledby="platform-title">
@@ -374,7 +413,9 @@
          apply at once. -->
     <section aria-labelledby="ground-title">
       <h2 id="ground-title" class="section-title">
-        <span class="section-icon" aria-hidden="true"><svg lucidePalette [size]="17" [strokeWidth]="2.25"></svg></span>
+        <span class="section-icon" aria-hidden="true"
+          ><svg lucidePalette [size]="17" [strokeWidth]="2.25"></svg
+        ></span>
         Background
       </h2>
       <div class="grouped" style="--sep-inset: 60px">
@@ -418,7 +459,9 @@
             }
           </span>
           <span class="flex-1">Wallpaper</span>
-          <span class="row-value max-w-[50%] truncate">{{ wallpaper.option()?.label ?? 'None' }}</span>
+          <span class="row-value max-w-[50%] truncate">{{
+            wallpaper.option()?.label ?? 'None'
+          }}</span>
           <svg
             lucideChevronRight
             [size]="18"
@@ -439,7 +482,9 @@
             }
           </span>
           <span class="flex-1">Game art</span>
-          <span class="row-value max-w-[50%] truncate">{{ backdrop.current()?.game ?? 'None' }}</span>
+          <span class="row-value max-w-[50%] truncate">{{
+            backdrop.current()?.game ?? 'None'
+          }}</span>
           <svg
             lucideChevronRight
             [size]="18"
@@ -448,16 +493,16 @@
           ></svg>
         </a>
       </div>
-      <p class="group-footer">
-        On this phone only.
-      </p>
+      <p class="group-footer">On this phone only.</p>
     </section>
 
     <!-- Library: the order of its tabs, names under the covers (core/names.ts), and PS Store
          prices on games you have (pages/game). -->
     <section aria-labelledby="library-title">
       <h2 id="library-title" class="section-title">
-        <span class="section-icon" aria-hidden="true"><svg lucideLibrary [size]="17" [strokeWidth]="2.25"></svg></span>
+        <span class="section-icon" aria-hidden="true"
+          ><svg lucideLibrary [size]="17" [strokeWidth]="2.25"></svg
+        ></span>
         Library
       </h2>
       <div class="grouped">
@@ -499,9 +544,8 @@
         </div>
       </div>
       <p class="group-footer">
-        Game names off: dates and other details move onto the covers, on this phone only. Prices
-        for owned games off: PS Store prices show only on Wishlist games and games not in your
-        library.
+        Game names off: dates and other details move onto the covers, on this phone only. Prices for
+        owned games off: PS Store prices show only on Wishlist games and games not in your library.
       </p>
     </section>
   }
@@ -509,7 +553,9 @@
     <!-- Invite a friend: a one-time link to make their own account (api/invite.ts, /signup). -->
     <section aria-labelledby="invite-title">
       <h2 id="invite-title" class="section-title pt-4">
-        <span class="section-icon" aria-hidden="true"><svg lucideUsers [size]="17" [strokeWidth]="2.25"></svg></span>
+        <span class="section-icon" aria-hidden="true"
+          ><svg lucideUsers [size]="17" [strokeWidth]="2.25"></svg
+        ></span>
         Friends
       </h2>
       @if (invite(); as inv) {
@@ -536,8 +582,8 @@
           </button>
         </div>
         <p class="group-footer">
-          Works once, until {{ inv.until }}. Whoever opens it can make an account, so send it only to
-          your friend.
+          Works once, until {{ inv.until }}. Whoever opens it can make an account, so send it only
+          to your friend.
         </p>
       } @else {
         <div class="grouped">
@@ -551,9 +597,7 @@
             {{ inviteBusy() ? 'Making a link…' : 'Invite a friend' }}
           </button>
         </div>
-        <p class="group-footer">
-          A one-time link for a friend to make their own account.
-        </p>
+        <p class="group-footer">A one-time link for a friend to make their own account.</p>
       }
     </section>
 
@@ -561,7 +605,9 @@
          newest entry, and the switch for the note sent when one goes live (runAnnounce). -->
     <section aria-labelledby="news-title">
       <h2 id="news-title" class="section-title">
-        <span class="section-icon" aria-hidden="true"><svg lucideSparkles [size]="17" [strokeWidth]="2.25"></svg></span>
+        <span class="section-icon" aria-hidden="true"
+          ><svg lucideSparkles [size]="17" [strokeWidth]="2.25"></svg
+        ></span>
         What’s new
       </h2>
       <div class="grouped">
@@ -599,15 +645,15 @@
           </button>
         </div>
       </div>
-      <p class="group-footer">
-        A short notification when something new arrives.
-      </p>
+      <p class="group-footer">A short notification when something new arrives.</p>
     </section>
 
     <!-- Account -->
     <section aria-labelledby="account-title">
       <h2 id="account-title" class="section-title">
-        <span class="section-icon" aria-hidden="true"><svg lucideCircleUser [size]="17" [strokeWidth]="2.25"></svg></span>
+        <span class="section-icon" aria-hidden="true"
+          ><svg lucideCircleUser [size]="17" [strokeWidth]="2.25"></svg
+        ></span>
         Account
       </h2>
       <div class="grouped">

@@ -4,6 +4,7 @@ import { LucideCheck, LucideCircle } from '@lucide/angular';
 import { PASSWORD_MAX, PASSWORD_RULES, passwordOk } from '../../../../api/_lib/signup.js';
 import { AuthService } from '../../core/auth.service';
 import { ToastService } from '../../core/toast.service';
+import { PasswordToggle } from '../../shared/password-toggle';
 import { Wordmark } from '../../shared/wordmark';
 
 /**
@@ -13,7 +14,7 @@ import { Wordmark } from '../../shared/wordmark';
  */
 @Component({
   selector: 'app-signup',
-  imports: [RouterLink, Wordmark, LucideCheck, LucideCircle],
+  imports: [RouterLink, Wordmark, PasswordToggle, LucideCheck, LucideCircle],
   template: `
     <main class="grid min-h-dvh place-items-center px-4 py-10">
       <form class="w-full max-w-sm" (submit)="create($event)" novalidate>
@@ -58,7 +59,7 @@ import { Wordmark } from '../../shared/wordmark';
             <label class="row">
               <span class="w-20 shrink-0">Password</span>
               <input
-                type="password"
+                [type]="showPassword() ? 'text' : 'password'"
                 name="password"
                 autocomplete="new-password"
                 passwordrules="minlength: 8; required: digit; required: special;"
@@ -70,6 +71,7 @@ import { Wordmark } from '../../shared/wordmark';
                 [value]="password()"
                 (input)="password.set(value($event))"
               />
+              <app-password-toggle [(shown)]="showPassword" />
             </label>
           </div>
           <ul
@@ -100,7 +102,7 @@ import { Wordmark } from '../../shared/wordmark';
               <input
                 type="text"
                 name="onlineId"
-                placeholder="Online ID, like Tatius94"
+                placeholder="Online ID"
                 autocomplete="off"
                 autocapitalize="off"
                 spellcheck="false"
@@ -148,6 +150,8 @@ export class SignupPage implements OnInit {
   protected readonly passwordMax = PASSWORD_MAX;
   protected readonly email = signal('');
   protected readonly password = signal('');
+  /** The password shown as text (the eye). */
+  protected readonly showPassword = signal(false);
   protected readonly onlineId = signal('');
   protected readonly checking = signal(true);
   protected readonly inviteError = signal('');
