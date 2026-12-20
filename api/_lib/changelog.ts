@@ -20,6 +20,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-20-wishlist-on-sale',
+    date: '2026-12-20',
+    title: 'What’s on sale on your wishlist',
+    summary:
+      'See just the wishlisted games on sale on the PS Store, sorted by the biggest discount or the lowest price.',
+    items: [
+      'On the Wishlist, tap the % button to show only the games on sale on the PlayStation Store.',
+      'Each game shows its discount and sale price; a PS Plus price has the PS Plus mark.',
+      'Sort them by Sale % (biggest discount first) or by Price (cheapest first).',
+      'Tap the % button again to see your whole wishlist.',
+    ],
+  },
+  {
     id: '2026-12-19-art-framing',
     date: '2026-12-19',
     title: 'Frame a game’s art',
