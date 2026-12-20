@@ -1,5 +1,4 @@
 import { Injectable, signal } from '@angular/core';
-import { remember, remembered } from '../../core/remembered';
 
 /** What Search looks for: one kind at a time, Games first. */
 export type SearchKind =
@@ -59,12 +58,15 @@ const FIRST: Record<ListKind, number> = {
  */
 export const SEARCH_CACHE = { staleTime: 5 * 60_000, gcTime: Infinity } as const;
 
-/** Where the kind is kept on this device. */
+/**
+ * Where the kind used to be kept on this device (until 2026-12-20: Search now opens on Games
+ * every time); cleared when the app opens.
+ */
 export const SEARCH_KIND_KEY = 'search-kind';
 
 /**
- * What Search searches for. The kind is remembered on this device; what you typed lasts as long
- * as the app is open, so coming back from a result finds the same list (and its loaded pages).
+ * What Search searches for. It opens on Games every time, except Back from one of its results,
+ * which finds the same list (and its loaded pages); what you typed lasts as long as the app is open.
  */
 @Injectable({ providedIn: 'root' })
 export class SearchState {
@@ -73,19 +75,21 @@ export class SearchState {
   /** How many of each all-at-once list are showing; kept until the words change. */
   private readonly counts = signal<Record<ListKind, number>>(FIRST);
 
-  private readonly kindValue = signal<SearchKind>(
-    remembered(
-      SEARCH_KIND_KEY,
-      // A device that remembered All (gone since step 4) opens on Games.
-      'games',
-      [...SEARCH_KINDS, ...MORE_KINDS].map((k) => k.kind),
-    ),
-  );
+  private readonly kindValue = signal<SearchKind>('games');
   readonly kind = this.kindValue.asReadonly();
+
+  constructor() {
+    localStorage.removeItem(SEARCH_KIND_KEY);
+  }
 
   setTerm(term: string): void {
     if (term.trim() !== this.termValue().trim()) this.counts.set(FIRST);
     this.termValue.set(term);
+  }
+
+  /** Search is opened: on Games, unless it's Back from one of its results. */
+  open(back: boolean): void {
+    if (!back) this.setKind('games');
   }
 
   /** Another screen sent words to search (the Calendar's "Search all games for '…'"). */
@@ -96,7 +100,6 @@ export class SearchState {
 
   setKind(kind: SearchKind): void {
     this.kindValue.set(kind);
-    remember(SEARCH_KIND_KEY, kind);
   }
 
   shown(kind: ListKind): number {

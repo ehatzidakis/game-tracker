@@ -160,6 +160,11 @@ export class SearchPage {
   private readonly state = inject(SearchState);
   private readonly host = inject(ElementRef<HTMLElement>);
 
+  /** On Games every time Search opens; Back from one of its results keeps the list you were on. */
+  private readonly opened = this.state.open(
+    inject(Router).currentNavigation()?.trigger === 'popstate',
+  );
+
   /**
    * Another screen sent words to search (the Calendar's "Search all games for '…'", ?q=). Read
    * before anything starts searching, then dropped from the address, so Back to Search later
@@ -178,7 +183,7 @@ export class SearchPage {
 
   /** What you typed, kept while the app is open (SearchState). */
   protected readonly term = this.state.term;
-  /** The segmented control's kind, or one picked under More; remembered on this device. */
+  /** The segmented control's kind, or one picked under More; Games each time Search opens. */
   protected readonly kind = this.state.kind;
   protected readonly kinds = SEARCH_KINDS;
   protected readonly moreKinds = MORE_KINDS;

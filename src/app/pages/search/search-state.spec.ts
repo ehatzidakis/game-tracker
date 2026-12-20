@@ -15,23 +15,27 @@ describe('what Search searches for', () => {
   beforeEach(() => localStorage.removeItem(SEARCH_KIND_KEY));
   afterEach(() => localStorage.removeItem(SEARCH_KIND_KEY));
 
-  it('starts on Games and remembers the kind you pick', () => {
+  it('opens on Games, and remembers nothing on the device', () => {
+    const s = state();
+    expect(s.kind()).toBe('games');
+    s.setKind('companies');
+    expect(localStorage.getItem(SEARCH_KIND_KEY)).toBeNull();
     expect(state().kind()).toBe('games');
-    state().setKind('companies');
-    expect(localStorage.getItem(SEARCH_KIND_KEY)).toBe('companies');
-    expect(state().kind()).toBe('companies');
   });
 
-  it('opens on the remembered kind, and on Games when what is stored is not a kind', () => {
+  it('goes back to Games each time Search opens, but not on Back from a result', () => {
+    const s = state();
+    s.setKind('companies');
+    s.open(true);
+    expect(s.kind()).toBe('companies');
+    s.open(false);
+    expect(s.kind()).toBe('games');
+  });
+
+  it('opens on Games on a device that remembered a kind, and forgets it', () => {
     localStorage.setItem(SEARCH_KIND_KEY, 'events');
-    expect(state().kind()).toBe('events');
-    localStorage.setItem(SEARCH_KIND_KEY, 'franchises-old');
     expect(state().kind()).toBe('games');
-  });
-
-  it('opens on Games on a device that remembered All', () => {
-    localStorage.setItem(SEARCH_KIND_KEY, 'all');
-    expect(state().kind()).toBe('games');
+    expect(localStorage.getItem(SEARCH_KIND_KEY)).toBeNull();
   });
 
   it('keeps what you typed while the app is open', () => {
@@ -60,10 +64,10 @@ describe('what Search keeps while the app is open', () => {
     expect(s.shown('franchises')).toBe(30);
   });
 
-  it('remembers Series, a kind under More', () => {
-    state().setKind('series');
-    expect(state().kind()).toBe('series');
-    localStorage.removeItem(SEARCH_KIND_KEY);
+  it('keeps Series, a kind under More, while the app is open', () => {
+    const s = state();
+    s.setKind('series');
+    expect(s.kind()).toBe('series');
   });
 
   it('opens with words from a link on Games', () => {

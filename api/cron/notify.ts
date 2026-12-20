@@ -5,7 +5,7 @@
 // from the daily queue) and alerts Wishlist price drops. Called by the hourly trigger with CRON_SECRET.
 // With ?only=events it only sends event alerts: the trigger calls that every 5 minutes, so an
 // alert "1 hour before" lands within minutes of it. (Its own path, not its own file: the free
-// Vercel plan allows 12 functions, and the app has 12.)
+// Vercel plan allows 12 functions; the app has 11 since push-test went on 2026-12-19.)
 import { adminDb } from '../_lib/admin.js';
 import { isCron, json } from '../_lib/auth.js';
 import { runAnnounce, runEventAlerts, runNotify, runPreorderArrivals } from '../_lib/jobs.js';
