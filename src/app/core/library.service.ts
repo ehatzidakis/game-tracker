@@ -28,6 +28,7 @@ import {
 } from '../../../api/_lib/models.js';
 import { PLATFORMS, type PlatformKey } from '../../../api/_lib/platforms.js';
 import { listsForPlatform } from '../../../api/_lib/psn-sync.js';
+import { AddLookupsService } from './add-lookups';
 import { AuthService } from './auth.service';
 import { today } from './dates';
 import { db } from './db';
@@ -120,6 +121,7 @@ export function platformEdits(
 export class LibraryService {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly lookups = inject(AddLookupsService);
 
   // null while the first snapshot is loading.
   private readonly gamesState = signal<TrackedGame[] | null>(null);
@@ -187,7 +189,19 @@ export class LibraryService {
     const now = Date.now();
     const myPlatform = (parent && this.byId().get(parent.id)?.myPlatform) ?? this.platformFor(game);
     const tracked = newTrackedGame(game, status, completion, parent, myPlatform, now, extras);
-    this.write(setDoc(this.gameDoc(game.id), tracked), addedTo(status));
+    const saved = setDoc(this.gameDoc(game.id), tracked);
+    this.write(saved, addedTo(status));
+    // Once it's saved (the sync reads it): its score, price and PlayStation data at once.
+    saved.then(
+      () => this.lookupAdded(tracked),
+      () => undefined,
+    );
+  }
+
+  /** A game just added gets its OpenCritic score, PS Store price and PlayStation sync now. */
+  lookupAdded(game: Pick<TrackedGame, 'igdbId' | 'platforms' | 'status'>, synced = false): void {
+    const settings = this.settings();
+    this.lookups.run(game, { psnLinked: !!settings.psn, synced, lastSync: settings.psnSync });
   }
 
   /** For Completed, pass how far you got. Leaving the Backlog stops Playing. */
