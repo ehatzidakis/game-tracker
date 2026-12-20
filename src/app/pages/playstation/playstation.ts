@@ -8,6 +8,7 @@ import {
   type TrackedGame,
 } from '../../../../api/_lib/models.js';
 import { defaultChoice, type ImportStatus } from '../../../../api/_lib/psn-import.js';
+import { platformIgdbId } from '../../../../api/_lib/platforms.js';
 import { comparableName } from '../../../../api/_lib/psn-match.js';
 import { today } from '../../core/dates';
 import { IgdbService, type GameSearchResult } from '../../core/igdb';
@@ -251,6 +252,11 @@ export class PlaystationPage {
           copy: data.copy ?? null,
         },
       ]);
+      if (added) {
+        // A game played on PlayStation: its score and price now, and the sync if it missed it.
+        const platforms = [platformIgdbId('ps5'), platformIgdbId('ps4')];
+        this.library.lookupAdded({ igdbId, platforms, status }, synced);
+      }
       if (!added) this.toast.error(`${name} is already in your Library.`);
       else if (synced) this.toast.show(`Added to ${statusLabel(status)}`);
       else this.toast.show(`Added to ${statusLabel(status)}. Playtime arrives with the next sync.`);
