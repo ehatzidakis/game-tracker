@@ -1,5 +1,6 @@
 import { statusLabel, type TrackedGame } from '../../../../api/_lib/models.js';
 import { countdown, today as todayNow } from '../../core/dates';
+import type { CardSale } from '../../core/ps-price';
 
 /**
  * What a Library card says besides the name: under it, or on the cover's foot without names.
@@ -12,6 +13,8 @@ export interface CardMeta {
   accent: boolean;
   /** A cancelled Wishlist game: its cover greyed, like on the company and series pages. */
   dim: boolean;
+  /** With the On sale filter on: the price and how much off, in place of everything else. */
+  sale?: CardSale;
 }
 
 export interface CardMetaOptions {

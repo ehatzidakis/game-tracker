@@ -5,6 +5,7 @@ import {
   isPriceStale,
   priceViewOf,
   recordPrice,
+  saleOf,
 } from '../../../api/_lib/ps-price-record.js';
 import { payable, priceDropNotice, runPriceAlerts } from '../../../api/_lib/ps-prices.js';
 import type { StoreEditions, StorePrice } from '../../../api/_lib/ps-store.js';
@@ -755,5 +756,37 @@ describe('runPriceAlerts', () => {
       expect(result.sent).toBe(0);
       expect(alertFromOf(data)).not.toBeNull();
     });
+  });
+});
+
+describe('saleOf', () => {
+  const now = 1_000 * DAY;
+  const record = (...prices: StorePrice[]) =>
+    recordPrice(null, 1, editions(...prices), '10000333', 'igdb', now - HOUR);
+
+  it('gives the default edition’s offers when one is on sale, the full-price one as null', () => {
+    expect(saleOf(record(price(2999, null)), null, now)).toEqual({
+      price: offer(2999),
+      plusPrice: null,
+    });
+    expect(saleOf(record(price(5999, 4999)), null, now)).toEqual({
+      price: null,
+      plusPrice: offer(4999),
+    });
+  });
+
+  it('is null at full price, for a free game, and once the sale has ended', () => {
+    expect(saleOf(record(price(5999, null)), null, now)).toBeNull();
+    expect(saleOf(record({ ...price(0, null), free: true, price: null }), null, now)).toBeNull();
+    const ended = { ...price(2999, null), price: { ...offer(2999), endsAt: now - 1 } };
+    expect(saleOf(record(ended), null, now)).toBeNull();
+    const running = { ...price(2999, null), price: { ...offer(2999), endsAt: now + DAY } };
+    expect(saleOf(record(running), null, now)?.price?.final).toBe(2999);
+  });
+
+  it('follows your edition pick', () => {
+    const r = record(price(5999, null, 'STD'), price(3999, null, 'DLX'));
+    expect(saleOf(r, null, now)).toBeNull();
+    expect(saleOf(r, 'DLX', now)?.price?.final).toBe(3999);
   });
 });

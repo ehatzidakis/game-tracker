@@ -30,7 +30,35 @@ export function matchesCopy(game: TrackedGame, copy: CopyFilter): boolean {
 export type Sort =
   // Recent (last changed first), taken off the menu on 2026-11-21; kept for if it comes back.
   // | 'recent'
-  'name' | 'release' | 'completed' | 'rating' | 'playtime' | 'critics' | HltbSort;
+  'name' | 'release' | 'completed' | 'rating' | 'playtime' | 'critics' | HltbSort | SaleSort;
+
+/**
+ * Only while the On sale filter is on: the biggest sale first (Sale %), or the cheapest first
+ * (Price).
+ */
+export type SaleSort = 'discount' | 'price';
+export const SALE_SORTS: readonly SaleSort[] = ['discount', 'price'];
+export const HLTB_SORT_KEYS: readonly HltbSort[] = [
+  'hltb-main',
+  'hltb-extra',
+  'hltb-completionist',
+];
+
+/** A game's sale, as the sorts need it: its price in cents and percent off. */
+export interface SaleValue {
+  cents: number;
+  percent: number;
+}
+
+/**
+ * Whether a sort can be picked now: HowLongToBeat's only while its times are on the covers, the
+ * sale sorts only while the On sale filter is on.
+ */
+export function sortAvailable(sort: Sort, o: { hltb: boolean; sale: boolean }): boolean {
+  if ((HLTB_SORT_KEYS as readonly Sort[]).includes(sort)) return o.hltb;
+  if ((SALE_SORTS as readonly Sort[]).includes(sort)) return o.sale;
+  return true;
+}
 
 /**
  * HowLongToBeat's three times as sorts (the Backlog's, and the Wishlist's for games already out):
@@ -81,6 +109,8 @@ function byValue<T extends number | string>(
  *   Average first, from `scores` (by IGDB id). HowLongToBeat (Main story, Main + extra,
  *   Completionist): shortest first, so the quick ones lead a backlog. On the Wishlist only games
  *   already out count (the ones whose cover shows the times); the rest go last.
+ * - Sale % (the On sale filter): the biggest sale first. Price: the cheapest first. Games without
+ *   a sale in `sales` go last.
  * - On the Wishlist, release date means what's coming soonest: upcoming games nearest first, then
  *   games without a date, then ones already out (newest first). Reversed, that whole order flips.
  */
@@ -90,9 +120,14 @@ export function compareBy(
   today: string,
   reversed = false,
   scores: Readonly<Record<string, number>> = {},
+  sales: Readonly<Record<string, SaleValue>> = {},
 ): (a: TrackedGame, b: TrackedGame) => number {
   const dir = reversed ? -1 : 1;
   switch (sort) {
+    case 'discount':
+      return byValue((g) => sales[g.igdbId]?.percent, dir);
+    case 'price':
+      return byValue((g) => sales[g.igdbId]?.cents, reversed ? 1 : -1);
     case 'critics':
       return byValue((g) => scores[g.igdbId], dir);
     case 'name':

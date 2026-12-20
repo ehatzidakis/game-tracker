@@ -17,6 +17,7 @@ import {
   matchesCopy,
   searchLibrary,
   splitEvents,
+  sortAvailable,
 } from './library-sort';
 
 const game = (name: string, extra: Partial<TrackedGame>) => ({ name, ...extra }) as TrackedGame;
@@ -577,5 +578,40 @@ describe('hours in Completed’s year totals', () => {
     // Hours typed in for a DLC (not PlayStation's) are its own.
     const typed = dlc(4, 400, { hoursPlayed: 5 });
     expect(countedHours([main, typed], [main, typed])).toBe(105);
+  });
+});
+
+describe('sale and HowLongToBeat sorts', () => {
+  it('offers HowLongToBeat’s sorts only with its times shown, the sale ones only with On sale', () => {
+    expect(sortAvailable('hltb-main', { hltb: false, sale: false })).toBe(false);
+    expect(sortAvailable('hltb-completionist', { hltb: true, sale: false })).toBe(true);
+    expect(sortAvailable('discount', { hltb: true, sale: false })).toBe(false);
+    expect(sortAvailable('price', { hltb: false, sale: true })).toBe(true);
+    expect(sortAvailable('name', { hltb: false, sale: false })).toBe(true);
+  });
+
+  const a = game('A', { igdbId: 1 });
+  const b = game('B', { igdbId: 2 });
+  const c = game('C', { igdbId: 3 });
+  const sales = { 1: { cents: 2000, percent: 50 }, 2: { cents: 1000, percent: 75 } };
+
+  it('sorts by the biggest sale first, games without one last', () => {
+    const sorted = [c, a, b].sort(compareBy('discount', 'wishlist', today, false, {}, sales));
+    expect(names(sorted)).toEqual(['B', 'A', 'C']);
+    const reversed = [c, a, b].sort(compareBy('discount', 'wishlist', today, true, {}, sales));
+    expect(names(reversed)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('sorts by the cheapest first', () => {
+    expect(names([a, c, b].sort(compareBy('price', 'backlog', today, false, {}, sales)))).toEqual([
+      'B',
+      'A',
+      'C',
+    ]);
+    expect(names([a, c, b].sort(compareBy('price', 'backlog', today, true, {}, sales)))).toEqual([
+      'A',
+      'B',
+      'C',
+    ]);
   });
 });

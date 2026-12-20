@@ -4,15 +4,28 @@
 // (a PsPriceView), from the shared store, looked up again when it's a day old; with no concept,
 // conceptId is null. A DLC's view is its add-on's price; storeUrl is the page to open (the
 // add-on's, else the concept's, else null).
+// POST /api/psn { sales: [{ id, edition }, …] } gives the games on sale now (a SaleOffers each, by
+// IGDB id, for the edition picked, else the default), for the Library's On sale filter. It reads
+// only what's stored and never asks the store.
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { adminDb } from './_lib/admin.js';
 import { json, verifyUser } from './_lib/auth.js';
 import { linkPsnAccount, PSN_ONLINE_ID, psnLinkError } from './_lib/psn.js';
 import { priceViewOf } from './_lib/ps-price-record.js';
-import { psPriceFor } from './_lib/ps-prices.js';
+import { psPriceFor, storedSales } from './_lib/ps-prices.js';
 
 const LinkBody = z.object({ onlineId: z.string().trim().regex(PSN_ONLINE_ID) });
+const SalesBody = z.object({
+  sales: z
+    .array(
+      z.object({
+        id: z.number().int().positive(),
+        edition: z.string().max(100).nullish(),
+      }),
+    )
+    .max(2000),
+});
 
 export async function GET(request: Request): Promise<Response> {
   if (!(await verifyUser(request))) return json({ error: 'Not signed in' }, 401);
@@ -30,7 +43,18 @@ export async function GET(request: Request): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   const uid = await verifyUser(request);
   if (!uid) return json({ error: 'Not signed in' }, 401);
-  const parsed = LinkBody.safeParse(await request.json().catch(() => null));
+  const body: unknown = await request.json().catch(() => null);
+  if (body && typeof body === 'object' && 'sales' in body) {
+    const sales = SalesBody.safeParse(body);
+    if (!sales.success) return json({ error: 'Bad request' }, 400);
+    try {
+      return json({ sales: await storedSales(adminDb(), sales.data.sales) });
+    } catch (error) {
+      console.error(error);
+      return json({ error: "Couldn't read the prices" }, 502);
+    }
+  }
+  const parsed = LinkBody.safeParse(body);
   if (!parsed.success) return json({ error: 'That isn’t a PlayStation Online ID.' }, 400);
   try {
     return json(await linkPsnAccount(adminDb(), uid, parsed.data.onlineId));
