@@ -1,6 +1,6 @@
 import type { EditionView } from '../../../api/_lib/models.js';
 import type { StorePrice } from '../../../api/_lib/ps-store.js';
-import { editionRows, euros, historyRows, priceTag, saleLines } from './ps-price';
+import { cardSale, editionRows, euros, historyRows, priceTag, saleLines } from './ps-price';
 
 const noon = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d, 12);
 
@@ -314,5 +314,43 @@ describe('historyRows', () => {
 
   it('is empty without a record', () => {
     expect(historyRows(undefined)).toEqual([]);
+  });
+});
+
+describe('cardSale', () => {
+  const offer = (final: number, base = 6000, discount: string | null = null) => ({
+    base,
+    final,
+    discount,
+    endsAt: null,
+  });
+
+  it('gives what everyone pays on sale, with its percent off', () => {
+    expect(cardSale({ price: offer(3000), plusPrice: null })).toEqual({
+      now: euros(3000),
+      discount: '-50%',
+      cents: 3000,
+      percent: 50,
+      plus: false,
+    });
+  });
+
+  it('keeps the store’s own label, and sorts by it', () => {
+    expect(cardSale({ price: offer(3000, 6000, '-55%'), plusPrice: null })).toMatchObject({
+      discount: '-55%',
+      percent: 55,
+    });
+  });
+
+  it('gives members (and unknown accounts) the PS Plus price, non-members what everyone pays', () => {
+    const sale = { price: offer(4500), plusPrice: offer(3000) };
+    expect(cardSale(sale)?.plus).toBe(true);
+    expect(cardSale(sale, true)?.cents).toBe(3000);
+    expect(cardSale(sale, false)).toMatchObject({ cents: 4500, percent: 25, plus: false });
+  });
+
+  it('is null when only the PS Plus price is on sale and you’re not a member', () => {
+    expect(cardSale({ price: null, plusPrice: offer(3000) }, false)).toBeNull();
+    expect(cardSale(null)).toBeNull();
   });
 });

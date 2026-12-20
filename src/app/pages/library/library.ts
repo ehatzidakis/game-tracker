@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query-experimental';
 import {
   LucideArrowUpDown,
+  LucideBadgePercent,
   LucideChevronDown,
   LucideChevronRight,
   LucideCloud,
@@ -40,9 +41,12 @@ import { EventsService } from '../../core/events.service';
 import { LibraryService } from '../../core/library.service';
 import { NamesService } from '../../core/names';
 import { OpenCriticService } from '../../core/opencritic';
+import { cardSale, type CardSale, PsPriceService } from '../../core/ps-price';
+import type { SaleOffers } from '../../../../api/_lib/ps-price-record.js';
 import { remember, remembered } from '../../core/remembered';
 import { Cover } from '../../shared/cover';
 import { EventArt } from '../../shared/event-art';
+import { PsPlusIcon } from '../../shared/ps-plus-icon';
 import { ScoreRing } from '../../shared/score-ring';
 import { SearchButton } from '../../shared/search-button';
 import { SearchField } from '../../shared/search-field';
@@ -70,6 +74,7 @@ import {
   searchLibrary,
   splitEvents,
   type Sort,
+  sortAvailable,
   countedHours,
 } from './library-sort';
 import {
@@ -113,6 +118,11 @@ const HLTB_SORTS: SortOption[] = [
     sortAs: 'HLTB 3',
   },
 ];
+/** Only while the On sale filter is on. */
+const SALE_SORT_OPTIONS: SortOption[] = [
+  { key: 'discount', label: 'Sale %' },
+  { key: 'price', label: 'Price' },
+];
 /** Extra sorts where they make sense: Completed also by when you finished (its default). */
 const TAB_SORTS: Partial<Record<Status, SortOption[]>> = {
   completed: [
@@ -128,11 +138,16 @@ const TAB_SORTS: Partial<Record<Status, SortOption[]>> = {
   backlog: [...SORTS, ...HLTB_SORTS],
   wishlist: [...SORTS, ...HLTB_SORTS],
 };
-/** A tab's sorts, in the menu A–Z ("Date completed", "Name", "OpenCritic", "Playtime"…). */
-const sortsFor = (tab: Status): SortOption[] =>
-  [...(TAB_SORTS[tab] ?? SORTS)].sort((a, b) =>
+/**
+ * A tab's sorts, in the menu A–Z ("Date completed", "Name", "OpenCritic", "Playtime"…), with the
+ * sale ones while On sale is on.
+ */
+const sortsFor = (tab: Status, sale = false): SortOption[] =>
+  [...(TAB_SORTS[tab] ?? SORTS), ...(sale ? SALE_SORT_OPTIONS : [])].sort((a, b) =>
     (a.sortAs ?? a.label).localeCompare(b.sortAs ?? b.label),
   );
+/** Each tab's sort while On sale is on, until you pick another one: the biggest sale first. */
+const DEFAULT_SALE_SORT: Sort = 'discount';
 
 /** The four game tabs, plus the gaming events in your calendar (to come, then over). */
 type Tab = LibraryTab;
@@ -152,6 +167,8 @@ let currentQuery = '';
 let platinumOnlyNow = false;
 /** One copy kind only (owned tabs; DLC included), kept while the app is open. */
 let copyNow: CopyFilter = 'all';
+/** Only games on sale on the PS Store, kept while the app is open. */
+let saleOnlyNow = false;
 
 const COPY_OPTIONS: { key: CopyFilter; label: string }[] = [
   { key: 'all', label: 'All copies' },
@@ -185,9 +202,11 @@ const EMPTY: Record<Status, { title: string; text: string }> = {
     Cover,
     EventArt,
     ScoreRing,
+    PsPlusIcon,
     SearchField,
     SearchButton,
     LucideArrowUpDown,
+    LucideBadgePercent,
     LucideChevronDown,
     LucideChevronRight,
     LucideCloud,
@@ -213,6 +232,7 @@ export class LibraryPage {
   /** Settings → Game names: hidden, what's under them moves onto the covers. */
   protected readonly names = inject(NamesService);
   private readonly openCritic = inject(OpenCriticService);
+  private readonly psPrices = inject(PsPriceService);
   /** In your order (Settings → Library → Tab order). */
   protected readonly tabs = computed(() =>
     tabOrder(this.library.settings().libraryTabs).map((key) => ({ key, label: tabLabel(key) })),
@@ -323,7 +343,15 @@ export class LibraryPage {
   protected readonly query = signal(currentQuery);
   protected readonly searching = computed(() => this.query().trim() !== '');
   protected readonly matches = computed(() => searchLibrary(this.listed(), this.query()));
-  protected readonly sorts = computed(() => sortsFor(this.filter()));
+  /**
+   * The sorts you can pick now: HowLongToBeat's only while its times are on the covers (and On
+   * sale, which shows prices in their place, is off); Sale % and Price only while On sale is on.
+   */
+  protected readonly sorts = computed(() => {
+    const sale = this.saleActive();
+    const o = { hltb: this.hltbShown() && !sale, sale };
+    return sortsFor(this.filter(), sale).filter((s) => sortAvailable(s.key, o));
+  });
   /** Each tab remembers its own sort on this device. */
   private readonly sortByTab = signal<Record<Status, Sort>>(
     Object.fromEntries(
@@ -333,7 +361,26 @@ export class LibraryPage {
       }),
     ) as Record<Status, Sort>,
   );
-  protected readonly sort = computed(() => this.sortByTab()[this.filter()]);
+  /** And its own sort while On sale is on (the biggest sale first, until you pick another). */
+  private readonly saleSortByTab = signal<Record<Status, Sort>>(
+    Object.fromEntries(
+      LIBRARY_TABS.map((tab) => {
+        const options = sortsFor(tab, true).map((o) => o.key);
+        return [tab, remembered(`${SORT_KEY}.${tab}.sale`, DEFAULT_SALE_SORT, options)];
+      }),
+    ) as Record<Status, Sort>,
+  );
+  /**
+   * The tab's sort: the one you picked, or, while it can't be picked (HowLongToBeat's with the
+   * times off), the tab's usual one. Your pick is kept, and comes back with the times.
+   */
+  protected readonly sort = computed<Sort>(() => {
+    const tab = this.filter();
+    const sale = this.saleActive();
+    const picked = (sale ? this.saleSortByTab() : this.sortByTab())[tab];
+    if (this.sorts().some((s) => s.key === picked)) return picked;
+    return sale ? DEFAULT_SALE_SORT : DEFAULT_SORT[tab];
+  });
   protected readonly sortLabel = computed(() => {
     const s: { label: string; short?: string } | undefined = this.sorts().find(
       (s) => s.key === this.sort(),
@@ -394,6 +441,53 @@ export class LibraryPage {
     this.copyShown() ? this.copy() : 'all',
   );
 
+  /** On sale on the PS Store only: the Wishlist's alone. */
+  protected readonly saleOnly = signal(saleOnlyNow);
+  protected readonly saleShown = computed(() => this.filter() === 'wishlist');
+  /** Not while searching, which lists every tab's games as usual. */
+  protected readonly saleActive = computed(
+    () => this.saleShown() && this.saleOnly() && !this.searching(),
+  );
+  protected toggleSale(): void {
+    saleOnlyNow = !this.saleOnly();
+    this.saleOnly.set(saleOnlyNow);
+  }
+  /** Asked for only while On sale is on: which of the tab's games are on sale, and for how much. */
+  private readonly saleGames = computed(() =>
+    this.listed()
+      .filter((g) => g.status === this.filter())
+      .map((g) => ({ id: g.igdbId, edition: g.psEdition ?? null }))
+      .sort((a, b) => a.id - b.id),
+  );
+  private readonly salesQuery = injectQuery(() => ({
+    queryKey: [
+      'ps-sales',
+      this.saleGames()
+        .map((g) => (g.edition ? `${g.id}:${g.edition}` : g.id))
+        .join(','),
+    ],
+    queryFn: () => this.psPrices.sales(this.saleGames()),
+    enabled: this.saleActive() && this.saleGames().length > 0,
+    staleTime: 30 * 60_000,
+    retry: false,
+    placeholderData: (previous?: Record<string, SaleOffers>) => previous,
+  }));
+  /** Still asking, the first time: the empty list waits rather than saying nothing is on sale. */
+  protected readonly salesPending = computed(
+    () => this.saleActive() && this.saleGames().length > 0 && this.salesQuery.isPending(),
+  );
+  protected readonly salesFailed = computed(() => this.saleActive() && this.salesQuery.isError());
+  /** Each game on sale for you (PS Plus prices for members), by IGDB id. */
+  private readonly sales = computed<Record<string, CardSale>>(() => {
+    const out: Record<string, CardSale> = {};
+    const plus = this.library.settings().psn?.plus;
+    for (const [id, offers] of Object.entries(this.salesQuery.data() ?? {})) {
+      const sale = cardSale(offers, plus);
+      if (sale) out[id] = sale;
+    }
+    return out;
+  });
+
   protected setCopy(event: Event): void {
     copyNow = (event.target as HTMLSelectElement).value as CopyFilter;
     this.copy.set(copyNow);
@@ -404,7 +498,17 @@ export class LibraryPage {
       .filter((g) => g.status === this.filter())
       .filter((g) => !this.onlyPlatinum() || g.completion === 'platinum')
       .filter((g) => matchesCopy(g, this.copyActive()))
-      .sort(compareBy(this.sort(), this.filter(), today(), this.reversed(), this.scores()))
+      .filter((g) => !this.saleActive() || !!this.sales()[g.igdbId])
+      .sort(
+        compareBy(
+          this.sort(),
+          this.filter(),
+          today(),
+          this.reversed(),
+          this.scores(),
+          this.sales(),
+        ),
+      )
       // The games you're playing lead the Backlog.
       .sort((a, b) => Number(!!b.playing) - Number(!!a.playing)),
   );
@@ -424,6 +528,10 @@ export class LibraryPage {
   private readonly collapsed = signal<ReadonlySet<string>>(new Set(collapsedGroups));
 
   protected readonly emptyTitle = computed(() => {
+    if (this.saleActive()) {
+      if (this.salesPending()) return 'Looking for sales…';
+      return this.salesFailed() ? 'Couldn’t check the prices' : 'Nothing on sale here';
+    }
     const copy = this.copyActive();
     if (copy !== 'all') {
       if (copy === 'subscription') return 'No subscription games here';
@@ -434,6 +542,12 @@ export class LibraryPage {
     return this.onlyPlatinum() ? 'No Platinum games yet' : EMPTY[this.filter()].title;
   });
   protected readonly emptyText = computed(() => {
+    if (this.saleActive()) {
+      if (this.salesPending()) return '';
+      return this.salesFailed()
+        ? 'Try again in a moment. The same button switches back to all.'
+        : 'PlayStation Store sales on these games show here. The same button switches back to all.';
+    }
     if (this.copyActive() !== 'all') {
       return 'Pick a game’s copy (Physical, Digital, Subscription or Rent) in Edit my data. This button switches back to all.';
     }
@@ -472,7 +586,7 @@ export class LibraryPage {
 
   /** HowLongToBeat's times on a cover, with your time over the matching one; null while off. */
   protected coverHltb(game: TrackedGame): CoverHltb | null {
-    return this.hltbShown() ? coverHltb(game, today()) : null;
+    return this.hltbShown() && !this.saleActive() ? coverHltb(game, today()) : null;
   }
   protected readonly hltbFit = hltbFit;
   private readonly screenWidth = signal(window.innerWidth);
@@ -508,11 +622,17 @@ export class LibraryPage {
   protected readonly nextIds = computed(() => nextReleaseIds(this.library.games(), today()));
   /** What a card says besides the name: under it, or on the cover with names hidden. */
   protected cardMeta(game: TrackedGame): CardMeta | null {
+    // On sale: the price, in place of everything else.
+    if (this.saleActive()) {
+      const sale = this.sales()[game.igdbId];
+      return sale ? { text: null, accent: false, dim: false, sale } : null;
+    }
     return cardMeta(game, { searching: this.searching(), nextIds: this.nextIds() });
   }
 
   /** Your rating, only while the tab is sorted by it. */
   protected cardRating(game: TrackedGame): number | null {
+    if (this.saleActive()) return null;
     return cardRating(game, { searching: this.searching(), sort: this.sort() });
   }
 
@@ -571,6 +691,11 @@ export class LibraryPage {
   protected setSort(event: Event): void {
     const sort = (event.target as HTMLSelectElement).value as Sort;
     const tab = this.filter();
+    if (this.saleActive()) {
+      this.saleSortByTab.update((sorts) => ({ ...sorts, [tab]: sort }));
+      remember(`${SORT_KEY}.${tab}.sale`, sort);
+      return;
+    }
     this.sortByTab.update((sorts) => ({ ...sorts, [tab]: sort }));
     remember(`${SORT_KEY}.${tab}`, sort);
   }

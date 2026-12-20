@@ -7,7 +7,14 @@ import { igdbQuery } from './igdb-client.js';
 import { coverIcon, sendToUser, settingsOf, userRefs, type PushPayload } from './jobs.js';
 import type { PricePoint, PsPriceRecord, TrackedGame } from './models.js';
 import { QUEUE_HORIZON_MS } from './opencritic-match.js';
-import { chooseEdition, isPriceRecord, isPriceStale, recordPrice } from './ps-price-record.js';
+import {
+  chooseEdition,
+  isPriceRecord,
+  isPriceStale,
+  recordPrice,
+  saleOf,
+  type SaleOffers,
+} from './ps-price-record.js';
 import { psnAccessToken } from './psn.js';
 import {
   addOnNameMatches,
@@ -329,6 +336,29 @@ export async function refreshPrice(
   }
   await priceRef(db, igdbId).set(record);
   return record;
+}
+
+/**
+ * The games on sale now among `games` (each with your edition pick), by IGDB id, from the stored
+ * records only: it never asks the store (the hourly refresh keeps every library game's price).
+ */
+export async function storedSales(
+  db: Firestore,
+  games: readonly { id: number; edition?: string | null }[],
+  now = Date.now(),
+): Promise<Record<string, SaleOffers>> {
+  const sales: Record<string, SaleOffers> = {};
+  const pick = new Map(games.map((g) => [g.id, g.edition ?? null]));
+  const refs = [...pick.keys()].map((id) => priceRef(db, id));
+  for (let i = 0; i < refs.length; i += 300) {
+    for (const snap of await db.getAll(...refs.slice(i, i + 300))) {
+      const data = snap.exists ? snap.data() : null;
+      if (!isPriceRecord(data)) continue;
+      const sale = saleOf(data, pick.get(Number(snap.id)), now);
+      if (sale) sales[snap.id] = sale;
+    }
+  }
+  return sales;
 }
 
 /**

@@ -1,7 +1,7 @@
 // The pure half of a game's PS Store price record: what a check changes, and when one is due.
 // Kept apart from ps-prices.ts (which talks to IGDB, PlayStation and Firestore) so it tests alone.
 import type { EditionRecord, PricePoint, PsPriceRecord, PsPriceView } from './models.js';
-import type { StoreEditions, StorePrice } from './ps-store.js';
+import type { StoreEditions, StoreOffer, StorePrice } from './ps-store.js';
 
 const HOUR = 3_600_000;
 /** A price is checked again after this long. */
@@ -169,4 +169,30 @@ export function chooseEdition<T extends { productId: string; current: unknown }>
   const priced = (id: string | null | undefined) =>
     id ? editions.find((e) => e.productId === id && e.current) : undefined;
   return priced(pick) ?? priced(defaultProductId) ?? editions.find((e) => e.current) ?? null;
+}
+
+/** A Library game's sale: its shown edition's two offers (either may be null when not on sale). */
+export type SaleOffers = Pick<StorePrice, 'price' | 'plusPrice'>;
+
+/** An offer below its full price whose sale hasn't ended. */
+export function isOnSale(offer: StoreOffer | null | undefined, now: number): offer is StoreOffer {
+  return !!offer && offer.final < offer.base && (offer.endsAt === null || offer.endsAt > now);
+}
+
+/**
+ * A game's sale for the Library: the edition you see (your pick, else the default) when what
+ * everyone pays or the PS Plus price is on sale now; null otherwise (free, not sold, full price, or
+ * a sale whose end has passed since the last check). An offer that isn't on sale comes back null.
+ */
+export function saleOf(
+  record: PsPriceRecord,
+  pick: string | null | undefined,
+  now: number,
+): SaleOffers | null {
+  const inOrder = record.order.map((id) => record.editions[id]).filter(Boolean);
+  const current = chooseEdition(inOrder, record.defaultProductId, pick)?.current;
+  if (!current || current.free) return null;
+  const price = isOnSale(current.price, now) ? current.price : null;
+  const plusPrice = isOnSale(current.plusPrice, now) ? current.plusPrice : null;
+  return price || plusPrice ? { price, plusPrice } : null;
 }

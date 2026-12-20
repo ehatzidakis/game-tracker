@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import type { EditionView, PricePoint, PsPriceView } from '../../../api/_lib/models.js';
+import type { SaleOffers } from '../../../api/_lib/ps-price-record.js';
 import { editionLabel, percentOff, type StoreOffer } from '../../../api/_lib/ps-store.js';
 import { AuthService } from './auth.service';
 
@@ -162,6 +163,41 @@ export function editionRows(
   });
 }
 
+/** A Library card's sale, for the On sale filter: the price you'd pay, and how much off it is. */
+export interface CardSale {
+  /** "€29.99" */
+  now: string;
+  /** "-50%" */
+  discount: string;
+  /** The price in cents, for sorting by price. */
+  cents: number;
+  /** Percent off, 0–100, for sorting by the biggest sale. */
+  percent: number;
+  /** The PS Plus price: what a member pays. */
+  plus: boolean;
+}
+
+/**
+ * A game's sale as you'd get it: members (and accounts not known to lack PS Plus) the PS Plus
+ * price when there is one on sale, else what everyone pays; non-members only what everyone pays.
+ * Null when it isn't on sale for you.
+ */
+export function cardSale(sale: SaleOffers | null | undefined, plus?: boolean): CardSale | null {
+  if (!sale) return null;
+  const offer = (plus !== false && sale.plusPrice) || sale.price;
+  if (!offer || offer.final >= offer.base || offer.base <= 0) return null;
+  const discount = labelOf(offer) ?? percentOff(offer.base, offer.final)!;
+  // Sorted by the store's own label (what the card shows), worked out only when it has no number.
+  const labelled = /(\d+)\s*%/.exec(discount);
+  return {
+    now: euros(offer.final),
+    discount,
+    cents: offer.final,
+    percent: labelled ? Number(labelled[1]) : Math.round((1 - offer.final / offer.base) * 100),
+    plus: offer === sale.plusPrice,
+  };
+}
+
 /** The game's Greek PS Store price and history, from our server (which reads the store). */
 @Injectable({ providedIn: 'root' })
 export class PsPriceService {
@@ -173,5 +209,24 @@ export class PsPriceService {
     });
     if (!res.ok) throw new Error(`PS Store price request failed (${res.status})`);
     return (await res.json()) as PsPriceView;
+  }
+
+  /**
+   * The games on sale now among these (each with your edition pick), by IGDB id, from what our
+   * server has stored. Games not on sale (or not on the PS Store) aren't in it.
+   */
+  async sales(
+    games: readonly { id: number; edition?: string | null }[],
+  ): Promise<Record<string, SaleOffers>> {
+    const res = await fetch('/api/psn', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${await this.auth.idToken()}`,
+      },
+      body: JSON.stringify({ sales: games }),
+    });
+    if (!res.ok) throw new Error(`PS Store sales request failed (${res.status})`);
+    return ((await res.json()) as { sales: Record<string, SaleOffers> }).sales;
   }
 }

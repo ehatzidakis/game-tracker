@@ -187,22 +187,44 @@
             </select>
           </label>
         }
+        @if (saleShown()) {
+          <!-- On sale only, on the Wishlist: only games on sale on the PS Store, their covers
+               showing the price in place of everything else, and the sort menu gaining Sale % and
+               Price. -->
+          <button
+            type="button"
+            class="grid size-8 shrink-0 place-items-center rounded-full"
+            [class]="
+              saleOnly()
+                ? 'bg-accent-fill text-white active:brightness-90'
+                : 'bg-group text-accent active:bg-pressed'
+            "
+            aria-label="Only on sale"
+            [attr.aria-pressed]="saleOnly()"
+            (click)="toggleSale()"
+          >
+            <svg lucideBadgePercent [size]="17" [strokeWidth]="2.25"></svg>
+          </button>
+        }
         <!-- HowLongToBeat's times on the covers, on or off, on every game tab (your own time played
-         stays: over the matching time while on, in its own badge while off). -->
-        <button
-          type="button"
-          class="grid size-8 shrink-0 place-items-center rounded-full"
-          [class]="
-            hltbShown()
-              ? 'bg-accent-fill text-white active:brightness-90'
-              : 'bg-group text-accent active:bg-pressed'
-          "
-          aria-label="HowLongToBeat times"
-          [attr.aria-pressed]="hltbShown()"
-          (click)="toggleHltb()"
-        >
-          <svg lucideHourglass [size]="16" [strokeWidth]="2.25"></svg>
-        </button>
+         stays: over the matching time while on, in its own badge while off). Not while On sale is
+         on: the covers show prices then. -->
+        @if (!saleActive()) {
+          <button
+            type="button"
+            class="grid size-8 shrink-0 place-items-center rounded-full"
+            [class]="
+              hltbShown()
+                ? 'bg-accent-fill text-white active:brightness-90'
+                : 'bg-group text-accent active:bg-pressed'
+            "
+            aria-label="HowLongToBeat times"
+            [attr.aria-pressed]="hltbShown()"
+            (click)="toggleHltb()"
+          >
+            <svg lucideHourglass [size]="16" [strokeWidth]="2.25"></svg>
+          </button>
+        }
         <!-- Four cards a row instead of three (the same details, smaller). -->
         <button
           type="button"
@@ -460,8 +482,10 @@
                  A sold game says "Sold" in a small badge stacked right above, so the badge below
                  stays in the same spot on every card. -->
             @let hltb = coverHltb(game);
-            @let clock = !hltb && showsPlaytime(game) ? coverPlaytime(game.hoursPlayed) : '';
-            @let platinum = isPlatinum(game);
+            <!-- On sale: none of these, the price says it all. -->
+            @let clock =
+              !hltb && !saleActive() && showsPlaytime(game) ? coverPlaytime(game.hoursPlayed) : '';
+            @let platinum = !saleActive() && isPlatinum(game);
             <!-- Too wide for the cover (three-digit times): compact HowLongToBeat, with the logo
                  up beside your time, where there's room for it, and smaller figures if need be. -->
             @let fit = hltb ? hltbFit(hltb, coverWidth(), dense) : null;
@@ -578,7 +602,10 @@
                       }
                     </span>
                   } @else if (
-                    game.preordered && game.status === 'wishlist' && countdown(game) !== null
+                    !saleActive() &&
+                    game.preordered &&
+                    game.status === 'wishlist' &&
+                    countdown(game) !== null
                   ) {
                     <span
                       class="rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
@@ -591,7 +618,12 @@
               @if (!names.shown() && meta) {
                 <div class="cover-foot">
                   <p class="flex items-center gap-1">
-                    @if (meta.text) {
+                    @if (meta.sale; as sale) {
+                      <ng-container
+                        [ngTemplateOutlet]="salePrice"
+                        [ngTemplateOutletContext]="{ $implicit: sale, raised: true }"
+                      />
+                    } @else if (meta.text) {
                       <span class="min-w-0 truncate" [class.text-accent-raised]="meta.accent">{{
                         meta.text
                       }}</span>
@@ -611,7 +643,12 @@
             <p
               class="num mt-0.5 flex items-center gap-1 text-[12px] leading-4 tracking-normal text-muted"
             >
-              @if (meta?.text) {
+              @if (meta?.sale; as sale) {
+                <ng-container
+                  [ngTemplateOutlet]="salePrice"
+                  [ngTemplateOutletContext]="{ $implicit: sale, raised: false }"
+                />
+              } @else if (meta?.text) {
                 <!-- Playing: the time played is on the cover. -->
                 <span [class.text-accent]="meta?.accent">{{ meta?.text }}</span>
               }
@@ -621,6 +658,22 @@
       </li>
     }
   </ul>
+</ng-template>
+
+<!-- A card's sale, with On sale on: how much off in the accent, then the price you'd pay (with the
+     PS Plus icon when it's the members' price). -->
+<ng-template #salePrice let-sale let-raised="raised">
+  <span
+    class="num shrink-0 font-semibold"
+    [class]="raised ? 'text-accent-raised' : 'text-accent'"
+    >{{ sale.discount }}</span
+  >
+  <span class="num min-w-0 truncate text-label">{{ sale.now }}</span>
+  <!-- At four a row there's no room for the PS Plus mark beside them. -->
+  @if (sale.plus && columns() !== '4') {
+    <app-ps-plus-icon [size]="12" />
+    <span class="sr-only">with PS Plus</span>
+  }
 </ng-template>
 
 <ng-template #eventGrid let-events let-dim="dim">
