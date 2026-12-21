@@ -332,7 +332,13 @@ describe('cardSale', () => {
       cents: 3000,
       percent: 50,
       plus: false,
+      until: null,
     });
+  });
+
+  it('says until when the sale runs, when the store gives an end', () => {
+    const ends = { ...offer(3000), endsAt: Date.UTC(2027, 0, 9, 12) };
+    expect(cardSale({ price: ends, plusPrice: null })?.until).toBe('Until 9 Jan');
   });
 
   it('keeps the store’s own label, and sorts by it', () => {

@@ -101,6 +101,26 @@ function byValue<T extends number | string>(
   };
 }
 
+/** The order button's state: off, flipped, or (Wishlist by release date only) nearest first. */
+export type OrderState = 'usual' | 'reversed' | 'nearest';
+
+/**
+ * The order button's next state on a tap: off → reversed → nearest first → off where nearest
+ * first applies (`nearest`: the Wishlist by release date), else just on and off. A nearest-first
+ * state kept from there counts as off anywhere else.
+ */
+export function nextOrder(state: OrderState, nearest: boolean): OrderState {
+  if (state === 'reversed') return nearest ? 'nearest' : 'usual';
+  if (state === 'nearest' && nearest) return 'usual';
+  return 'reversed';
+}
+
+/** What `compareBy` takes for a button state: nearest first only where it applies. */
+export function orderFor(state: OrderState, nearest: boolean): boolean | 'nearest' {
+  if (state === 'reversed') return true;
+  return state === 'nearest' && nearest ? 'nearest' : false;
+}
+
 /**
  * Each sort's usual order, or the opposite when `reversed`. Games missing the value (no date,
  * no rating, no playtime, no OpenCritic score) stay last either way.
@@ -113,21 +133,25 @@ function byValue<T extends number | string>(
  *   a sale in `sales` go last.
  * - On the Wishlist, release date means what's coming soonest: upcoming games nearest first, then
  *   games without a date, then ones already out (newest first). Reversed, that whole order flips.
+ *   `'nearest'`, the third order: closest to today first, already out first (newest first), then
+ *   upcoming games (soonest first), then games without a date.
  */
 export function compareBy(
   sort: Sort,
   tab: Status,
   today: string,
-  reversed = false,
+  reversed: boolean | 'nearest' = false,
   scores: Readonly<Record<string, number>> = {},
   sales: Readonly<Record<string, SaleValue>> = {},
 ): (a: TrackedGame, b: TrackedGame) => number {
-  const dir = reversed ? -1 : 1;
+  // Nearest first is the Wishlist's release order only; any other sort takes it as the usual one.
+  const flipped = reversed === true;
+  const dir = flipped ? -1 : 1;
   switch (sort) {
     case 'discount':
       return byValue((g) => sales[g.igdbId]?.percent, dir);
     case 'price':
-      return byValue((g) => sales[g.igdbId]?.cents, reversed ? 1 : -1);
+      return byValue((g) => sales[g.igdbId]?.cents, flipped ? 1 : -1);
     case 'critics':
       return byValue((g) => scores[g.igdbId], dir);
     case 'name':
@@ -143,9 +167,18 @@ export function compareBy(
     case 'hltb-completionist': {
       const key = HLTB_SORT_KEY[sort];
       const counts = (g: TrackedGame) => tab !== 'wishlist' || isReleased(g, today);
-      return byValue((g) => (counts(g) ? g.hltb?.[key] || null : null), reversed ? 1 : -1);
+      return byValue((g) => (counts(g) ? g.hltb?.[key] || null : null), flipped ? 1 : -1);
     }
     case 'release':
+      if (tab === 'wishlist' && reversed === 'nearest') {
+        const near = (g: TrackedGame) => (!g.releaseDate ? 2 : g.releaseDate < today ? 0 : 1);
+        return (a, b) =>
+          near(a) - near(b) ||
+          (near(a) === 0
+            ? b.releaseDate!.localeCompare(a.releaseDate!)
+            : (a.releaseDate ?? '').localeCompare(b.releaseDate ?? '')) ||
+          byName(a, b);
+      }
       if (tab === 'wishlist') {
         const rank = (g: TrackedGame) => (!g.releaseDate ? 1 : g.releaseDate >= today ? 0 : 2);
         return (a, b) =>

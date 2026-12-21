@@ -175,6 +175,8 @@ export interface CardSale {
   percent: number;
   /** The PS Plus price: what a member pays. */
   plus: boolean;
+  /** When the sale ends, "Until 9 Jan"; null when the store gives no end. */
+  until: string | null;
 }
 
 /**
@@ -195,7 +197,14 @@ export function cardSale(sale: SaleOffers | null | undefined, plus?: boolean): C
     cents: offer.final,
     percent: labelled ? Number(labelled[1]) : Math.round((1 - offer.final / offer.base) * 100),
     plus: offer === sale.plusPrice,
+    until: offer.endsAt ? `Until ${END.format(offer.endsAt)}` : null,
   };
+}
+
+/** A game for the On sale filter: its IGDB id and your edition pick. */
+export interface SaleGame {
+  id: number;
+  edition?: string | null;
 }
 
 /** The game's Greek PS Store price and history, from our server (which reads the store). */
@@ -215,16 +224,26 @@ export class PsPriceService {
    * The games on sale now among these (each with your edition pick), by IGDB id, from what our
    * server has stored. Games not on sale (or not on the PS Store) aren't in it.
    */
-  async sales(
-    games: readonly { id: number; edition?: string | null }[],
-  ): Promise<Record<string, SaleOffers>> {
+  sales(games: readonly SaleGame[], plus?: boolean): Promise<Record<string, SaleOffers>> {
+    return this.postSales({ sales: games, plus });
+  }
+
+  /**
+   * The same for one batch of up to 20 games, after our server has asked the store again about
+   * each whose price is over 10 minutes old: the Wishlist's sale check.
+   */
+  checkSales(games: readonly SaleGame[], plus?: boolean): Promise<Record<string, SaleOffers>> {
+    return this.postSales({ sales: games, check: true, plus });
+  }
+
+  private async postSales(body: object): Promise<Record<string, SaleOffers>> {
     const res = await fetch('/api/psn', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${await this.auth.idToken()}`,
       },
-      body: JSON.stringify({ sales: games }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`PS Store sales request failed (${res.status})`);
     return ((await res.json()) as { sales: Record<string, SaleOffers> }).sales;

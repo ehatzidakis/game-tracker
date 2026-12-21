@@ -1,4 +1,5 @@
 // Server-side IGDB access with a cached Twitch app token.
+import { retryTooMany } from './retry-too-many.js';
 
 // Kept between calls while the function stays warm. Twitch tokens last about 60 days.
 let cachedToken: { value: string; expiresAt: number } | null = null;
@@ -31,12 +32,15 @@ async function post(endpoint: string, query: string): Promise<Response> {
   });
 }
 
-/** Sends an Apicalypse query. Retries once with a fresh token if Twitch revoked the old one. */
+/**
+ * Sends an Apicalypse query. Retries once with a fresh token if Twitch revoked the old one, and
+ * once after a short wait when over IGDB's 4 requests a second.
+ */
 export async function igdbRequest(endpoint: string, query: string): Promise<Response> {
-  let res = await post(endpoint, query);
+  let res = await retryTooMany(() => post(endpoint, query));
   if (res.status === 401) {
     cachedToken = null;
-    res = await post(endpoint, query);
+    res = await retryTooMany(() => post(endpoint, query));
   }
   return res;
 }

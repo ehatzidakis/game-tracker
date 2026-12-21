@@ -110,15 +110,18 @@ const hasPrice = (record: PsPriceRecord) => Object.values(record.editions).some(
 /**
  * Checked 20 hours ago or more (2 hours when the page showed no price); with no concept, or a DLC
  * whose add-on wasn't found, looked up 7 days ago or more. After a failed check, never before its
- * `retryAt`.
+ * `retryAt`. `maxAge` shortens the age of a known price (the Wishlist's sale check), never the
+ * concept search's wait or a failed check's.
  */
-export function isPriceStale(record: PsPriceRecord, now: number): boolean {
+export function isPriceStale(record: PsPriceRecord, now: number, maxAge = Infinity): boolean {
   if (record.retryAt !== undefined && now < record.retryAt) return false;
   if (record.addOnOf !== null && record.addOnId === null) {
     return now - record.lookedUpAt >= CONCEPT_RETRY_MS;
   }
   if (!record.conceptId) return now - record.lookedUpAt >= CONCEPT_RETRY_MS;
-  return now - record.checkedAt >= (hasPrice(record) ? PRICE_STALE_MS : EMPTY_STALE_MS);
+  return (
+    now - record.checkedAt >= Math.min(maxAge, hasPrice(record) ? PRICE_STALE_MS : EMPTY_STALE_MS)
+  );
 }
 
 /** Whether a stored document has the per-edition shape (older ones are read as missing). */
@@ -180,19 +183,66 @@ export function isOnSale(offer: StoreOffer | null | undefined, now: number): off
 }
 
 /**
- * A game's sale for the Library: the edition you see (your pick, else the default) when what
- * everyone pays or the PS Plus price is on sale now; null otherwise (free, not sold, full price, or
- * a sale whose end has passed since the last check). An offer that isn't on sale comes back null.
+ * How much off you'd get on an edition now, in percent: the PS Plus price for members (and
+ * accounts not known to lack PS Plus) when it's on sale, else what everyone pays; the store's own
+ * label, worked out when it has no number. Null when it isn't on sale for you.
+ */
+export function saleOff(
+  current: StorePrice | null | undefined,
+  now: number,
+  plus?: boolean,
+): number | null {
+  if (!current || current.free) return null;
+  const offer =
+    (plus !== false && isOnSale(current.plusPrice, now) && current.plusPrice) ||
+    (isOnSale(current.price, now) && current.price) ||
+    null;
+  if (!offer || offer.base <= 0) return null;
+  const labelled = /(\d+)\s*%/.exec(offer.discount ?? '');
+  return labelled ? Number(labelled[1]) : Math.round((1 - offer.final / offer.base) * 100);
+}
+
+/**
+ * While any edition is on sale for you, the one with the biggest sale (yours, or the default, when
+ * it's as big as any; else the first in the store's order); null when none is. Your pick isn't
+ * changed: once the sale ends, the shown edition is your pick again.
+ */
+export function saleEdition<T extends { productId: string; current: StorePrice | null }>(
+  editions: T[],
+  defaultProductId: string | null,
+  pick: string | null | undefined,
+  now: number,
+  plus?: boolean,
+): T | null {
+  const yours = chooseEdition(editions, defaultProductId, pick);
+  let best: T | null = null;
+  let bestOff = 0;
+  for (const edition of editions) {
+    const off = saleOff(edition.current, now, plus);
+    if (off === null) continue;
+    if (!best || off > bestOff || (off === bestOff && edition === yours)) {
+      best = edition;
+      bestOff = off;
+    }
+  }
+  return best;
+}
+
+/**
+ * A game's sale for the Library: the edition with the biggest sale for you (see `saleEdition`),
+ * its offers that are on sale now (an offer that isn't comes back null); null when no edition is on
+ * sale (free, not sold, full price, or a sale whose end has passed since the last check).
  */
 export function saleOf(
   record: PsPriceRecord,
   pick: string | null | undefined,
   now: number,
+  plus?: boolean,
 ): SaleOffers | null {
   const inOrder = record.order.map((id) => record.editions[id]).filter(Boolean);
-  const current = chooseEdition(inOrder, record.defaultProductId, pick)?.current;
-  if (!current || current.free) return null;
+  const current = saleEdition(inOrder, record.defaultProductId, pick, now, plus)?.current;
+  if (!current) return null;
   const price = isOnSale(current.price, now) ? current.price : null;
-  const plusPrice = isOnSale(current.plusPrice, now) ? current.plusPrice : null;
+  const plusPrice = plus !== false && isOnSale(current.plusPrice, now) ? current.plusPrice : null;
   return price || plusPrice ? { price, plusPrice } : null;
 }
