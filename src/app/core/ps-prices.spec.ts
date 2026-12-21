@@ -801,9 +801,24 @@ describe('saleOf', () => {
     expect(saleOf(record(running), null, now)?.price?.final).toBe(2999);
   });
 
-  it('follows your edition pick', () => {
+  it('shows the edition with the biggest sale while yours isn’t on sale', () => {
     const r = record(price(5999, null, 'STD'), price(3999, null, 'DLX'));
-    expect(saleOf(r, null, now)).toBeNull();
-    expect(saleOf(r, 'DLX', now)?.price?.final).toBe(3999);
+    expect(saleOf(r, 'STD', now)?.price?.final).toBe(3999);
+    expect(saleOf(r, null, now)?.price?.final).toBe(3999);
+  });
+
+  it('keeps your edition when its sale is as big as any', () => {
+    const r = record(price(2999, null, 'STD'), price(2999, null, 'DLX'));
+    expect(saleOf(r, 'DLX', now)?.price).toEqual(offer(2999));
+    const bigger = record(price(2999, null, 'STD'), price(4499, null, 'DLX'));
+    expect(saleOf(bigger, 'DLX', now)?.price?.final).toBe(2999);
+  });
+
+  it('counts a PS Plus-only sale for members, not for those without PS Plus', () => {
+    // STD: -60% with PS Plus only; DLX: -33% for everyone.
+    const r = record(price(5999, 2399, 'STD'), price(3999, null, 'DLX'));
+    expect(saleOf(r, 'DLX', now)?.plusPrice?.final).toBe(2399);
+    expect(saleOf(r, 'DLX', now, true)?.plusPrice?.final).toBe(2399);
+    expect(saleOf(r, 'STD', now, false)).toEqual({ price: offer(3999), plusPrice: null });
   });
 });

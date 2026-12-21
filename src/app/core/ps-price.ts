@@ -224,16 +224,16 @@ export class PsPriceService {
    * The games on sale now among these (each with your edition pick), by IGDB id, from what our
    * server has stored. Games not on sale (or not on the PS Store) aren't in it.
    */
-  sales(games: readonly SaleGame[]): Promise<Record<string, SaleOffers>> {
-    return this.postSales({ sales: games });
+  sales(games: readonly SaleGame[], plus?: boolean): Promise<Record<string, SaleOffers>> {
+    return this.postSales({ sales: games, plus });
   }
 
   /**
    * The same for one batch of up to 20 games, after our server has asked the store again about
    * each whose price is over 10 minutes old: the Wishlist's sale check.
    */
-  checkSales(games: readonly SaleGame[]): Promise<Record<string, SaleOffers>> {
-    return this.postSales({ sales: games, check: true });
+  checkSales(games: readonly SaleGame[], plus?: boolean): Promise<Record<string, SaleOffers>> {
+    return this.postSales({ sales: games, check: true, plus });
   }
 
   private async postSales(body: object): Promise<Record<string, SaleOffers>> {

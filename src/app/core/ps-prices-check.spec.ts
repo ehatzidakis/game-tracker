@@ -58,6 +58,26 @@ const docs = (...records: PsPriceRecord[]) =>
   Object.fromEntries(records.map((r) => [`psPrices/${r.igdbId}`, r]));
 
 describe('checkedSales', () => {
+  it('leaves out a PS Plus-only sale for someone without PS Plus', async () => {
+    const plusOnly: StorePrice = {
+      ...price(5999),
+      plusPrice: { base: 5999, final: 2999, discount: null, endsAt: null },
+    };
+    const r = recordPrice(
+      null,
+      1,
+      { conceptId: '1', defaultProductId: 'P', editions: [plusOnly] },
+      '1',
+      'igdb',
+      now - MINUTE,
+    );
+    const { db } = fakeDb(docs(r));
+    expect(await checkedSales(db, [{ id: 1 }], now, { plus: false })).toEqual({});
+    expect((await checkedSales(db, [{ id: 1 }], now, { plus: true }))['1']?.plusPrice?.final).toBe(
+      2999,
+    );
+  });
+
   it('refreshes a price older than 10 minutes and answers from the new record', async () => {
     const { db } = fakeDb(docs(stored(1, 5999, now - 11 * MINUTE)));
     const refresh = vi.fn(async (_db: Firestore, id: number) => stored(id, 2999, now));

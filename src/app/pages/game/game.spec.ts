@@ -929,7 +929,10 @@ describe('GamePage', () => {
       };
 
       it('shows the editions in the price panel and marks yours', async () => {
-        const r = await withPrice(many(), tracked({ psEdition: 'B' }));
+        // No edition on sale: A without its PS Plus price.
+        const view = many();
+        view.editions[0] = edition('A', 'Test Game PS4 & PS5', 5999);
+        const r = await withPrice(view, tracked({ psEdition: 'B' }));
         const panel = open(r);
         const rows = radios(panel);
         expect(rows.length).toBe(2);
@@ -948,6 +951,32 @@ describe('GamePage', () => {
         const group = panel.querySelector('[role="radiogroup"]');
         expect(group?.classList).toContain('border-b');
         expect(group?.classList).toContain('border-sep');
+      });
+
+      it('shows the edition on sale while yours isn’t, without changing your pick', async () => {
+        // A is -35% with PS Plus; your pick, B, is at full price.
+        const r = await withPrice(many(), tracked({ psEdition: 'B' }));
+        expect(pill(r.el)!.textContent).toContain('€38.99');
+        const rows = radios(open(r));
+        expect(rows.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+        expect(r.edits).toEqual([]);
+      });
+
+      it('keeps your pick for someone without PS Plus when the sale is PS Plus only', async () => {
+        const r = await withPrice(many(), tracked({ psEdition: 'B' }));
+        r.settings.set({
+          ...DEFAULT_SETTINGS,
+          psn: { onlineId: 'T', accountId: '1', games: true, trophies: true, plus: false },
+        } as typeof DEFAULT_SETTINGS);
+        r.fixture.detectChanges();
+        expect(pill(r.el)!.textContent).toContain('€79.99');
+      });
+
+      it('an edition you tap still wins over the one on sale', async () => {
+        const r = await withPrice(many(), tracked({ psEdition: 'B' }));
+        tapB(r);
+        expect(pill(r.el)!.textContent).toContain('€79.99');
+        expect(r.edits).toContainEqual({ psEdition: 'B' });
       });
 
       it('tapping an edition on a library game saves it and switches the header price', async () => {

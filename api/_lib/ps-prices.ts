@@ -346,6 +346,7 @@ export async function storedSales(
   db: Firestore,
   games: readonly { id: number; edition?: string | null }[],
   now = Date.now(),
+  plus?: boolean,
 ): Promise<Record<string, SaleOffers>> {
   const sales: Record<string, SaleOffers> = {};
   const pick = new Map(games.map((g) => [g.id, g.edition ?? null]));
@@ -354,7 +355,7 @@ export async function storedSales(
     for (const snap of await db.getAll(...refs.slice(i, i + 300))) {
       const data = snap.exists ? snap.data() : null;
       if (!isPriceRecord(data)) continue;
-      const sale = saleOf(data, pick.get(Number(snap.id)), now);
+      const sale = saleOf(data, pick.get(Number(snap.id)), now, plus);
       if (sale) sales[snap.id] = sale;
     }
   }
@@ -380,7 +381,8 @@ export async function checkedSales(
   {
     refresh = refreshPrice,
     clock = Date.now,
-  }: { refresh?: typeof refreshPrice; clock?: () => number } = {},
+    plus,
+  }: { refresh?: typeof refreshPrice; clock?: () => number; plus?: boolean } = {},
 ): Promise<Record<string, SaleOffers>> {
   const startedAt = clock();
   const pick = new Map(games.map((g) => [g.id, g.edition ?? null]));
@@ -418,7 +420,7 @@ export async function checkedSales(
 
   const sales: Record<string, SaleOffers> = {};
   for (const [id, record] of records) {
-    const sale = record ? saleOf(record, pick.get(id), now) : null;
+    const sale = record ? saleOf(record, pick.get(id), now, plus) : null;
     if (sale) sales[id] = sale;
   }
   return sales;

@@ -467,8 +467,10 @@ export class LibraryPage {
       this.saleGames()
         .map((g) => (g.edition ? `${g.id}:${g.edition}` : g.id))
         .join(','),
+      // Which edition's sale is biggest depends on PS Plus.
+      this.library.settings().psn?.plus ?? null,
     ],
-    queryFn: () => this.psPrices.sales(this.saleGames()),
+    queryFn: () => this.psPrices.sales(this.saleGames(), this.library.settings().psn?.plus),
     enabled: this.saleActive() && this.saleGames().length > 0,
     staleTime: 30 * 60_000,
     retry: false,
@@ -510,7 +512,7 @@ export class LibraryPage {
     this.checking.set({ done: 0, total: games.length });
     void runSaleCheck(
       games,
-      (batch) => this.psPrices.checkSales(batch),
+      (batch) => this.psPrices.checkSales(batch, this.library.settings().psn?.plus),
       (batch, sales) => {
         if (sales) {
           const next = new Map(this.checked());

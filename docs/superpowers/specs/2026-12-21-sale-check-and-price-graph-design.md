@@ -53,6 +53,15 @@ The owner picked A: sales rarely change day to day.
   touched) so nothing moves. A PS Plus price shows only where the store gave one (e.g. members'
   early access to a sale), never as a standing price.
 
+## Editions on sale (added 2026-12-21)
+
+- When an edition you didn't pick is on sale, the game counts as on sale and shows the edition with
+  the biggest sale you'd get (PS Plus prices for members; a PS Plus-only sale doesn't count without
+  PS Plus). Your pick, or the default, stays shown when its sale is as big as any.
+- Only while the sale runs: your saved pick isn't changed, and is shown again once the sale ends.
+- Game page: the header price and the marked edition follow the sale edition; an edition you tap
+  still wins (and is saved, as before). Price alerts stay on your own edition.
+
 ## Left to the builder
 
 - Concurrency of store checks within a batch, and the request's time limit.
