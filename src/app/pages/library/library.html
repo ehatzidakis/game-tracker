@@ -241,6 +241,12 @@
           <svg lucideGrid3x3 [size]="17" [strokeWidth]="2.25"></svg>
         </button>
       </div>
+      @if (saleActive() && checking(); as progress) {
+        <!-- The sale check under way: the store is asked again, 20 games at a time. -->
+        <p class="num mt-1 text-right text-[13px] leading-4.5 text-muted" aria-live="polite">
+          Checking prices · {{ progress.done }} of {{ progress.total }}
+        </p>
+      }
     }
   }
 </div>

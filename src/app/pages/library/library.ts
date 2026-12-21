@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { injectQuery } from '@tanstack/angular-query-experimental';
+import { injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
 import {
   LucideArrowUpDown,
   LucideBadgePercent,
@@ -42,6 +42,7 @@ import { LibraryService } from '../../core/library.service';
 import { NamesService } from '../../core/names';
 import { OpenCriticService } from '../../core/opencritic';
 import { cardSale, type CardSale, PsPriceService } from '../../core/ps-price';
+import { checkOrder, runSaleCheck, withChecked } from '../../core/sale-check';
 import type { SaleOffers } from '../../../../api/_lib/ps-price-record.js';
 import { remember, remembered } from '../../core/remembered';
 import { Cover } from '../../shared/cover';
@@ -233,6 +234,7 @@ export class LibraryPage {
   protected readonly names = inject(NamesService);
   private readonly openCritic = inject(OpenCriticService);
   private readonly psPrices = inject(PsPriceService);
+  private readonly queryClient = inject(QueryClient);
   /** In your order (Settings → Library → Tab order). */
   protected readonly tabs = computed(() =>
     tabOrder(this.library.settings().libraryTabs).map((key) => ({ key, label: tabLabel(key) })),
@@ -476,13 +478,62 @@ export class LibraryPage {
   protected readonly salesPending = computed(
     () => this.saleActive() && this.saleGames().length > 0 && this.salesQuery.isPending(),
   );
-  protected readonly salesFailed = computed(() => this.saleActive() && this.salesQuery.isError());
+  /** Neither the stored sales nor the sale check could be read. */
+  protected readonly salesFailed = computed(
+    () => this.saleActive() && this.salesQuery.isError() && this.checked().size === 0,
+  );
+  /** The sale check's answers so far (null: not on sale), laid over the stored sales. */
+  private readonly checked = signal<ReadonlyMap<number, SaleOffers | null>>(new Map());
+  /** The sale check under way: games asked of the store so far, out of how many. */
+  protected readonly checking = signal<{ done: number; total: number } | null>(null);
+  /**
+   * The sale check: once On sale is on and the stored sales have answered, asks the store again
+   * about the tab's games, 20 at a time (the cards on screen first), each batch correcting its
+   * cards. Turning On sale off, changing tab or leaving stops it.
+   */
+  private readonly saleCheck = effect((onCleanup) => {
+    if (!this.saleActive() || this.salesQuery.isPending()) return;
+    const games = untracked(() =>
+      checkOrder(
+        this.shown().map((g) => g.igdbId),
+        this.saleGames(),
+      ),
+    );
+    if (!games.length) return;
+    const abort = new AbortController();
+    onCleanup(() => {
+      abort.abort();
+      this.checking.set(null);
+    });
+    this.checked.set(new Map());
+    this.checking.set({ done: 0, total: games.length });
+    void runSaleCheck(
+      games,
+      (batch) => this.psPrices.checkSales(batch),
+      (batch, sales) => {
+        if (sales) {
+          const next = new Map(this.checked());
+          for (const g of batch) next.set(g.id, sales[g.id] ?? null);
+          this.checked.set(next);
+        }
+        const done = (this.checking()?.done ?? 0) + batch.length;
+        this.checking.set(done < games.length ? { done, total: games.length } : null);
+      },
+      abort.signal,
+    ).then(() => {
+      if (abort.signal.aborted) return;
+      // Game pages and the next visit show what the check found.
+      void this.queryClient.invalidateQueries({ queryKey: ['ps-price'] });
+      void this.queryClient.invalidateQueries({ queryKey: ['ps-sales'] });
+    });
+  });
   /** Each game on sale for you (PS Plus prices for members), by IGDB id. */
   private readonly sales = computed<Record<string, CardSale>>(() => {
     const out: Record<string, CardSale> = {};
     const plus = this.library.settings().psn?.plus;
-    for (const [id, offers] of Object.entries(this.salesQuery.data() ?? {})) {
-      const sale = cardSale(offers, plus);
+    const offers = withChecked(this.salesQuery.data() ?? {}, this.checked());
+    for (const [id, offer] of Object.entries(offers)) {
+      const sale = cardSale(offer, plus);
       if (sale) out[id] = sale;
     }
     return out;
@@ -529,7 +580,7 @@ export class LibraryPage {
 
   protected readonly emptyTitle = computed(() => {
     if (this.saleActive()) {
-      if (this.salesPending()) return 'Looking for sales…';
+      if (this.salesPending() || this.checking()) return 'Looking for sales…';
       return this.salesFailed() ? 'Couldn’t check the prices' : 'Nothing on sale here';
     }
     const copy = this.copyActive();
@@ -543,7 +594,7 @@ export class LibraryPage {
   });
   protected readonly emptyText = computed(() => {
     if (this.saleActive()) {
-      if (this.salesPending()) return '';
+      if (this.salesPending() || this.checking()) return '';
       return this.salesFailed()
         ? 'Try again in a moment. The same button switches back to all.'
         : 'PlayStation Store sales on these games show here. The same button switches back to all.';
