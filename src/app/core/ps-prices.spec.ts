@@ -342,6 +342,23 @@ describe('isPriceStale', () => {
     expect(isPriceStale(waiting, now)).toBe(false);
   });
 
+  it('is stale after maxAge when that is shorter', () => {
+    const tenMinutes = 10 * 60_000;
+    expect(isPriceStale({ ...withConcept, checkedAt: now - 11 * 60_000 }, now, tenMinutes)).toBe(
+      true,
+    );
+    expect(isPriceStale({ ...withConcept, checkedAt: now - 9 * 60_000 }, now, tenMinutes)).toBe(
+      false,
+    );
+  });
+
+  it('keeps the concept wait and retryAt whatever maxAge says', () => {
+    const none = recordPrice(null, 1, null, null, null, now - DAY);
+    expect(isPriceStale(none, now, 10 * 60_000)).toBe(false);
+    const waiting = { ...withConcept, checkedAt: now - HOUR, retryAt: now + HOUR };
+    expect(isPriceStale(waiting, now, 10 * 60_000)).toBe(false);
+  });
+
   it('keeps the usual rechecks for an add-on that was found', () => {
     const found = recordPrice(null, 1, one(999, null), '10011556', 'igdb', now, 'EP1-X', 9);
     expect(

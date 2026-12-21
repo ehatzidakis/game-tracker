@@ -361,6 +361,69 @@ export async function storedSales(
   return sales;
 }
 
+/** The Wishlist's sale check asks the store again for a price older than this. */
+export const CHECK_FRESH_MS = 10 * 60_000;
+/** Store checks a sale check runs at once. */
+const CHECK_AT_ONCE = 5;
+/** A sale check starts no new store check after this long, and answers from what's stored. */
+const CHECK_BUDGET_MS = 20_000;
+
+/**
+ * Like `storedSales`, but first asks the store again for each game whose price is older than 10
+ * minutes (a few at once, none started after 20 seconds). A check that fails keeps the stored
+ * record, not tried again for an hour; a game with nothing stored is then left out.
+ */
+export async function checkedSales(
+  db: Firestore,
+  games: readonly { id: number; edition?: string | null }[],
+  now = Date.now(),
+  {
+    refresh = refreshPrice,
+    clock = Date.now,
+  }: { refresh?: typeof refreshPrice; clock?: () => number } = {},
+): Promise<Record<string, SaleOffers>> {
+  const startedAt = clock();
+  const pick = new Map(games.map((g) => [g.id, g.edition ?? null]));
+  const ids = [...pick.keys()];
+  const records = new Map<number, PsPriceRecord | null>();
+  if (ids.length) {
+    for (const snap of await db.getAll(...ids.map((id) => priceRef(db, id)))) {
+      const data = snap.exists ? snap.data() : null;
+      records.set(Number(snap.id), isPriceRecord(data) ? data : null);
+    }
+  }
+  const due = ids.filter((id) => {
+    const stored = records.get(id) ?? null;
+    return !stored || isPriceStale(stored, now, CHECK_FRESH_MS);
+  });
+  let next = 0;
+  const worker = async () => {
+    while (next < due.length && clock() - startedAt < CHECK_BUDGET_MS) {
+      const id = due[next++];
+      const stored = records.get(id) ?? null;
+      try {
+        records.set(id, await refresh(db, id, stored, now));
+      } catch (error) {
+        console.error(`PS price check for ${id} failed`, error);
+        if (!stored) continue;
+        const retried = { ...stored, retryAt: now + RETRY_AFTER_FAILURE_MS };
+        records.set(id, retried);
+        await priceRef(db, id)
+          .set(retried)
+          .catch((saveError: unknown) => console.error(saveError));
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: CHECK_AT_ONCE }, worker));
+
+  const sales: Record<string, SaleOffers> = {};
+  for (const [id, record] of records) {
+    const sale = record ? saleOf(record, pick.get(id), now) : null;
+    if (sale) sales[id] = sale;
+  }
+  return sales;
+}
+
 /**
  * The stored record, refreshed first when it's due. When the refresh fails the stored one is
  * returned as it was (logged), with `retryAt` an hour on so a broken lookup isn't retried on every

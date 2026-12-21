@@ -1,0 +1,140 @@
+import type { Firestore } from 'firebase-admin/firestore';
+import type { PsPriceRecord } from '../../../api/_lib/models.js';
+import { recordPrice } from '../../../api/_lib/ps-price-record.js';
+import { checkedSales } from '../../../api/_lib/ps-prices.js';
+import type { StorePrice } from '../../../api/_lib/ps-store.js';
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const now = Date.parse('2026-12-21T12:00:00Z');
+
+/** Just enough of Firestore (admin) for psPrices reads and writes. */
+function fakeDb(docs: Record<string, object>) {
+  const data = new Map(Object.entries(docs).map(([path, value]) => [path, structuredClone(value)]));
+  const snap = (path: string) => {
+    const value = data.get(path);
+    return {
+      id: path.split('/').pop()!,
+      exists: value !== undefined,
+      data: () => (value === undefined ? undefined : structuredClone(value)),
+    };
+  };
+  const docRef = (path: string) => ({
+    id: path.split('/').pop(),
+    path,
+    get: async () => snap(path),
+    set: async (value: object) => {
+      data.set(path, structuredClone(value));
+    },
+  });
+  const db = {
+    collection: (name: string) => ({ doc: (id: string) => docRef(`${name}/${id}`) }),
+    getAll: async (...refs: { path: string }[]) => refs.map((r) => snap(r.path)),
+  };
+  return { db: db as unknown as Firestore, data };
+}
+
+const price = (final: number, base = 5999): StorePrice => ({
+  conceptId: '1',
+  productId: 'P',
+  edition: 'Game',
+  free: false,
+  price: { base, final, discount: null, endsAt: null },
+  plusPrice: null,
+  launch: null,
+  lowest30: null,
+});
+/** A record for one edition at `final`, checked at `checkedAt`. */
+const stored = (id: number, final: number, checkedAt: number): PsPriceRecord =>
+  recordPrice(
+    null,
+    id,
+    { conceptId: '1', defaultProductId: 'P', editions: [price(final)] },
+    '1',
+    'igdb',
+    checkedAt,
+  );
+const docs = (...records: PsPriceRecord[]) =>
+  Object.fromEntries(records.map((r) => [`psPrices/${r.igdbId}`, r]));
+
+describe('checkedSales', () => {
+  it('refreshes a price older than 10 minutes and answers from the new record', async () => {
+    const { db } = fakeDb(docs(stored(1, 5999, now - 11 * MINUTE)));
+    const refresh = vi.fn(async (_db: Firestore, id: number) => stored(id, 2999, now));
+    const sales = await checkedSales(db, [{ id: 1 }], now, { refresh });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(sales['1']?.price?.final).toBe(2999);
+  });
+
+  it('leaves a price checked in the last 10 minutes alone', async () => {
+    const { db } = fakeDb(docs(stored(1, 2999, now - 5 * MINUTE)));
+    const refresh = vi.fn();
+    const sales = await checkedSales(db, [{ id: 1 }], now, { refresh });
+    expect(refresh).not.toHaveBeenCalled();
+    expect(sales['1']?.price?.final).toBe(2999);
+  });
+
+  it('keeps the stored sale and waits an hour when the store fails', async () => {
+    const { db, data } = fakeDb(docs(stored(1, 2999, now - HOUR)));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const refresh = vi.fn(async () => {
+      throw new Error('store down');
+    });
+    const sales = await checkedSales(db, [{ id: 1 }], now, { refresh });
+    expect(sales['1']?.price?.final).toBe(2999);
+    expect((data.get('psPrices/1') as PsPriceRecord).retryAt).toBe(now + HOUR);
+  });
+
+  it('skips a game with nothing stored when the check fails', async () => {
+    const { db } = fakeDb({});
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const refresh = vi.fn(async () => {
+      throw new Error('store down');
+    });
+    await expect(checkedSales(db, [{ id: 7 }], now, { refresh })).resolves.toEqual({});
+  });
+
+  it('checks at most 5 at once', async () => {
+    const ids = Array.from({ length: 12 }, (_, i) => i + 1);
+    const { db } = fakeDb(docs(...ids.map((id) => stored(id, 5999, now - HOUR))));
+    let running = 0;
+    let most = 0;
+    const refresh = vi.fn(async (_db: Firestore, id: number) => {
+      running++;
+      most = Math.max(most, running);
+      await new Promise((r) => setTimeout(r, 1));
+      running--;
+      return stored(id, 5999, now);
+    });
+    await checkedSales(
+      db,
+      ids.map((id) => ({ id })),
+      now,
+      { refresh },
+    );
+    expect(refresh).toHaveBeenCalledTimes(12);
+    expect(most).toBeLessThanOrEqual(5);
+  });
+
+  it('stops starting checks after 20 seconds and answers from what is stored', async () => {
+    const ids = Array.from({ length: 8 }, (_, i) => i + 1);
+    const { db } = fakeDb(docs(...ids.map((id) => stored(id, 2999, now - HOUR))));
+    let time = 0;
+    const clock = () => time;
+    const refresh = vi.fn(async (_db: Firestore, id: number) => {
+      await Promise.resolve();
+      time += 21_000;
+      return stored(id, 1999, now);
+    });
+    const sales = await checkedSales(
+      db,
+      ids.map((id) => ({ id })),
+      now,
+      { refresh, clock },
+    );
+    // The first wave of 5 had started; none after the budget ran out.
+    expect(refresh).toHaveBeenCalledTimes(5);
+    expect(sales['1']?.price?.final).toBe(1999);
+    expect(sales['8']?.price?.final).toBe(2999);
+  });
+});

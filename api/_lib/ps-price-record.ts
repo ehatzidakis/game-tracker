@@ -110,15 +110,18 @@ const hasPrice = (record: PsPriceRecord) => Object.values(record.editions).some(
 /**
  * Checked 20 hours ago or more (2 hours when the page showed no price); with no concept, or a DLC
  * whose add-on wasn't found, looked up 7 days ago or more. After a failed check, never before its
- * `retryAt`.
+ * `retryAt`. `maxAge` shortens the age of a known price (the Wishlist's sale check), never the
+ * concept search's wait or a failed check's.
  */
-export function isPriceStale(record: PsPriceRecord, now: number): boolean {
+export function isPriceStale(record: PsPriceRecord, now: number, maxAge = Infinity): boolean {
   if (record.retryAt !== undefined && now < record.retryAt) return false;
   if (record.addOnOf !== null && record.addOnId === null) {
     return now - record.lookedUpAt >= CONCEPT_RETRY_MS;
   }
   if (!record.conceptId) return now - record.lookedUpAt >= CONCEPT_RETRY_MS;
-  return now - record.checkedAt >= (hasPrice(record) ? PRICE_STALE_MS : EMPTY_STALE_MS);
+  return (
+    now - record.checkedAt >= Math.min(maxAge, hasPrice(record) ? PRICE_STALE_MS : EMPTY_STALE_MS)
+  );
 }
 
 /** Whether a stored document has the per-edition shape (older ones are read as missing). */
