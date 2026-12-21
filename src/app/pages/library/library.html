@@ -121,20 +121,26 @@
             }
           </select>
         </label>
-        <!-- Flips the order: oldest first, lowest rating first, Z–A, … -->
+        <!-- Flips the order: oldest first, lowest rating first, Z–A, … On the Wishlist by release
+             date a third tap gives nearest today first (already out, newest first; then what's
+             coming, soonest first; then no date), with its own icon. -->
         <button
           type="button"
           class="grid size-8 shrink-0 place-items-center rounded-full"
           [class]="
-            reversed()
+            reversed() || nearest()
               ? 'bg-accent-fill text-white active:brightness-90'
               : 'bg-group text-accent active:bg-pressed'
           "
-          aria-label="Reverse order"
-          [attr.aria-pressed]="reversed()"
+          [attr.aria-label]="nearest() ? 'Order: closest to today first' : 'Reverse order'"
+          [attr.aria-pressed]="reversed() || nearest()"
           (click)="toggleReversed()"
         >
-          <svg lucideArrowUpDown [size]="17" [strokeWidth]="2.25"></svg>
+          @if (nearest()) {
+            <svg lucideArrowDownToLine [size]="17" [strokeWidth]="2.25"></svg>
+          } @else {
+            <svg lucideArrowUpDown [size]="17" [strokeWidth]="2.25"></svg>
+          }
         </button>
         @if (filter() === 'completed') {
           <!-- Only the Platinum games. -->

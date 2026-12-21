@@ -15,6 +15,8 @@ import {
   hltbHours,
   LIBRARY_TABS,
   matchesCopy,
+  nextOrder,
+  orderFor,
   searchLibrary,
   splitEvents,
   sortAvailable,
@@ -61,6 +63,50 @@ describe('library sorting', () => {
       'Recent',
       'Old',
     ]);
+  });
+
+  it('puts the Wishlist nearest today first: already out newest first, then soonest, then no date', () => {
+    expect(names([...games].sort(compareBy('release', 'wishlist', today, 'nearest')))).toEqual([
+      'Recent',
+      'Old',
+      'Soon',
+      'Later',
+      'TBA',
+    ]);
+    const sorted = [...games].sort(compareBy('release', 'wishlist', today, 'nearest'));
+    expect(
+      groupByYear('wishlist', 'release', sorted, today)!.map((g) => [g.title, names(g.games)]),
+    ).toEqual([
+      ['2 already out', ['Recent', 'Old']],
+      ['1 in 2026', ['Soon']],
+      ['1 in 2027', ['Later']],
+      ['1 without a date', ['TBA']],
+    ]);
+  });
+
+  it('takes the nearest-first order as the usual one for any other sort', () => {
+    const rated = [game('A', { rating: 3 }), game('B', { rating: 5 })];
+    expect(names(rated.sort(compareBy('rating', 'wishlist', today, 'nearest')))).toEqual([
+      'B',
+      'A',
+    ]);
+  });
+
+  it('cycles the order button off, reversed, nearest first, where nearest first applies', () => {
+    expect(nextOrder('usual', true)).toBe('reversed');
+    expect(nextOrder('reversed', true)).toBe('nearest');
+    expect(nextOrder('nearest', true)).toBe('usual');
+    // Any other tab or sort: just on and off.
+    expect(nextOrder('reversed', false)).toBe('usual');
+    // A nearest-first order kept from the Wishlist's release sort counts as off elsewhere.
+    expect(nextOrder('nearest', false)).toBe('reversed');
+  });
+
+  it('turns the button state into what the sort takes', () => {
+    expect(orderFor('usual', true)).toBe(false);
+    expect(orderFor('reversed', true)).toBe(true);
+    expect(orderFor('nearest', true)).toBe('nearest');
+    expect(orderFor('nearest', false)).toBe(false);
   });
 
   it('groups completed games by year, latest first', () => {

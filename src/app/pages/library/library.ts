@@ -3,6 +3,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
 import {
+  LucideArrowDownToLine,
   LucideArrowUpDown,
   LucideBadgePercent,
   LucideChevronDown,
@@ -60,6 +61,9 @@ import {
   type EventSort,
   browseOrder,
   compareBy,
+  nextOrder,
+  orderFor,
+  type OrderState,
   COPY_TABS,
   matchesCopy,
   type CopyFilter,
@@ -206,6 +210,7 @@ const EMPTY: Record<Status, { title: string; text: string }> = {
     PsPlusIcon,
     SearchField,
     SearchButton,
+    LucideArrowDownToLine,
     LucideArrowUpDown,
     LucideBadgePercent,
     LucideChevronDown,
@@ -389,15 +394,27 @@ export class LibraryPage {
     );
     return s?.short ?? s?.label ?? '';
   });
-  /** Each tab remembers whether its order is flipped, too. */
-  private readonly reversedTabs = signal<ReadonlySet<Status>>(
-    new Set(
-      LIBRARY_TABS.filter(
-        (tab) => remembered(`${SORT_KEY}.${tab}.reversed`, '0', ['0', '1']) === '1',
-      ),
+  /**
+   * Each tab remembers its order button too: off, flipped, or (the Wishlist by release date)
+   * nearest today first. Kept as '0', '1' and '2'.
+   */
+  private readonly orderTabs = signal<ReadonlyMap<Status, OrderState>>(
+    new Map(
+      LIBRARY_TABS.map((tab) => {
+        const kept = remembered(`${SORT_KEY}.${tab}.reversed`, '0', ['0', '1', '2']);
+        return [tab, kept === '2' ? 'nearest' : kept === '1' ? 'reversed' : 'usual'];
+      }),
     ),
   );
-  protected readonly reversed = computed(() => this.reversedTabs().has(this.filter()));
+  /** Nearest first is an order of the Wishlist by release date only. */
+  private readonly nearestApplies = computed(
+    () => this.filter() === 'wishlist' && this.sort() === 'release',
+  );
+  private readonly orderState = computed(() => this.orderTabs().get(this.filter()) ?? 'usual');
+  /** What the sort takes: false, true (flipped) or 'nearest'. */
+  private readonly order = computed(() => orderFor(this.orderState(), this.nearestApplies()));
+  protected readonly reversed = computed(() => this.order() === true);
+  protected readonly nearest = computed(() => this.order() === 'nearest');
   /** Every game in the Library, DLC included. */
   private readonly listed = computed(() => this.library.games().filter(shownInLibrary));
 
@@ -554,14 +571,7 @@ export class LibraryPage {
       .filter((g) => matchesCopy(g, this.copyActive()))
       .filter((g) => !this.saleActive() || !!this.sales()[g.igdbId])
       .sort(
-        compareBy(
-          this.sort(),
-          this.filter(),
-          today(),
-          this.reversed(),
-          this.scores(),
-          this.sales(),
-        ),
+        compareBy(this.sort(), this.filter(), today(), this.order(), this.scores(), this.sales()),
       )
       // The games you're playing lead the Backlog.
       .sort((a, b) => Number(!!b.playing) - Number(!!a.playing)),
@@ -754,15 +764,14 @@ export class LibraryPage {
     remember(`${SORT_KEY}.${tab}`, sort);
   }
 
+  /** Off → flipped → (Wishlist by release date) nearest first → off. */
   protected toggleReversed(): void {
     const tab = this.filter();
-    const reversed = !this.reversed();
-    this.reversedTabs.update((tabs) => {
-      const next = new Set(tabs);
-      if (reversed) next.add(tab);
-      else next.delete(tab);
-      return next;
-    });
-    remember(`${SORT_KEY}.${tab}.reversed`, reversed ? '1' : '0');
+    const next = nextOrder(this.orderState(), this.nearestApplies());
+    this.orderTabs.update((tabs) => new Map(tabs).set(tab, next));
+    remember(
+      `${SORT_KEY}.${tab}.reversed`,
+      next === 'nearest' ? '2' : next === 'reversed' ? '1' : '0',
+    );
   }
 }
