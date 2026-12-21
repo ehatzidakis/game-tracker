@@ -204,6 +204,27 @@
             {{ line.text }}
           </p>
         }
+        @if (priceHistory().length) {
+          <!-- The history as rows or as a graph; the choice is kept on this device. -->
+          <div class="segmented mt-3" role="tablist" aria-label="Price history view">
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="priceView() === 'list'"
+              (click)="setPriceView('list')"
+            >
+              List
+            </button>
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="priceView() === 'graph'"
+              (click)="setPriceView('graph')"
+            >
+              Graph
+            </button>
+          </div>
+        }
         <dl class="num mt-2 divide-y divide-sep">
           @if (current.lowest30 !== null && saleLines().length) {
             <div class="flex justify-between gap-3 py-1.5 text-muted">
@@ -211,7 +232,7 @@
               <dd>{{ euros(current.lowest30) }}</dd>
             </div>
           }
-          @for (row of historyRows(); track row.key) {
+          @for (row of graphShown() ? [] : historyRows(); track row.key) {
             <div class="flex justify-between gap-3 py-1.5">
               <dt [class.text-muted]="row.key === 'launch'">{{ row.label }}</dt>
               <dd class="flex items-center gap-1.5">
@@ -233,6 +254,14 @@
             </div>
           }
         </dl>
+        @if (graphShown()) {
+          <app-price-graph
+            class="mt-2"
+            [history]="priceHistory()"
+            [launch]="current.launch"
+            [plus]="hasPlus()"
+          />
+        }
       }
     </section>
   }

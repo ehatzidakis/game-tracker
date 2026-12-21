@@ -75,6 +75,8 @@ import {
   PsPriceService,
   saleLines,
 } from '../../core/ps-price';
+import { remember, remembered } from '../../core/remembered';
+import { PriceGraph } from './price-graph';
 import type { OpenCriticScore } from '../../../../api/_lib/opencritic-match.js';
 import { PLAYSTATION } from '../../shared/event-icon';
 import { LibraryService } from '../../core/library.service';
@@ -124,6 +126,7 @@ interface Stat {
   selector: 'app-game',
   imports: [
     CardGrid,
+    PriceGraph,
     Cover,
     NgTemplateOutlet,
     RouterLink,
@@ -927,6 +930,16 @@ export class GamePage {
   protected readonly saleLines = computed(() => saleLines(this.shownEdition()));
   protected readonly historyRows = computed(() => historyRows(this.shownEdition()));
   protected readonly priceCurrent = computed(() => this.shownEdition()?.current ?? null);
+  protected readonly priceHistory = computed(() => this.shownEdition()?.history ?? []);
+  /** The price history as a list or a graph; the last choice is kept on this device. */
+  protected readonly priceView = signal(remembered('price-view', 'list', ['list', 'graph']));
+  protected setPriceView(view: 'list' | 'graph'): void {
+    this.priceView.set(view);
+    remember('price-view', view);
+  }
+  protected readonly graphShown = computed(
+    () => this.priceView() === 'graph' && this.priceHistory().length > 0,
+  );
   /** A PS4/PS5 game's price is on its way: the button row keeps its room so nothing moves. */
   protected readonly priceSlot = computed(
     () =>

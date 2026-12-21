@@ -747,6 +747,28 @@ describe('GamePage', () => {
       expect(icon?.getAttribute('fill')).toBe('currentColor');
     });
 
+    it('switches the price history to a graph and remembers it', async () => {
+      localStorage.removeItem('price-view');
+      const { el, fixture } = await withPrice(priced());
+      pill(el)!.click();
+      fixture.detectChanges();
+      const panel = () => el.querySelector('section[aria-label="PS Store price"]')!;
+      const graphButton = [...panel().querySelectorAll('[role=tab]')].find(
+        (b) => b.textContent!.trim() === 'Graph',
+      ) as HTMLButtonElement;
+      expect(graphButton.getAttribute('aria-selected')).toBe('false');
+      expect(panel().querySelector('app-price-graph')).toBeNull();
+      graphButton.click();
+      fixture.detectChanges();
+      expect(graphButton.getAttribute('aria-selected')).toBe('true');
+      expect(panel().querySelector('app-price-graph svg')).not.toBeNull();
+      expect(panel().textContent).not.toContain('18 Dec 2026');
+      // Still there in both: the lowest price of the last 30 days, when on sale.
+      expect(panel().textContent).toContain('Lowest in 30 days');
+      expect(localStorage.getItem('price-view')).toBe('graph');
+      localStorage.removeItem('price-view');
+    });
+
     it("marks a member's Plus price with the gold PS Plus icon", async () => {
       const { el } = await withPrice(priced());
       const icon = pill(el)!.querySelector('app-ps-plus-icon [data-part=face]');
