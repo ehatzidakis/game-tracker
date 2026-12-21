@@ -175,6 +175,8 @@ export interface CardSale {
   percent: number;
   /** The PS Plus price: what a member pays. */
   plus: boolean;
+  /** When the sale ends, "Until 9 Jan"; null when the store gives no end. */
+  until: string | null;
 }
 
 /**
@@ -195,6 +197,7 @@ export function cardSale(sale: SaleOffers | null | undefined, plus?: boolean): C
     cents: offer.final,
     percent: labelled ? Number(labelled[1]) : Math.round((1 - offer.final / offer.base) * 100),
     plus: offer === sale.plusPrice,
+    until: offer.endsAt ? `Until ${END.format(offer.endsAt)}` : null,
   };
 }
 
