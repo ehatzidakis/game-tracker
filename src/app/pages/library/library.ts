@@ -42,7 +42,7 @@ import { LibraryService } from '../../core/library.service';
 import { NamesService } from '../../core/names';
 import { OpenCriticService } from '../../core/opencritic';
 import { cardSale, type CardSale, PsPriceService } from '../../core/ps-price';
-import { checkOrder, runSaleCheck, withChecked } from '../../core/sale-check';
+import { checkOrder, countLine, runSaleCheck, withChecked } from '../../core/sale-check';
 import type { SaleOffers } from '../../../../api/_lib/ps-price-record.js';
 import { remember, remembered } from '../../core/remembered';
 import { Cover } from '../../shared/cover';
@@ -486,6 +486,7 @@ export class LibraryPage {
   private readonly checked = signal<ReadonlyMap<number, SaleOffers | null>>(new Map());
   /** The sale check under way: games asked of the store so far, out of how many. */
   protected readonly checking = signal<{ done: number; total: number } | null>(null);
+  protected readonly countLine = countLine;
   /**
    * The sale check: once On sale is on and the stored sales have answered, asks the store again
    * about the tab's games, 20 at a time (the cards on screen first), each batch correcting its

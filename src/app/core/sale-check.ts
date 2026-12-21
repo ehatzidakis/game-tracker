@@ -49,3 +49,9 @@ export function withChecked(
   }
   return out;
 }
+
+/** The toolbar's count, "6 games"; while the sale check runs, how far it has got, in its place. */
+export function countLine(count: number, checking: { done: number; total: number } | null): string {
+  if (checking) return `Checking ${checking.done} of ${checking.total}`;
+  return `${count} ${count === 1 ? 'game' : 'games'}`;
+}

@@ -1,6 +1,6 @@
 import type { SaleOffers } from '../../../api/_lib/ps-price-record.js';
 import type { SaleGame } from './ps-price';
-import { checkOrder, runSaleCheck, SALE_BATCH, withChecked } from './sale-check';
+import { checkOrder, countLine, runSaleCheck, SALE_BATCH, withChecked } from './sale-check';
 
 const sale = (final: number): SaleOffers => ({
   price: { base: 5999, final, discount: null, endsAt: null },
@@ -82,5 +82,13 @@ describe('withChecked', () => {
       ]),
     );
     expect(merged).toEqual({ '2': sale(2), '3': sale(3) });
+  });
+});
+
+describe('countLine', () => {
+  it('counts the games, or says how far the sale check has got in the same place', () => {
+    expect(countLine(6, null)).toBe('6 games');
+    expect(countLine(1, null)).toBe('1 game');
+    expect(countLine(6, { done: 20, total: 64 })).toBe('Checking 20 of 64');
   });
 });

@@ -95,11 +95,11 @@ export function priceGraph(
     @let g = graph();
     <!-- The plot is 320×160; the margins hold the € ticks (left) and the dates (below). -->
     <svg
-      viewBox="-36 -8 364 192"
+      viewBox="-34 -8 354 196"
       class="num w-full"
       role="img"
       [attr.aria-label]="summary()"
-      font-size="11"
+      font-size="14"
     >
       @for (t of g.ticks; track t.label) {
         <line
@@ -110,7 +110,7 @@ export function priceGraph(
           stroke="var(--color-sep)"
           stroke-dasharray="2 3"
         />
-        <text x="-6" [attr.y]="t.y + 4" text-anchor="end" fill="var(--color-muted)">
+        <text x="-6" [attr.y]="t.y + 5" text-anchor="end" fill="var(--color-muted)">
           {{ t.label }}
         </text>
       }
@@ -126,7 +126,7 @@ export function priceGraph(
         />
         <text
           x="4"
-          [attr.y]="g.launchY < 14 ? g.launchY + 13 : g.launchY - 5"
+          [attr.y]="g.launchY < 16 ? g.launchY + 15 : g.launchY - 6"
           fill="var(--color-muted)"
         >
           Launch {{ euros(l.price) }}
@@ -150,8 +150,8 @@ export function priceGraph(
         stroke-width="2"
         stroke-linejoin="round"
       />
-      <text x="0" y="178" fill="var(--color-muted)">{{ g.from }}</text>
-      <text x="320" y="178" text-anchor="end" fill="var(--color-muted)">{{ g.to }}</text>
+      <text x="0" y="184" fill="var(--color-muted)">{{ g.from }}</text>
+      <text x="320" y="184" text-anchor="end" fill="var(--color-muted)">{{ g.to }}</text>
     </svg>
   `,
 })

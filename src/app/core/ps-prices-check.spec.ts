@@ -94,7 +94,7 @@ describe('checkedSales', () => {
     await expect(checkedSales(db, [{ id: 7 }], now, { refresh })).resolves.toEqual({});
   });
 
-  it('checks at most 5 at once', async () => {
+  it('checks at most 3 at once', async () => {
     const ids = Array.from({ length: 12 }, (_, i) => i + 1);
     const { db } = fakeDb(docs(...ids.map((id) => stored(id, 5999, now - HOUR))));
     let running = 0;
@@ -113,7 +113,7 @@ describe('checkedSales', () => {
       { refresh },
     );
     expect(refresh).toHaveBeenCalledTimes(12);
-    expect(most).toBeLessThanOrEqual(5);
+    expect(most).toBeLessThanOrEqual(3);
   });
 
   it('stops starting checks after 20 seconds and answers from what is stored', async () => {
@@ -132,8 +132,8 @@ describe('checkedSales', () => {
       now,
       { refresh, clock },
     );
-    // The first wave of 5 had started; none after the budget ran out.
-    expect(refresh).toHaveBeenCalledTimes(5);
+    // The first wave of 3 had started; none after the budget ran out.
+    expect(refresh).toHaveBeenCalledTimes(3);
     expect(sales['1']?.price?.final).toBe(1999);
     expect(sales['8']?.price?.final).toBe(2999);
   });

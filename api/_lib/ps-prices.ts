@@ -363,8 +363,8 @@ export async function storedSales(
 
 /** The Wishlist's sale check asks the store again for a price older than this. */
 export const CHECK_FRESH_MS = 10 * 60_000;
-/** Store checks a sale check runs at once. */
-const CHECK_AT_ONCE = 5;
+/** Store checks a sale check runs at once: each starts with an IGDB query (4 a second allowed). */
+const CHECK_AT_ONCE = 3;
 /** A sale check starts no new store check after this long, and answers from what's stored. */
 const CHECK_BUDGET_MS = 20_000;
 

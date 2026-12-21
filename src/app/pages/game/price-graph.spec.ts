@@ -77,4 +77,12 @@ describe('PriceGraph', () => {
     expect(el.querySelector('[data-line=plus]')?.getAttribute('stroke')).toBe('#fdb913');
     expect(el.querySelector('svg')?.getAttribute('aria-label')).toContain('€19.99');
   });
+  it('keeps its labels readable on a phone: 13 of 340 units, about 12px on a 311px panel', () => {
+    const fixture = TestBed.createComponent(PriceGraph);
+    fixture.componentRef.setInput('history', history(at(0, 1999)));
+    fixture.detectChanges();
+    const svg = (fixture.nativeElement as HTMLElement).querySelector('svg')!;
+    const width = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+    expect(Number(svg.getAttribute('font-size')) / width).toBeGreaterThanOrEqual(13 / 340);
+  });
 });
