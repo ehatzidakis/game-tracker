@@ -45,6 +45,13 @@ The owner picked A: sales rarely change day to day.
 - Drawn as SVG by the app, no chart library (the initial bundle is over budget; the game page is
   lazy, but a library would still be weight for little).
 - With one point only, the graph is a flat line to today.
+- Added after the owner's first look (2026-12-21): a key under the graph (Price, and PS Plus when
+  there is a Plus line); touch or slide to pick a day — a vertical line follows the finger, a
+  readout above the graph shows that day's date, price and PS Plus price, a day at a time; it stays
+  after lifting (a tap works), a tap elsewhere or switching to List goes back to today; an
+  up-and-down swipe still scrolls the page. The readout row is always there (today when not
+  touched) so nothing moves. A PS Plus price shows only where the store gave one (e.g. members'
+  early access to a sale), never as a standing price.
 
 ## Left to the builder
 
