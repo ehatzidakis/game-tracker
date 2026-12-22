@@ -8,7 +8,7 @@
 // IGDB id, for the edition with the biggest sale for you, `plus` saying whether you have PS Plus;
 // your pick, else the default, when it's as big), for the Library's On sale filter. It reads
 // only what's stored and never asks the store. With `check: true` (at most 20 games) it first asks
-// the store again for each one whose price is over 10 minutes old: the Wishlist's sale check.
+// the store again for each one whose price wasn't checked yet today: the Wishlist's sale check.
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { adminDb } from './_lib/admin.js';

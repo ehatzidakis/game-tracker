@@ -29,9 +29,10 @@ The owner picked A: sales rarely change day to day.
 
 - Runs when On sale is turned on, and when the Wishlist opens with On sale already on.
 - Batches of 20, in the wishlist's order, one after another (each batch is one request).
-- The server re-reads the store for each game in the batch whose price wasn't checked in the last
-  10 minutes, a few at a time, then answers with that batch's sales. A game it can't check keeps
-  its stored price (a failed check is logged, as now).
+- The server re-reads the store for each game in the batch whose price wasn't checked yet today, a
+  few at a time, then answers with that batch's sales. A game it can't check keeps its stored price
+  (a failed check is logged, as now). "Today" (2026-12-22, was: the last 10 minutes) turns when the
+  store's sales end, 23:59 UTC (01:59 in Greece), and the background refresh's checks count too.
 - The stored-sales request stays as it is for the instant first answer.
 - Turning % off, leaving the tab or the page stops further batches.
 - Errors: a failed batch doesn't stop the rest; the stored answer stands for its games.

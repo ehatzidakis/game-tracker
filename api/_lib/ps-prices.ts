@@ -362,17 +362,22 @@ export async function storedSales(
   return sales;
 }
 
-/** The Wishlist's sale check asks the store again for a price older than this. */
-export const CHECK_FRESH_MS = 10 * 60_000;
+const DAY_MS = 24 * 3_600_000;
+/**
+ * When the store's day began: the Wishlist's sale check asks for each price once a day. The PS
+ * Store ends its sales at 23:59 UTC (01:59 in Greece, 02:59 in summer), so that's when the day turns.
+ */
+const storeDayStart = (now: number) => now - (now % DAY_MS);
 /** Store checks a sale check runs at once: each starts with an IGDB query (4 a second allowed). */
 const CHECK_AT_ONCE = 3;
 /** A sale check starts no new store check after this long, and answers from what's stored. */
 const CHECK_BUDGET_MS = 20_000;
 
 /**
- * Like `storedSales`, but first asks the store again for each game whose price is older than 10
- * minutes (a few at once, none started after 20 seconds). A check that fails keeps the stored
- * record, not tried again for an hour; a game with nothing stored is then left out.
+ * Like `storedSales`, but first asks the store again for each game whose price wasn't checked yet
+ * today, by this or anything else (a few at once, none started after 20 seconds). A check that
+ * fails keeps the stored record, not tried again for an hour; a game with nothing stored is then
+ * left out.
  */
 export async function checkedSales(
   db: Firestore,
@@ -396,7 +401,7 @@ export async function checkedSales(
   }
   const due = ids.filter((id) => {
     const stored = records.get(id) ?? null;
-    return !stored || isPriceStale(stored, now, CHECK_FRESH_MS);
+    return !stored || isPriceStale(stored, now, storeDayStart(now));
   });
   let next = 0;
   const worker = async () => {

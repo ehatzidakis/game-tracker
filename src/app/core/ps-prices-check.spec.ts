@@ -6,6 +6,7 @@ import type { StorePrice } from '../../../api/_lib/ps-store.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 const now = Date.parse('2026-12-21T12:00:00Z');
 
 /** Just enough of Firestore (admin) for psPrices reads and writes. */
@@ -78,24 +79,26 @@ describe('checkedSales', () => {
     );
   });
 
-  it('refreshes a price older than 10 minutes and answers from the new record', async () => {
-    const { db } = fakeDb(docs(stored(1, 5999, now - 11 * MINUTE)));
+  it('refreshes a price last checked yesterday and answers from the new record', async () => {
+    // A minute before the store's day ended (23:59 UTC), 12 hours ago.
+    const { db } = fakeDb(docs(stored(1, 5999, Date.parse('2026-12-20T23:59:00Z'))));
     const refresh = vi.fn(async (_db: Firestore, id: number) => stored(id, 2999, now));
     const sales = await checkedSales(db, [{ id: 1 }], now, { refresh });
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(sales['1']?.price?.final).toBe(2999);
   });
 
-  it('leaves a price checked in the last 10 minutes alone', async () => {
-    const { db } = fakeDb(docs(stored(1, 2999, now - 5 * MINUTE)));
+  it('leaves a price checked earlier today alone, until the day ends', async () => {
+    const { db } = fakeDb(docs(stored(1, 2999, Date.parse('2026-12-21T00:00:00Z'))));
     const refresh = vi.fn();
-    const sales = await checkedSales(db, [{ id: 1 }], now, { refresh });
+    const lastMinute = Date.parse('2026-12-21T23:59:59Z');
+    const sales = await checkedSales(db, [{ id: 1 }], lastMinute, { refresh });
     expect(refresh).not.toHaveBeenCalled();
     expect(sales['1']?.price?.final).toBe(2999);
   });
 
   it('keeps the stored sale and waits an hour when the store fails', async () => {
-    const { db, data } = fakeDb(docs(stored(1, 2999, now - HOUR)));
+    const { db, data } = fakeDb(docs(stored(1, 2999, now - DAY)));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const refresh = vi.fn(async () => {
       throw new Error('store down');
@@ -116,7 +119,7 @@ describe('checkedSales', () => {
 
   it('checks at most 3 at once', async () => {
     const ids = Array.from({ length: 12 }, (_, i) => i + 1);
-    const { db } = fakeDb(docs(...ids.map((id) => stored(id, 5999, now - HOUR))));
+    const { db } = fakeDb(docs(...ids.map((id) => stored(id, 5999, now - DAY))));
     let running = 0;
     let most = 0;
     const refresh = vi.fn(async (_db: Firestore, id: number) => {
@@ -138,7 +141,7 @@ describe('checkedSales', () => {
 
   it('stops starting checks after 20 seconds and answers from what is stored', async () => {
     const ids = Array.from({ length: 8 }, (_, i) => i + 1);
-    const { db } = fakeDb(docs(...ids.map((id) => stored(id, 2999, now - HOUR))));
+    const { db } = fakeDb(docs(...ids.map((id) => stored(id, 2999, now - DAY))));
     let time = 0;
     const clock = () => time;
     const refresh = vi.fn(async (_db: Firestore, id: number) => {

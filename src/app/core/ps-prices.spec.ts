@@ -342,21 +342,19 @@ describe('isPriceStale', () => {
     expect(isPriceStale(waiting, now)).toBe(false);
   });
 
-  it('is stale after maxAge when that is shorter', () => {
-    const tenMinutes = 10 * 60_000;
-    expect(isPriceStale({ ...withConcept, checkedAt: now - 11 * 60_000 }, now, tenMinutes)).toBe(
-      true,
-    );
-    expect(isPriceStale({ ...withConcept, checkedAt: now - 9 * 60_000 }, now, tenMinutes)).toBe(
-      false,
-    );
+  it('goes by `since` alone when given, whatever the age', () => {
+    const since = now - 22 * HOUR;
+    expect(isPriceStale({ ...withConcept, checkedAt: since - 1 }, now, since)).toBe(true);
+    expect(isPriceStale({ ...withConcept, checkedAt: since }, now, since)).toBe(false);
+    const empty = recordPrice(null, 1, null, '1', 'igdb', now - 3 * HOUR);
+    expect(isPriceStale(empty, now, since)).toBe(false);
   });
 
-  it('keeps the concept wait and retryAt whatever maxAge says', () => {
+  it('keeps the concept wait and retryAt whatever `since` says', () => {
     const none = recordPrice(null, 1, null, null, null, now - DAY);
-    expect(isPriceStale(none, now, 10 * 60_000)).toBe(false);
+    expect(isPriceStale(none, now, now)).toBe(false);
     const waiting = { ...withConcept, checkedAt: now - HOUR, retryAt: now + HOUR };
-    expect(isPriceStale(waiting, now, 10 * 60_000)).toBe(false);
+    expect(isPriceStale(waiting, now, now)).toBe(false);
   });
 
   it('keeps the usual rechecks for an add-on that was found', () => {

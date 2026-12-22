@@ -230,7 +230,7 @@ export class PsPriceService {
 
   /**
    * The same for one batch of up to 20 games, after our server has asked the store again about
-   * each whose price is over 10 minutes old: the Wishlist's sale check.
+   * each whose price wasn't checked yet today: the Wishlist's sale check.
    */
   checkSales(games: readonly SaleGame[], plus?: boolean): Promise<Record<string, SaleOffers>> {
     return this.postSales({ sales: games, check: true, plus });
