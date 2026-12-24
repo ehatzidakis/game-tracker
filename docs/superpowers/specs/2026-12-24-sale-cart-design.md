@@ -1,5 +1,7 @@
 # Sale cart (Wishlist, On sale)
 
+**Approved by the owner 2026-12-24.**
+
 **Why (our reading, the owner hasn't corrected it):** during a big sale many Wishlist games are on sale at once. The owner wants to pick a few and see what they'd cost together before opening the PS Store.
 
 **Asked for by the owner:** select games, see a virtual cart with the total, only while On sale is on. Option A below was picked by the owner. Everything else here is our proposal.
@@ -30,7 +32,7 @@
     ▢ Dying Light     €8.99  €49.99   ✕
       Until 2 Jan
     ▢ Stalker 2      €35.99  €59.99   ✕
-      Until 9 Jan
+      Deluxe Edition · Until 9 Jan
     ───────────────────────────────────
     Full price                  €109.98
     You save                    −€65.00
@@ -38,6 +40,7 @@
 
 - The sale that ends soonest is first; games with no end date are last.
 - A PS Plus price has the PS Plus mark.
+- The row names the edition the price is for ("Deluxe Edition"), as the game page's edition list does, when the game has more than one edition for sale. Nothing is added when that name is just the game's own. (Asked for by the owner, 2026-12-24.)
 - Tapping a game closes the sheet and opens its page, which has the store button. ✕ removes it.
 - Clear empties the cart at once. Emptying it either way closes the sheet.
 
@@ -49,7 +52,7 @@
 - **Room:** the page scrolls far enough for its last row to clear the bar, and toasts appear above the bar.
 - **Accessibility:** covers are pressed/unpressed buttons while selecting, the total is announced as it changes, targets are at least 44px in the bar and sheet, and Reduce Motion skips the slides.
 
-**Known limit:** when another edition has the bigger sale, the cover already shows that edition's price without naming it. The cart shows the same price and doesn't name the edition either.
+**Known limit:** the covers and the bar still don't name the edition; only the cart does.
 
 ## Approaches
 
