@@ -214,8 +214,8 @@
           </button>
         }
         <!-- HowLongToBeat's times on the covers, on or off, on every game tab (your own time played
-         stays: over the matching time while on, in its own badge while off). Not while On sale is
-         on: the covers show prices then. -->
+         stays: over the matching time while on, in its own badge while off). While On sale is on
+         the covers show prices, and Select takes its place: picking games for the cart. -->
         @if (!saleActive()) {
           <button
             type="button"
@@ -230,6 +230,21 @@
             (click)="toggleHltb()"
           >
             <svg lucideHourglass [size]="16" [strokeWidth]="2.25"></svg>
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="grid size-8 shrink-0 place-items-center rounded-full"
+            [class]="
+              selecting()
+                ? 'bg-accent-fill text-white active:brightness-90'
+                : 'bg-group text-accent active:bg-pressed'
+            "
+            aria-label="Select games"
+            [attr.aria-pressed]="selecting()"
+            (click)="cart.toggleSelecting()"
+          >
+            <svg lucideCircleCheck [size]="17" [strokeWidth]="2.25"></svg>
           </button>
         }
         <!-- Four cards a row instead of three (the same details, smaller). -->
@@ -399,12 +414,18 @@
   <ul [class]="gridClass()">
     @for (game of games; track game.igdbId) {
       @let meta = cardMeta(game);
+      <!-- While selecting, a card is a button that picks the game rather than a link to it. -->
+      @let picked = selecting() && cart.picked().has(game.igdbId);
       <li>
         <a
-          [routerLink]="['/game', game.igdbId]"
+          [routerLink]="selecting() ? null : ['/game', game.igdbId]"
           class="block active:opacity-70"
           [attr.data-browse-id]="game.igdbId"
-          (click)="browseFrom(game.igdbId)"
+          [attr.role]="selecting() ? 'button' : null"
+          [attr.tabindex]="selecting() ? 0 : null"
+          [attr.aria-pressed]="selecting() ? picked : null"
+          (click)="onCard(game.igdbId)"
+          (keydown)="onCardKey($event, game.igdbId)"
         >
           <!-- Games you're playing get a blue outline. -->
           <!-- Top right, your copy: a disc (physical), a cloud (digital), a ticket (a
@@ -418,9 +439,24 @@
             [frame]="art.frame"
             [name]="game.name"
             [class.playing-cover]="game.playing && game.status === 'backlog'"
+            [class]="picked ? 'outline-2 outline-offset-2 outline-accent' : ''"
             [dim]="!!meta?.dim"
           >
-            @if (game.sold) {
+            @if (selecting()) {
+              <!-- iOS photo-picker style, as in setup: an empty ring, a blue check once picked. -->
+              <span
+                class="absolute top-1.5 right-1.5 grid place-items-center rounded-full ring-[1.5px]"
+                [class]="
+                  (dense ? 'size-5 ' : 'size-6 ') +
+                  (picked ? 'bg-accent-fill text-white ring-white' : 'bg-black/30 ring-white/80')
+                "
+                aria-hidden="true"
+              >
+                @if (picked) {
+                  <svg lucideCheck [size]="dense ? 12 : 14" [strokeWidth]="3"></svg>
+                }
+              </span>
+            } @else if (game.sold) {
               <span
                 class="absolute top-1.5 right-1.5 grid place-items-center rounded-full bg-badge ring-[0.5px] ring-white/20"
                 [class]="dense ? 'size-6' : 'size-7'"
