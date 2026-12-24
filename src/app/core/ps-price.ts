@@ -1,7 +1,12 @@
 import { inject, Injectable } from '@angular/core';
 import type { EditionView, PricePoint, PsPriceView } from '../../../api/_lib/models.js';
 import type { SaleOffers } from '../../../api/_lib/ps-price-record.js';
-import { editionLabel, percentOff, type StoreOffer } from '../../../api/_lib/ps-store.js';
+import {
+  editionLabel,
+  normaliseStoreName,
+  percentOff,
+  type StoreOffer,
+} from '../../../api/_lib/ps-store.js';
 import { AuthService } from './auth.service';
 
 /** The one edition the header, sale lines and history are about. */
@@ -171,12 +176,18 @@ export interface CardSale {
   discount: string;
   /** The price in cents, for sorting by price. */
   cents: number;
+  /** The full price in cents. */
+  base: number;
   /** Percent off, 0–100, for sorting by the biggest sale. */
   percent: number;
   /** The PS Plus price: what a member pays. */
   plus: boolean;
   /** When the sale ends, "Until 9 Jan"; null when the store gives no end. */
   until: string | null;
+  /** The same end in milliseconds, for putting the soonest first. */
+  endsAt: number | null;
+  /** The edition the price is for, when the store sells more than one (see saleEditionName). */
+  edition: SaleOffers['edition'] | null;
 }
 
 /**
@@ -195,10 +206,20 @@ export function cardSale(sale: SaleOffers | null | undefined, plus?: boolean): C
     now: euros(offer.final),
     discount,
     cents: offer.final,
+    base: offer.base,
     percent: labelled ? Number(labelled[1]) : Math.round((1 - offer.final / offer.base) * 100),
     plus: offer === sale.plusPrice,
     until: offer.endsAt ? `Until ${END.format(offer.endsAt)}` : null,
+    endsAt: offer.endsAt,
+    edition: sale.edition ?? null,
   };
+}
+
+/** The sale's edition as the game page's list names it; null when that's just the game's name. */
+export function saleEditionName(sale: Pick<CardSale, 'edition'>, gameName: string): string | null {
+  if (!sale.edition) return null;
+  const label = editionLabel(sale.edition, gameName);
+  return normaliseStoreName(label) === normaliseStoreName(gameName) ? null : label;
 }
 
 /** A game for the On sale filter: its IGDB id and your edition pick. */
@@ -225,18 +246,22 @@ export class PsPriceService {
    * server has stored. Games not on sale (or not on the PS Store) aren't in it.
    */
   sales(games: readonly SaleGame[], plus?: boolean): Promise<Record<string, SaleOffers>> {
-    return this.postSales({ sales: games, plus });
+    return this.postSales<SaleOffers>({ sales: games, plus });
   }
 
   /**
    * The same for one batch of up to 20 games, after our server has asked the store again about
-   * each whose price wasn't checked yet today: the Wishlist's sale check.
+   * each whose price wasn't checked yet today: the Wishlist's sale check. Null is a game the store
+   * shows not to be on sale; one missing has no price we could read.
    */
-  checkSales(games: readonly SaleGame[], plus?: boolean): Promise<Record<string, SaleOffers>> {
+  checkSales(
+    games: readonly SaleGame[],
+    plus?: boolean,
+  ): Promise<Record<string, SaleOffers | null>> {
     return this.postSales({ sales: games, check: true, plus });
   }
 
-  private async postSales(body: object): Promise<Record<string, SaleOffers>> {
+  private async postSales<T = SaleOffers | null>(body: object): Promise<Record<string, T>> {
     const res = await fetch('/api/psn', {
       method: 'POST',
       headers: {
@@ -246,6 +271,6 @@ export class PsPriceService {
       body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`PS Store sales request failed (${res.status})`);
-    return ((await res.json()) as { sales: Record<string, SaleOffers> }).sales;
+    return ((await res.json()) as { sales: Record<string, T> }).sales;
   }
 }

@@ -105,7 +105,9 @@ export function recordPrice(
   return next;
 }
 
-const hasPrice = (record: PsPriceRecord) => Object.values(record.editions).some((e) => e.current);
+/** Whether any of its editions had a price when the store was last read. */
+export const hasPrice = (record: PsPriceRecord) =>
+  Object.values(record.editions).some((e) => e.current);
 
 /**
  * Checked 20 hours ago or more (2 hours when the page showed no price); with no concept, or a DLC
@@ -173,8 +175,13 @@ export function chooseEdition<T extends { productId: string; current: unknown }>
   return priced(pick) ?? priced(defaultProductId) ?? editions.find((e) => e.current) ?? null;
 }
 
-/** A Library game's sale: its shown edition's two offers (either may be null when not on sale). */
-export type SaleOffers = Pick<StorePrice, 'price' | 'plusPrice'>;
+/**
+ * A Library game's sale: its shown edition's two offers (either may be null when not on sale), and
+ * which edition that is when the store sells more than one.
+ */
+export type SaleOffers = Pick<StorePrice, 'price' | 'plusPrice'> & {
+  edition?: Pick<StorePrice, 'edition' | 'editionName'>;
+};
 
 /** An offer below its full price whose sale hasn't ended. */
 export function isOnSale(offer: StoreOffer | null | undefined, now: number): offer is StoreOffer {
@@ -243,5 +250,8 @@ export function saleOf(
   if (!current) return null;
   const price = isOnSale(current.price, now) ? current.price : null;
   const plusPrice = plus !== false && isOnSale(current.plusPrice, now) ? current.plusPrice : null;
-  return price || plusPrice ? { price, plusPrice } : null;
+  if (!price && !plusPrice) return null;
+  if (inOrder.filter((e) => e.current && !e.current.free).length < 2) return { price, plusPrice };
+  const { edition, editionName } = current;
+  return { price, plusPrice, edition: editionName ? { edition, editionName } : { edition } };
 }

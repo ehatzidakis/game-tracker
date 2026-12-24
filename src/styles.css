@@ -760,6 +760,28 @@ app-event-art:has(+ .cover-bottom .foot-name) app-event-icon > svg {
 .tab-bar {
   bottom: var(--tab-bar-bottom);
   border-radius: 999px;
+}
+/* The Wishlist's cart (shared/cart-bar.ts), 8px above the tab bar in the same glass. The shell's
+   --cart-space (64px) is its height and that gap. */
+.cart-bar {
+  bottom: calc(var(--tab-bar-space) + 8px);
+  height: 56px;
+  border-radius: 18px;
+  animation: cart-bar-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes cart-bar-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cart-bar {
+    animation: none;
+  }
+}
+.tab-bar,
+.cart-bar {
   /* Solid enough that a page changing underneath doesn't show through as a flicker. */
   background: rgb(var(--glass, 36 36 38) / 0.74);
   -webkit-backdrop-filter: blur(24px) saturate(180%);

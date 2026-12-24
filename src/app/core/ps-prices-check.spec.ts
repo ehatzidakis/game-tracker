@@ -73,7 +73,7 @@ describe('checkedSales', () => {
       now - MINUTE,
     );
     const { db } = fakeDb(docs(r));
-    expect(await checkedSales(db, [{ id: 1 }], now, { plus: false })).toEqual({});
+    expect(await checkedSales(db, [{ id: 1 }], now, { plus: false })).toEqual({ 1: null });
     expect((await checkedSales(db, [{ id: 1 }], now, { plus: true }))['1']?.plusPrice?.final).toBe(
       2999,
     );
@@ -106,6 +106,17 @@ describe('checkedSales', () => {
     const sales = await checkedSales(db, [{ id: 1 }], now, { refresh });
     expect(sales['1']?.price?.final).toBe(2999);
     expect((data.get('psPrices/1') as PsPriceRecord).retryAt).toBe(now + HOUR);
+  });
+
+  it('says null for a game seen at full price, and nothing for one with no readable price', async () => {
+    const { db } = fakeDb(docs(stored(1, 5999, now - DAY), stored(2, 2999, now - DAY)));
+    const refresh = vi.fn(async (_db: Firestore, id: number) => {
+      const record = stored(id, 5999, now);
+      if (id === 2) for (const e of Object.values(record.editions)) e.current = null;
+      return record;
+    });
+    const sales = await checkedSales(db, [{ id: 1 }, { id: 2 }], now, { refresh });
+    expect(sales).toEqual({ 1: null });
   });
 
   it('skips a game with nothing stored when the check fails', async () => {

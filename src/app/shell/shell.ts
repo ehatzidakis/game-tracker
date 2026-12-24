@@ -31,6 +31,9 @@ import { artStrength, BackdropService, patchesAt, sampleArt, STRENGTH_CAP } from
 import { GROUNDS, GroundService, MUTED } from '../core/ground';
 import { WallpaperService } from '../core/wallpaper';
 import { PageTitle } from '../core/page-title';
+import { SaleCartService } from '../core/sale-cart';
+import { CartBar } from '../shared/cart-bar';
+import { CartSheet } from '../shared/cart-sheet';
 import { ChoiceSheetOutlet } from '../shared/choice-sheet';
 import { DetailsSheetOutlet } from '../shared/details-sheet';
 import { EventSheetOutlet } from '../shared/event-sheet';
@@ -70,6 +73,8 @@ const HIDE_TOP_TRAVEL = 8;
     ChoiceSheetOutlet,
     DetailsSheetOutlet,
     EventSheetOutlet,
+    CartBar,
+    CartSheet,
   ],
   templateUrl: './shell.html',
 })
@@ -84,6 +89,7 @@ export class Shell {
   private readonly router = inject(Router);
   private readonly pageTitle = inject(PageTitle);
   private readonly browse = inject(BrowseService);
+  protected readonly cart = inject(SaleCartService);
   /** On a game's page opened from a list: which game of how many (swiping moves through them). */
   protected readonly place = computed(() => (this.route().hero ? this.browse.place() : null));
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
@@ -257,7 +263,7 @@ export class Shell {
 
   /**
    * Back to a list after swiping through its games: the game you ended on comes into view (centred,
-   * clear of the pinned top and the tab bar), unless it's already on screen.
+   * clear of the pinned top, the tab bar and the cart's bar), unless it's already on screen.
    */
   private reveal(url: string): void {
     const id = this.browse.takeReveal(url);
@@ -269,7 +275,10 @@ export class Shell {
     const view = scroller.getBoundingClientRect();
     const pinned =
       parseFloat(getComputedStyle(scroller.parentElement!).getPropertyValue('--pinned-h')) || 0;
-    const tabBar = this.frame().nativeElement.querySelector('nav')?.getBoundingClientRect().top;
+    const frame = this.frame().nativeElement;
+    const tabBar = (
+      frame.querySelector('.cart-bar') ?? frame.querySelector('nav')
+    )?.getBoundingClientRect().top;
     const top = view.top + pinned;
     const bottom = Math.min(view.bottom, tabBar ?? view.bottom);
     if (box.top >= top && box.bottom <= bottom) return;

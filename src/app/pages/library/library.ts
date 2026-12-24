@@ -1,13 +1,15 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
 import {
   LucideArrowDownToLine,
   LucideArrowUpDown,
   LucideBadgePercent,
+  LucideCheck,
   LucideChevronDown,
   LucideChevronRight,
+  LucideCircleCheck,
   LucideCloud,
   LucideCoins,
   LucideDisc3,
@@ -43,6 +45,7 @@ import { LibraryService } from '../../core/library.service';
 import { NamesService } from '../../core/names';
 import { OpenCriticService } from '../../core/opencritic';
 import { cardSale, type CardSale, PsPriceService } from '../../core/ps-price';
+import { SaleCartService } from '../../core/sale-cart';
 import { checkOrder, countLine, runSaleCheck, withChecked } from '../../core/sale-check';
 import type { SaleOffers } from '../../../../api/_lib/ps-price-record.js';
 import { remember, remembered } from '../../core/remembered';
@@ -213,8 +216,10 @@ const EMPTY: Record<Status, { title: string; text: string }> = {
     LucideArrowDownToLine,
     LucideArrowUpDown,
     LucideBadgePercent,
+    LucideCheck,
     LucideChevronDown,
     LucideChevronRight,
+    LucideCircleCheck,
     LucideCloud,
     LucideCoins,
     LucideDisc3,
@@ -240,6 +245,7 @@ export class LibraryPage {
   private readonly openCritic = inject(OpenCriticService);
   private readonly psPrices = inject(PsPriceService);
   private readonly queryClient = inject(QueryClient);
+  protected readonly cart = inject(SaleCartService);
   /** In your order (Settings → Library → Tab order). */
   protected readonly tabs = computed(() =>
     tabOrder(this.library.settings().libraryTabs).map((key) => ({ key, label: tabLabel(key) })),
@@ -535,6 +541,8 @@ export class LibraryPage {
           const next = new Map(this.checked());
           for (const g of batch) next.set(g.id, sales[g.id] ?? null);
           this.checked.set(next);
+          // Only a game seen off sale: one missing from the answer had no price we could read.
+          this.cart.forget(batch.filter((g) => sales[g.id] === null).map((g) => g.id));
         }
         const done = (this.checking()?.done ?? 0) + batch.length;
         this.checking.set(done < games.length ? { done, total: games.length } : null);
@@ -558,6 +566,25 @@ export class LibraryPage {
     }
     return out;
   });
+
+  /** Tapping a cover picks it for the cart (core/sale-cart.ts) instead of opening the game. */
+  protected readonly selecting = computed(() => this.saleActive() && this.cart.selecting());
+  /** The cart adds up what the covers show; without On sale (or this page) it's put away. */
+  private readonly cartSource = effect(() =>
+    this.cart.setSource(this.saleActive() ? { games: this.shown(), sales: this.sales() } : null),
+  );
+  /**
+   * Picks go once a game leaves the Wishlist (and once the sale check sees it off sale, above).
+   * Not while the library reads as empty: offline, that's its first answer.
+   */
+  private readonly cartPicks = effect(() => {
+    if (!this.saleActive() || this.library.loading() || !this.library.games().length) return;
+    this.cart.keepOnly(new Set(this.saleGames().map((g) => g.id)));
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.cart.setSource(null));
+  }
 
   protected setCopy(event: Event): void {
     copyNow = (event.target as HTMLSelectElement).value as CopyFilter;
@@ -723,6 +750,18 @@ export class LibraryPage {
   protected readonly copyOf = copyOf;
   protected copyLabel(copy: CopyType): string {
     return copyLabel(copy);
+  }
+
+  protected onCard(id: number): void {
+    if (this.selecting()) this.cart.toggle(id);
+    else this.browseFrom(id);
+  }
+
+  /** While selecting a card isn't a link, so the keyboard's press is ours to handle. */
+  protected onCardKey(event: KeyboardEvent, id: number): void {
+    if (!this.selecting() || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    this.cart.toggle(id);
   }
 
   /** Tapping a game hands over the tab's games as shown, so its page swipes through them. */

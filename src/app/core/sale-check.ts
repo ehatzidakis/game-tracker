@@ -19,13 +19,13 @@ export function checkOrder(shownIds: readonly number[], games: readonly SaleGame
  */
 export async function runSaleCheck(
   games: readonly SaleGame[],
-  check: (batch: SaleGame[]) => Promise<Record<string, SaleOffers>>,
-  onBatch: (batch: SaleGame[], sales: Record<string, SaleOffers> | null) => void,
+  check: (batch: SaleGame[]) => Promise<Record<string, SaleOffers | null>>,
+  onBatch: (batch: SaleGame[], sales: Record<string, SaleOffers | null> | null) => void,
   signal: AbortSignal,
 ): Promise<void> {
   for (let i = 0; i < games.length && !signal.aborted; i += SALE_BATCH) {
     const batch = games.slice(i, i + SALE_BATCH);
-    let sales: Record<string, SaleOffers> | null;
+    let sales: Record<string, SaleOffers | null> | null;
     try {
       sales = await check(batch);
     } catch (error) {

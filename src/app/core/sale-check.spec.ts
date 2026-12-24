@@ -49,7 +49,7 @@ describe('runSaleCheck', () => {
       if (call++ === 0) throw new Error('502');
       return { '21': sale(2999) };
     };
-    const answers: (Record<string, SaleOffers> | null)[] = [];
+    const answers: (Record<string, SaleOffers | null> | null)[] = [];
     await runSaleCheck(
       games(25),
       check,

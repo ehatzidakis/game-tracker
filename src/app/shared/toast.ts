@@ -5,11 +5,11 @@ import { ToastService } from '../core/toast.service';
 @Component({
   selector: 'app-toast',
   imports: [LucideCircleAlert, LucideCircleCheck],
-  // Takes no space in the tab bar's grid; the message floats just above the bar.
+  // Takes no space in the tab bar's grid; the message floats just above the bar (and the cart's).
   host: { class: 'contents' },
   template: `
     <div
-      class="pointer-events-none absolute inset-x-0 bottom-full flex justify-center px-4 pb-3"
+      class="pointer-events-none absolute inset-x-0 bottom-full flex justify-center px-4 pb-[calc(12px+var(--cart-space,0px))]"
       aria-live="polite"
     >
       @if (toast.current(); as t) {

@@ -817,6 +817,24 @@ describe('saleOf', () => {
     const r = record(price(5999, 2399, 'STD'), price(3999, null, 'DLX'));
     expect(saleOf(r, 'DLX', now)?.plusPrice?.final).toBe(2399);
     expect(saleOf(r, 'DLX', now, true)?.plusPrice?.final).toBe(2399);
-    expect(saleOf(r, 'STD', now, false)).toEqual({ price: offer(3999), plusPrice: null });
+    expect(saleOf(r, 'STD', now, false)).toMatchObject({ price: offer(3999), plusPrice: null });
+  });
+
+  it('says which edition it is, when there is more than one', () => {
+    const deluxe = { ...price(2999, null, 'DLX'), edition: 'ELDEN RING Deluxe Edition' };
+    expect(saleOf(record(price(5999, null, 'STD'), deluxe), 'STD', now)?.edition).toEqual({
+      edition: 'ELDEN RING Deluxe Edition',
+    });
+    const named = { ...price(2999, null, 'DLX'), editionName: 'Deluxe Edition' };
+    expect(saleOf(record(price(5999, null, 'STD'), named), 'STD', now)?.edition).toEqual({
+      edition: 'ELDEN RING PS4 & PS5',
+      editionName: 'Deluxe Edition',
+    });
+  });
+
+  it('names no edition when only one is for sale', () => {
+    expect(saleOf(record(price(2999, null)), null, now)).not.toHaveProperty('edition');
+    const demo = { ...price(0, null, 'DEMO'), free: true };
+    expect(saleOf(record(price(2999, null, 'STD'), demo), null, now)).not.toHaveProperty('edition');
   });
 });
