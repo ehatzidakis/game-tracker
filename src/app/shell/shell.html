@@ -7,7 +7,11 @@
   top edge (see app.ts) covers its first 12px, so back screens (and the game's artwork) start
   12px down; tab screens start higher, like a native app's, with their title clear of the strip.
 -->
-<div #frame class="fixed inset-x-0 top-0 bottom-0 mx-auto flex max-w-md flex-col bg-ground">
+<div
+  #frame
+  class="fixed inset-x-0 top-0 bottom-0 mx-auto flex max-w-md flex-col bg-ground"
+  [style.--cart-space]="cart.barShown() ? '64px' : '0px'"
+>
   <div class="relative min-h-0 flex-1">
     <!-- Game art chosen in Settings → Game art: blurred and see-through behind the page, as set
          by that screen's Blur and Brightness sliders (core/backdrop.ts). It stays still while the page scrolls. It starts below a
@@ -71,7 +75,9 @@
             <p
               class="place-glass num pointer-events-none absolute right-3 rounded-full px-2.5 py-1.5 text-[13px] leading-4 font-semibold text-white"
             >
-              <span aria-hidden="true">{{ p.at }}<span class="text-white/75">/{{ p.of }}</span></span>
+              <span aria-hidden="true"
+                >{{ p.at }}<span class="text-white/75">/{{ p.of }}</span></span
+              >
               <span class="sr-only">Game {{ p.at }} of {{ p.of }} in your list</span>
             </p>
           }
@@ -106,11 +112,14 @@
       "
     >
       <router-outlet />
-      <!-- Room to scroll the last item above the floating tab bar. A real element rather than
+      <!-- Room to scroll the last item above the floating tab bar (and the cart's bar). A real element rather than
            bottom padding, which Safari doesn't always count in a scrolling area. -->
-      <div class="h-[calc(var(--tab-bar-space)+24px)]" aria-hidden="true"></div>
+      <div class="h-[calc(var(--tab-bar-space)+var(--cart-space)+24px)]" aria-hidden="true"></div>
     </main>
   </div>
+
+  <!-- The Wishlist's cart, just above the tab bar while On sale is on. -->
+  <app-cart-bar />
 
   <!-- Floating tab bar, as in Apple's own apps: a frosted capsule over the content, which
        scrolls underneath it. It's placed inside the app frame rather than pinned to the screen
@@ -153,4 +162,5 @@
   <app-choice-sheet />
   <app-details-sheet />
   <app-event-sheet />
+  <app-cart-sheet />
 </div>
