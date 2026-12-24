@@ -105,7 +105,9 @@ export function recordPrice(
   return next;
 }
 
-const hasPrice = (record: PsPriceRecord) => Object.values(record.editions).some((e) => e.current);
+/** Whether any of its editions had a price when the store was last read. */
+export const hasPrice = (record: PsPriceRecord) =>
+  Object.values(record.editions).some((e) => e.current);
 
 /**
  * Checked 20 hours ago or more (2 hours when the page showed no price); with no concept, or a DLC

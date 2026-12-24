@@ -246,18 +246,22 @@ export class PsPriceService {
    * server has stored. Games not on sale (or not on the PS Store) aren't in it.
    */
   sales(games: readonly SaleGame[], plus?: boolean): Promise<Record<string, SaleOffers>> {
-    return this.postSales({ sales: games, plus });
+    return this.postSales<SaleOffers>({ sales: games, plus });
   }
 
   /**
    * The same for one batch of up to 20 games, after our server has asked the store again about
-   * each whose price wasn't checked yet today: the Wishlist's sale check.
+   * each whose price wasn't checked yet today: the Wishlist's sale check. Null is a game the store
+   * shows not to be on sale; one missing has no price we could read.
    */
-  checkSales(games: readonly SaleGame[], plus?: boolean): Promise<Record<string, SaleOffers>> {
+  checkSales(
+    games: readonly SaleGame[],
+    plus?: boolean,
+  ): Promise<Record<string, SaleOffers | null>> {
     return this.postSales({ sales: games, check: true, plus });
   }
 
-  private async postSales(body: object): Promise<Record<string, SaleOffers>> {
+  private async postSales<T = SaleOffers | null>(body: object): Promise<Record<string, T>> {
     const res = await fetch('/api/psn', {
       method: 'POST',
       headers: {
@@ -267,6 +271,6 @@ export class PsPriceService {
       body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`PS Store sales request failed (${res.status})`);
-    return ((await res.json()) as { sales: Record<string, SaleOffers> }).sales;
+    return ((await res.json()) as { sales: Record<string, T> }).sales;
   }
 }

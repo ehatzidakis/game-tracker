@@ -48,11 +48,11 @@
 
 - **Prices:** the ones on the covers, so PS Plus prices count exactly when they do there. Amounts are added in cents. The bar and cart follow the sale check as it corrects prices.
 - **Kept:** picks are remembered on this phone, per account. Turning On sale off, changing tab or closing the app keeps them, but ends selecting.
-- **Dropped:** a pick is forgotten when the store check says the game is no longer on sale, or when it leaves the Wishlist. It is not forgotten because prices are still loading or a check failed: it just isn't counted until there is a price.
+- **Dropped:** a pick is forgotten when the store check says the game is no longer on sale, or when it leaves the Wishlist. It is not forgotten because prices are still loading, a check failed or the store's page couldn't be read: it just isn't counted until there is a price.
 - **Room:** the page scrolls far enough for its last row to clear the bar, and toasts appear above the bar.
 - **Accessibility:** covers are pressed/unpressed buttons while selecting, the total is announced as it changes, targets are at least 44px in the bar and sheet, and Reduce Motion skips the slides.
 
-**Known limit:** the covers and the bar still don't name the edition; only the cart does.
+**Known limits:** the covers and the bar still don't name the edition; only the cart does. A game the store stops selling stays as a hidden pick, not counted, until Clear or until it leaves the Wishlist.
 
 ## Approaches
 

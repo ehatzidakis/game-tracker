@@ -9,6 +9,7 @@ import type { PricePoint, PsPriceRecord, TrackedGame } from './models.js';
 import { QUEUE_HORIZON_MS } from './opencritic-match.js';
 import {
   chooseEdition,
+  hasPrice,
   isPriceRecord,
   isPriceStale,
   recordPrice,
@@ -377,7 +378,8 @@ const CHECK_BUDGET_MS = 20_000;
  * Like `storedSales`, but first asks the store again for each game whose price wasn't checked yet
  * today, by this or anything else (a few at once, none started after 20 seconds). A check that
  * fails keeps the stored record, not tried again for an hour; a game with nothing stored is then
- * left out.
+ * left out. A game known not to be on sale is null; one with no price at all (never found, or a
+ * store page that couldn't be read) is left out, so the cart doesn't drop it over a glitch.
  */
 export async function checkedSales(
   db: Firestore,
@@ -388,7 +390,7 @@ export async function checkedSales(
     clock = Date.now,
     plus,
   }: { refresh?: typeof refreshPrice; clock?: () => number; plus?: boolean } = {},
-): Promise<Record<string, SaleOffers>> {
+): Promise<Record<string, SaleOffers | null>> {
   const startedAt = clock();
   const pick = new Map(games.map((g) => [g.id, g.edition ?? null]));
   const ids = [...pick.keys()];
@@ -423,10 +425,9 @@ export async function checkedSales(
   };
   await Promise.all(Array.from({ length: CHECK_AT_ONCE }, worker));
 
-  const sales: Record<string, SaleOffers> = {};
+  const sales: Record<string, SaleOffers | null> = {};
   for (const [id, record] of records) {
-    const sale = record ? saleOf(record, pick.get(id), now, plus) : null;
-    if (sale) sales[id] = sale;
+    if (record && hasPrice(record)) sales[id] = saleOf(record, pick.get(id), now, plus);
   }
   return sales;
 }

@@ -541,6 +541,8 @@ export class LibraryPage {
           const next = new Map(this.checked());
           for (const g of batch) next.set(g.id, sales[g.id] ?? null);
           this.checked.set(next);
+          // Only a game seen off sale: one missing from the answer had no price we could read.
+          this.cart.forget(batch.filter((g) => sales[g.id] === null).map((g) => g.id));
         }
         const done = (this.checking()?.done ?? 0) + batch.length;
         this.checking.set(done < games.length ? { done, total: games.length } : null);
@@ -572,13 +574,11 @@ export class LibraryPage {
     this.cart.setSource(this.saleActive() ? { games: this.shown(), sales: this.sales() } : null),
   );
   /**
-   * Picks go once the store says a game isn't on sale, or it leaves the Wishlist. Not while the
-   * library reads as empty: offline, that's its first answer.
+   * Picks go once a game leaves the Wishlist (and once the sale check sees it off sale, above).
+   * Not while the library reads as empty: offline, that's its first answer.
    */
   private readonly cartPicks = effect(() => {
-    if (!this.saleActive()) return;
-    this.cart.forget([...this.checked()].filter(([, sale]) => !sale).map(([id]) => id));
-    if (this.library.loading() || !this.library.games().length) return;
+    if (!this.saleActive() || this.library.loading() || !this.library.games().length) return;
     this.cart.keepOnly(new Set(this.saleGames().map((g) => g.id)));
   });
 

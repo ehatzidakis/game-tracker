@@ -25,7 +25,10 @@ const offers = (final: number): SaleOffers => ({
 });
 
 /** The Wishlist with On sale on. `checkSales` is what the store check answers. */
-async function open(checkSales: () => Promise<Record<string, SaleOffers>>, picks: number[] = []) {
+async function open(
+  checkSales: () => Promise<Record<string, SaleOffers | null>>,
+  picks: number[] = [],
+) {
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
@@ -125,8 +128,15 @@ describe('LibraryPage: selecting games on sale', () => {
   });
 
   it('forgets a pick the store check finds off sale', async () => {
-    const { cart } = await open(async () => ({ [STALKER]: offers(3000) }), [DYING, STALKER]);
+    const answer = { [DYING]: null, [STALKER]: offers(3000) };
+    const { cart } = await open(async () => answer, [DYING, STALKER]);
     expect([...cart.picked()]).toEqual([STALKER]);
+  });
+
+  it('keeps a pick whose price the store check couldn’t read, without counting it', async () => {
+    const { cart } = await open(async () => ({ [STALKER]: offers(3000) }), [DYING, STALKER]);
+    expect(cart.picked().size).toBe(2);
+    expect(cart.cart().total).toBe(3000);
   });
 
   it('keeps the picks when the store check fails', async () => {
