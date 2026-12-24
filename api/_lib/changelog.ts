@@ -20,6 +20,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2026-12-24-sale-cart',
+    date: '2026-12-24',
+    title: 'Add up the sale',
+    summary:
+      'Pick wishlisted games on sale and see what they’d cost together, and how much you’d save.',
+    items: [
+      'On the Wishlist, tap the % button for games on sale, then the ✓ button to start picking.',
+      'Tap the covers you’re thinking of buying: the bar at the bottom adds up the price and what you save.',
+      'Tap the bar for your cart: each game’s price, discount, edition and when its sale ends.',
+      'Your picks stay on this phone. A game leaves the cart when its sale ends.',
+      'It’s only for adding up: to buy, open a game from the cart and use its PlayStation Store button.',
+    ],
+  },
+  {
     id: '2026-12-20-wishlist-on-sale',
     date: '2026-12-20',
     title: 'What’s on sale on your wishlist',
