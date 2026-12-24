@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { LucideChevronRight } from '@lucide/angular';
+import { LucideChevronRight, LucideShoppingCart } from '@lucide/angular';
 import { euros } from '../core/ps-price';
 import { SaleCartService } from '../core/sale-cart';
 
@@ -11,7 +11,7 @@ import { SaleCartService } from '../core/sale-cart';
  */
 @Component({
   selector: 'app-cart-bar',
-  imports: [LucideChevronRight],
+  imports: [LucideChevronRight, LucideShoppingCart],
   // Takes no space in the frame's column.
   host: { class: 'contents' },
   template: `
@@ -35,8 +35,9 @@ import { SaleCartService } from '../core/sale-cart';
                   >You save {{ euros(c.saved) }}</span
                 >
               </span>
-              <span class="flex shrink-0 items-center gap-0.5 text-[17px] text-accent-raised">
-                Cart
+              <span class="flex shrink-0 items-center gap-1 text-accent-raised">
+                <span class="sr-only">Open cart</span>
+                <svg lucideShoppingCart [size]="22" [strokeWidth]="2" aria-hidden="true"></svg>
                 <svg lucideChevronRight [size]="20" [strokeWidth]="2.25" aria-hidden="true"></svg>
               </span>
             </button>

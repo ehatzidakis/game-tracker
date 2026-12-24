@@ -78,6 +78,19 @@ describe('CartSheet', () => {
     expect(text()).toContain('€44.98');
   });
 
+  it('shows each game’s sale percentage', async () => {
+    const { text } = await open();
+    expect(text()).toContain('-82%');
+    expect(text()).toContain('-40%');
+  });
+
+  it('shows a cart icon as its title, still named for screen readers', async () => {
+    const { el } = await open();
+    const title = el.querySelector('h2')!;
+    expect(title.querySelector('svg')).not.toBeNull();
+    expect(title.querySelector('.sr-only')?.textContent).toBe('Cart');
+  });
+
   it('marks a PS Plus price', async () => {
     const { el } = await open();
     expect(el.querySelectorAll('app-ps-plus-icon').length).toBe(1);
@@ -118,6 +131,13 @@ describe('CartBar', () => {
     expect(text()).toContain('You save €65.00');
     el.querySelector('button')!.click();
     expect(cart.open()).toBe(true);
+  });
+
+  it('shows a cart icon, not the word, but says it to screen readers', async () => {
+    const { el, fixture } = render(CartBar, [DYING]);
+    await fixture.whenStable();
+    expect(el.querySelector('svg[lucideShoppingCart]')).not.toBeNull();
+    expect(el.querySelector('.sr-only')?.textContent).toBe('Open cart');
   });
 
   it('says "1 game" for one', async () => {

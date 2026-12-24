@@ -38,6 +38,7 @@
     You save                    −€65.00
     Total                        €44.98
 
+- Later the same day, at the owner's request: a cart icon stands in for the word "Cart" in the bar and the sheet's title, and each row shows its sale percentage beside the struck full price.
 - The sale that ends soonest is first; games with no end date are last.
 - A PS Plus price has the PS Plus mark.
 - The row names the edition the price is for ("Deluxe Edition"), as the game page's edition list does, when the game has more than one edition for sale. Nothing is added when that name is just the game's own. (Asked for by the owner, 2026-12-24.)

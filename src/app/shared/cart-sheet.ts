@@ -1,6 +1,6 @@
 import { Component, effect, ElementRef, inject, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { LucideX } from '@lucide/angular';
+import { LucideShoppingCart, LucideX } from '@lucide/angular';
 import { cardArt } from '../../../api/_lib/models.js';
 import { BrowseService } from '../core/browse';
 import { euros } from '../core/ps-price';
@@ -11,7 +11,7 @@ import { PsPlusIcon } from './ps-plus-icon';
 /** The cart, as a bottom sheet: the games you picked and what they cost. Rendered once, in the shell. */
 @Component({
   selector: 'app-cart-sheet',
-  imports: [Cover, PsPlusIcon, LucideX],
+  imports: [Cover, PsPlusIcon, LucideShoppingCart, LucideX],
   template: `
     <dialog
       #dialog
@@ -25,7 +25,10 @@ import { PsPlusIcon } from './ps-plus-icon';
         <div class="px-2 pb-[max(env(safe-area-inset-bottom),8px)]">
           <div class="grouped rounded-[14px]! bg-sheet! backdrop-blur-xl">
             <div class="flex items-center justify-between pl-4">
-              <h2 id="cart-sheet-title" class="text-[17px] leading-5.5 font-semibold">Cart</h2>
+              <h2 id="cart-sheet-title">
+                <svg lucideShoppingCart [size]="22" [strokeWidth]="2" aria-hidden="true"></svg>
+                <span class="sr-only">Cart</span>
+              </h2>
               <button
                 type="button"
                 class="min-h-12 px-4 text-[17px] text-accent-raised active:opacity-60"
@@ -69,9 +72,14 @@ import { PsPlusIcon } from './ps-plus-icon';
                         }
                         {{ euros(row.sale.cents) }}
                       </span>
-                      <s class="block text-[13px] leading-4.5 text-muted"
-                        ><span class="sr-only">full price </span>{{ euros(row.sale.base) }}</s
-                      >
+                      <span class="block text-[13px] leading-4.5">
+                        <span class="font-semibold text-accent-raised">{{
+                          row.sale.discount
+                        }}</span>
+                        <s class="ml-1.5 text-muted"
+                          ><span class="sr-only">full price </span>{{ euros(row.sale.base) }}</s
+                        >
+                      </span>
                     </span>
                   </button>
                   <button
