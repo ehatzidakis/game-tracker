@@ -1,6 +1,14 @@
 import type { EditionView } from '../../../api/_lib/models.js';
 import type { StorePrice } from '../../../api/_lib/ps-store.js';
-import { cardSale, editionRows, euros, historyRows, priceTag, saleLines } from './ps-price';
+import {
+  cardSale,
+  editionRows,
+  euros,
+  historyRows,
+  priceTag,
+  saleEditionName,
+  saleLines,
+} from './ps-price';
 
 const noon = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d, 12);
 
@@ -330,9 +338,12 @@ describe('cardSale', () => {
       now: euros(3000),
       discount: '-50%',
       cents: 3000,
+      base: 6000,
       percent: 50,
       plus: false,
       until: null,
+      endsAt: null,
+      edition: null,
     });
   });
 
@@ -358,5 +369,23 @@ describe('cardSale', () => {
   it('is null when only the PS Plus price is on sale and you’re not a member', () => {
     expect(cardSale({ price: null, plusPrice: offer(3000) }, false)).toBeNull();
     expect(cardSale(null)).toBeNull();
+  });
+});
+
+describe('saleEditionName', () => {
+  const named = (edition: string, editionName?: string) => ({ edition: { edition, editionName } });
+
+  it('gives the short edition name', () => {
+    expect(saleEditionName(named('ELDEN RING Deluxe Edition PS4 & PS5'), 'Elden Ring')).toBe(
+      'Deluxe Edition',
+    );
+    expect(saleEditionName(named('ELDEN RING', 'Deluxe Edition'), 'Elden Ring')).toBe(
+      'Deluxe Edition',
+    );
+  });
+
+  it('is null when it is just the game, or not known', () => {
+    expect(saleEditionName(named('ELDEN RING PS4 & PS5'), 'Elden Ring')).toBeNull();
+    expect(saleEditionName({ edition: null }, 'Elden Ring')).toBeNull();
   });
 });

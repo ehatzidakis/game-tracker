@@ -1,7 +1,12 @@
 import { inject, Injectable } from '@angular/core';
 import type { EditionView, PricePoint, PsPriceView } from '../../../api/_lib/models.js';
 import type { SaleOffers } from '../../../api/_lib/ps-price-record.js';
-import { editionLabel, percentOff, type StoreOffer } from '../../../api/_lib/ps-store.js';
+import {
+  editionLabel,
+  normaliseStoreName,
+  percentOff,
+  type StoreOffer,
+} from '../../../api/_lib/ps-store.js';
 import { AuthService } from './auth.service';
 
 /** The one edition the header, sale lines and history are about. */
@@ -171,12 +176,18 @@ export interface CardSale {
   discount: string;
   /** The price in cents, for sorting by price. */
   cents: number;
+  /** The full price in cents. */
+  base: number;
   /** Percent off, 0–100, for sorting by the biggest sale. */
   percent: number;
   /** The PS Plus price: what a member pays. */
   plus: boolean;
   /** When the sale ends, "Until 9 Jan"; null when the store gives no end. */
   until: string | null;
+  /** The same end in milliseconds, for putting the soonest first. */
+  endsAt: number | null;
+  /** The edition the price is for, when the store sells more than one (see saleEditionName). */
+  edition: SaleOffers['edition'] | null;
 }
 
 /**
@@ -195,10 +206,20 @@ export function cardSale(sale: SaleOffers | null | undefined, plus?: boolean): C
     now: euros(offer.final),
     discount,
     cents: offer.final,
+    base: offer.base,
     percent: labelled ? Number(labelled[1]) : Math.round((1 - offer.final / offer.base) * 100),
     plus: offer === sale.plusPrice,
     until: offer.endsAt ? `Until ${END.format(offer.endsAt)}` : null,
+    endsAt: offer.endsAt,
+    edition: sale.edition ?? null,
   };
+}
+
+/** The sale's edition as the game page's list names it; null when that's just the game's name. */
+export function saleEditionName(sale: Pick<CardSale, 'edition'>, gameName: string): string | null {
+  if (!sale.edition) return null;
+  const label = editionLabel(sale.edition, gameName);
+  return normaliseStoreName(label) === normaliseStoreName(gameName) ? null : label;
 }
 
 /** A game for the On sale filter: its IGDB id and your edition pick. */
