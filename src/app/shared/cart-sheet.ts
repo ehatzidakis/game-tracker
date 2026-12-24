@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { LucideShoppingCart, LucideX } from '@lucide/angular';
 import { cardArt } from '../../../api/_lib/models.js';
 import { BrowseService } from '../core/browse';
+import { percentOff } from '../../../api/_lib/ps-store.js';
 import { euros } from '../core/ps-price';
 import { type CartRow, SaleCartService } from '../core/sale-cart';
 import { Cover } from './cover';
@@ -100,7 +101,12 @@ import { PsPlusIcon } from './ps-plus-icon';
               </div>
               <div class="flex justify-between gap-3 text-muted">
                 <dt>You save</dt>
-                <dd>−{{ euros(c.saved) }}</dd>
+                <dd>
+                  <span class="mr-1.5 font-semibold text-accent-raised">{{
+                    percentOff(c.base, c.total)
+                  }}</span>
+                  −{{ euros(c.saved) }}
+                </dd>
               </div>
               <div class="mt-1 flex justify-between gap-3 text-[17px] font-semibold">
                 <dt>Total</dt>
@@ -143,6 +149,7 @@ export class CartSheet {
   private readonly router = inject(Router);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   protected readonly euros = euros;
+  protected readonly percentOff = percentOff;
   protected readonly cardArt = cardArt;
 
   constructor() {

@@ -84,6 +84,12 @@ describe('CartSheet', () => {
     expect(text()).toContain('-40%');
   });
 
+  it('shows the whole cart’s sale percentage beside what you save', async () => {
+    const { text } = await open();
+    // €44.98 instead of €109.98; the games' own are -82% and -40%.
+    expect(text()).toMatch(/You save\s*-59%\s*−€65\.00/);
+  });
+
   it('shows a cart icon as its title, still named for screen readers', async () => {
     const { el } = await open();
     const title = el.querySelector('h2')!;
