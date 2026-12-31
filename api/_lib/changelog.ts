@@ -20,18 +20,6 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
-    id: '2026-12-31-dlc-playtime',
-    date: '2026-12-31',
-    title: 'Playtime counts once, DLC included',
-    summary: 'A game’s playtime now says when it includes DLC, and DLC no longer repeats it.',
-    items: [
-      'A puzzle piece after a game’s playtime means it includes DLC you’ve played, with a number for two or more.',
-      'DLC no longer shows its main game’s playtime, so it goes last when you sort by Playtime.',
-      'The hours next to each year in Completed count main games only.',
-    ],
-    silent: true,
-  },
-  {
     id: '2026-12-24-sale-cart',
     date: '2026-12-24',
     title: 'Add up the sale',

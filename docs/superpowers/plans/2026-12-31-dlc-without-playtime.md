@@ -47,4 +47,4 @@
 
 ### Task 3: Docs
 
-- [x] DESIGN.md, PLAN.md, and a silent What's new entry.
+- [x] DESIGN.md and PLAN.md. No What's new entry (the owner's call).
