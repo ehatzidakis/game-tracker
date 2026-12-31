@@ -520,23 +520,33 @@
                  is HowLongToBeat's Completionist, and its trophy sits there too, in the Platinum
                  colour, even without a time), or over the logo without a completion style.
                  Otherwise your time played in a badge of its own (Completed, Shelved, and Backlog
-                 games you're playing), a Platinum's trophy left of it or alone without a time; or Pre-ordered, only while it's on the Wishlist (a
+                 games you're playing; never DLC, whose time is its main game's: a puzzle piece
+                 after the main game's time says it includes DLC), a Platinum's trophy left of it or alone without a time; or Pre-ordered, only while it's on the Wishlist (a
                  pre-order that's out is just a game you own). DLC says so with its copy icon, top right.
                  A sold game says "Sold" in a small badge stacked right above, so the badge below
                  stays in the same spot on every card. -->
             @let hltb = coverHltb(game);
             <!-- On sale: none of these, the price says it all. -->
-            @let clock =
-              !hltb && !saleActive() && showsPlaytime(game) ? coverPlaytime(game.hoursPlayed) : '';
+            @let clock = !hltb && !saleActive() ? coverPlaytime(game) : '';
             @let platinum = !saleActive() && isPlatinum(game);
             <!-- Too wide for the cover (three-digit times): compact HowLongToBeat, with the logo
                  up beside your time, where there's room for it, and smaller figures if need be. -->
             @let fit = hltb ? hltbFit(hltb, coverWidth(), dense) : null;
+            <!-- Too wide with a trophy and the DLC marker (small phones): drawn tighter. -->
+            @let dlc = clock ? dlcCount(game) : 0;
+            @let tight =
+              !!clock && clockTight(clock, { platinum, dlc, cover: coverWidth(), dense });
             <div class="cover-bottom">
               <div class="cover-badges">
                 <div
                   class="absolute flex flex-col items-start gap-1"
-                  [class]="fit?.compact ? 'bottom-1 left-1' : 'bottom-1.5 left-1.5'"
+                  [class]="
+                    fit?.compact
+                      ? 'bottom-1 left-1'
+                      : tight
+                        ? 'bottom-1.5 left-1'
+                        : 'bottom-1.5 left-1.5'
+                  "
                 >
                   @if (game.sold) {
                     <span
@@ -572,7 +582,11 @@
                                 ? 'ml-2.5 justify-self-start'
                                 : hltb.platinum
                                   ? 'w-0 justify-end justify-self-end'
-                                  : ''
+                                  : !hltb.dlc
+                                    ? ''
+                                    : hltb.mineColumn === 2
+                                      ? 'w-0 justify-self-start'
+                                      : 'ml-1.5 w-0 justify-center justify-self-center'
                           "
                           [style.grid-column]="
                             !fit.compact
@@ -592,6 +606,12 @@
                             ></svg>
                           }
                           <span>{{ hltb.mine }}</span>
+                          @if (hltb.dlc) {
+                            <ng-container
+                              [ngTemplateOutlet]="dlcMark"
+                              [ngTemplateOutletContext]="{ $implicit: hltb.dlc, dense }"
+                            />
+                          }
                         </span>
                       }
                       @if (!fit.compact || (row === 2 && hltb.mineColumn !== 2)) {
@@ -628,7 +648,8 @@
                     </span>
                   } @else if (clock || platinum) {
                     <span
-                      class="num flex min-h-4.25 items-center gap-0.5 rounded-[5px] bg-badge px-1.5 py-0.75 text-[11px] leading-none font-semibold tracking-normal"
+                      class="num flex min-h-4.25 items-center gap-0.5 rounded-[5px] bg-badge py-0.75 text-[11px] leading-none font-semibold tracking-normal whitespace-nowrap"
+                      [class]="tight ? 'px-1' : 'px-1.5'"
                       role="img"
                       [attr.aria-label]="clockLabel(game)"
                     >
@@ -642,6 +663,12 @@
                       }
                       @if (clock) {
                         <span>{{ clock }}</span>
+                        @if (dlc) {
+                          <ng-container
+                            [ngTemplateOutlet]="dlcMark"
+                            [ngTemplateOutletContext]="{ $implicit: dlc, dense }"
+                          />
+                        }
                       }
                     </span>
                   } @else if (
@@ -710,6 +737,16 @@
       </li>
     }
   </ul>
+</ng-template>
+
+<!-- After your time: it includes DLC (the DLC covers' own icon), and how many from two up. -->
+<ng-template #dlcMark let-count let-dense="dense">
+  <span class="ml-px flex shrink-0 items-center gap-px text-white">
+    <svg lucidePuzzle class="block shrink-0" [size]="dense ? 9 : 10" [strokeWidth]="2.5"></svg>
+    @if (count > 1) {
+      <span>{{ count }}</span>
+    }
+  </span>
 </ng-template>
 
 <!-- A card's sale, with On sale on: how much off in the accent, then the price you'd pay (with the

@@ -47,7 +47,7 @@ import { daysBetween, pickRelease } from '../../../../api/_lib/release.js';
 import { trophiesFromMain, trophyDateOf } from '../../../../api/_lib/psn-groups.js';
 import { frameStyle, ZOOM_MAX } from '../../core/art-frame';
 import { countdown, isReleased, today } from '../../core/dates';
-import { formatPlaytime } from '../../core/playtime';
+import { formatPlaytime, playedDlc, playedHours } from '../../core/playtime';
 import {
   coverUrl,
   DLC_GAME_TYPES,
@@ -377,6 +377,11 @@ export class GamePage {
     return fields.hours || fields.completed || fields.purchase ? fields : null;
   });
 
+  /** You played a DLC of this game's too, so its time includes it. */
+  private readonly timeIncludesDlc = computed(() =>
+    playedDlc(this.library.games()).has(this.tracked()?.igdbId ?? -1),
+  );
+
   /**
    * Your progress, as big values with a small caption under each: when you completed it
    * ("6 Nov 2026" over "Completed") or your status, how far you got ("Main + sides"), and time played (PlayStation's, with its
@@ -402,9 +407,12 @@ export class GamePage {
     } else {
       stats.push({ value: statusLabel(t.status), caption: 'Status' });
     }
-    const played = formatPlaytime(t.hoursPlayed);
+    // None on a DLC: it's part of its main game's, whose caption says so.
+    const played = formatPlaytime(playedHours(t));
     if (played && (this.hoursFromPsn() || fields.hours)) {
-      stats.push({ value: played, caption: 'Playtime', psn: this.hoursFromPsn() });
+      // Too long for its column, so it breaks after the comma (a no-break space before DLC).
+      const caption = this.timeIncludesDlc() ? 'Playtime, incl.\u00a0DLC' : 'Playtime';
+      stats.push({ value: played, caption, psn: this.hoursFromPsn() });
     }
     return stats;
   });
@@ -556,7 +564,7 @@ export class GamePage {
   });
   /**
    * A DLC you own whose main game isn't in your library, while PlayStation is linked: the main
-   * game's name, to say why it gets no PlayStation time or trophies. Null otherwise.
+   * game's name, to say why it gets no PlayStation trophies. Null otherwise.
    */
   protected readonly dlcWithoutPsn = computed(() => {
     const t = this.tracked();
