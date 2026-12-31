@@ -37,7 +37,14 @@ import {
 } from '../../../../api/_lib/models.js';
 import { countdown, today } from '../../core/dates';
 import { localDate, nextReleaseIds } from '../calendar/calendar-groups';
-import { formatPlaytime, formatPlaytimeClock, formatPlaytimeHours } from '../../core/playtime';
+import {
+  formatPlaytime,
+  formatPlaytimeClock,
+  formatPlaytimeHours,
+  playedDlc,
+  playedHours,
+  showsPlaytime,
+} from '../../core/playtime';
 import { eventCompany } from '../../../../api/_lib/igdb-events.js';
 import { BrowseService } from '../../core/browse';
 import { EventsService } from '../../core/events.service';
@@ -73,11 +80,11 @@ import {
   DEFAULT_SORT,
   groupByYear,
   coverHltb,
+  clockTight,
   coverWidth,
   hltbFit,
   isPlatinum,
   type CoverHltb,
-  showsPlaytime,
   LIBRARY_TABS,
   searchLibrary,
   splitEvents,
@@ -114,6 +121,9 @@ const SORTS: SortOption[] = [
   { key: 'release', label: 'Release date', short: 'Release' },
   { key: 'critics', label: 'OpenCritic' },
 ];
+/** What a screen reader says for the puzzle piece after a time. */
+const includingDlc = (count: number) =>
+  count ? `including ${count} ${count === 1 ? 'DLC' : 'DLCs'}` : '';
 const PLAYTIME = { key: 'playtime', label: 'Playtime' } as const;
 /** HowLongToBeat's three times, together in the menu in its own order. */
 const HLTB_SORTS: SortOption[] = [
@@ -650,12 +660,10 @@ export class LibraryPage {
   /** Hours played across a year's completed games, rounded: "4 in 2026 · 120 h". */
   protected groupHours(games: readonly TrackedGame[]): number {
     if (this.filter() !== 'completed') return 0;
-    return Math.round(countedHours(games, this.completedGames()));
+    return Math.round(countedHours(games));
   }
-  /** Every game in Completed, for counting a DLC's PlayStation time once. */
-  private readonly completedGames = computed(() =>
-    this.listed().filter((g) => g.status === 'completed'),
-  );
+  /** How many DLC each main game's time includes, for the puzzle piece after it. */
+  private readonly dlcCounts = computed(() => playedDlc(this.library.games()));
   /** Cards a row: 3, or 4 (smaller, same details), remembered on this device. */
   protected readonly columns = signal(remembered<'3' | '4'>('library-columns', '3', ['3', '4']));
   protected toggleColumns(): void {
@@ -677,9 +685,11 @@ export class LibraryPage {
 
   /** HowLongToBeat's times on a cover, with your time over the matching one; null while off. */
   protected coverHltb(game: TrackedGame): CoverHltb | null {
-    return this.hltbShown() && !this.saleActive() ? coverHltb(game, today()) : null;
+    if (!this.hltbShown() || this.saleActive()) return null;
+    return coverHltb(game, today(), this.dlcCount(game));
   }
   protected readonly hltbFit = hltbFit;
+  protected readonly clockTight = clockTight;
   private readonly screenWidth = signal(window.innerWidth);
   /** A cover's width as the grid is now, so a wide badge can be drawn to fit it. */
   protected readonly coverWidth = computed(() =>
@@ -688,7 +698,10 @@ export class LibraryPage {
   protected onResize(): void {
     this.screenWidth.set(window.innerWidth);
   }
-  protected readonly showsPlaytime = showsPlaytime;
+  /** How many DLC a game's time includes. */
+  protected dlcCount(game: TrackedGame): number {
+    return this.dlcCounts().get(game.igdbId) ?? 0;
+  }
 
   /** What a screen reader says for the badge. */
   protected hltbLabel(hltb: CoverHltb): string {
@@ -697,14 +710,18 @@ export class LibraryPage {
     const yours = [
       hltb.platinum ? 'Platinum' : '',
       hltb.mine ? `you played ${hltb.mine} hours` : '',
+      includingDlc(hltb.dlc),
     ]
       .filter(Boolean)
       .join(', ');
     return yours ? `${times}; ${yours}` : times;
   }
-  /** Time played on a cover: "137h 51m", or at four a row to the nearest hour ("138h"). */
-  protected coverPlaytime(hours: number | null | undefined): string {
-    if (!hours) return '';
+  /**
+   * Time played on a cover: "137h 51m", or at four a row to the nearest hour ("138h"). Empty for
+   * none, and for a DLC (its time is its main game's).
+   */
+  protected coverPlaytime(game: TrackedGame): string {
+    const hours = showsPlaytime(game) ? playedHours(game) : null;
     return this.columns() === '4' ? formatPlaytimeHours(hours) : formatPlaytimeClock(hours);
   }
 
@@ -735,11 +752,13 @@ export class LibraryPage {
   });
   protected readonly isPlatinum = isPlatinum;
 
-  /** What a screen reader says for the badge with your time: "Platinum, 34h 21m played". */
+  /** What a screen reader says for the badge with your time: "Platinum, 34h 21m played, including 1 DLC". */
   protected clockLabel(game: TrackedGame): string {
+    const played = formatPlaytime(playedHours(game));
     return [
       isPlatinum(game) ? 'Platinum' : '',
-      game.hoursPlayed ? `${formatPlaytime(game.hoursPlayed)} played` : '',
+      played ? `${played} played` : '',
+      played ? includingDlc(this.dlcCount(game)) : '',
     ]
       .filter(Boolean)
       .join(', ');

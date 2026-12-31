@@ -1,6 +1,7 @@
 import type { GamingEvent, TrackedGame } from '../../../../api/_lib/models.js';
 import {
   browseOrder,
+  clockTight,
   compareBy,
   countedHours,
   EVENT_SORTS,
@@ -171,6 +172,20 @@ describe('library sorting', () => {
       'B',
       'D',
     ]);
+  });
+
+  it('puts DLC last by playtime, with the games without one, A–Z either way', () => {
+    const played = () => [
+      game('Phantom Liberty', { parentId: 1, hoursPlayed: 137 }),
+      game('Hades', { hoursPlayed: 20 }),
+      game('Burning Shores', { parentId: 2, hoursPlayed: 113 }),
+      game('Cyberpunk', { hoursPlayed: 137 }),
+    ];
+    const last = ['Burning Shores', 'Phantom Liberty'];
+    const sorted = (reversed: boolean) =>
+      names(played().sort(compareBy('playtime', 'completed', today, reversed)));
+    expect(sorted(false)).toEqual(['Cyberpunk', 'Hades', ...last]);
+    expect(sorted(true)).toEqual(['Hades', 'Cyberpunk', ...last]);
   });
 
   it('sorts by OpenCritic score, highest first, games without one last either way', () => {
@@ -407,6 +422,7 @@ describe('HowLongToBeat on the covers', () => {
       mine: '34',
       platinum: true,
       mineColumn: 6,
+      dlc: 0,
     });
     expect(done('main_sides')?.mineColumn).toBe(4);
     expect(done('main_sides')?.platinum).toBe(false);
@@ -426,6 +442,7 @@ describe('HowLongToBeat on the covers', () => {
       mine: '5',
       platinum: false,
       mineColumn: 1,
+      dlc: 0,
     });
   });
 
@@ -448,7 +465,19 @@ describe('HowLongToBeat on the covers', () => {
       mine: null,
       platinum: true,
       mineColumn: 6,
+      dlc: 0,
     });
+  });
+
+  it('says how many DLC your time includes, only next to a time of yours', () => {
+    const done = { status: 'completed', completion: 'main', ...times } as const;
+    expect(coverHltb(game('Main', { ...done, hoursPlayed: 34 }), today, 2)?.dlc).toBe(2);
+    expect(coverHltb(game('Main', { ...done, hoursPlayed: null }), today, 2)?.dlc).toBe(0);
+  });
+
+  it('shows a DLC its own times to beat, without a time of yours', () => {
+    const dlc = game('DLC', { status: 'completed', parentId: 1, hoursPlayed: 137, ...times });
+    expect(coverHltb(dlc, today)).toMatchObject({ cells: ['12', '24', '31'], mine: null });
   });
 
   it('shows nothing without any time, or on a Wishlist game not out yet', () => {
@@ -503,11 +532,13 @@ describe('HowLongToBeat’s badge fits its cover', () => {
     mine: string | null = null,
     platinum = false,
     mineColumn = 1,
+    dlc = 0,
   ) => ({
     cells,
     mine,
     platinum,
     mineColumn,
+    dlc,
   });
   // Each cover's width on phones 360, 375, 390 and 430 wide.
   const phones = [360, 375, 390, 430];
@@ -529,6 +560,19 @@ describe('HowLongToBeat’s badge fits its cover', () => {
       hltbFit(badge(['60', '101', '134'], '142', true, 6), coverWidth(390, false), false),
     ).toEqual({ compact: true, size: 11, gap: 5 });
     expect(hltbFit(badge(['8', '12', '20']), coverWidth(430, true), true).compact).toBe(false);
+  });
+
+  it('makes room for the DLC your time includes', () => {
+    const times = ['8', '12', '20'];
+    const wide = coverWidth(430, true);
+    expect(hltbFit(badge(times, '9', false, 4), wide, true).compact).toBe(false);
+    expect(hltbFit(badge(times, '9', false, 4, 2), wide, true).compact).toBe(true);
+    // Compact, the row over the times reaches past its column, so the figures stay as big.
+    const width = coverWidth(390, true);
+    const long = ['60', '101', '134'];
+    expect(hltbFit(badge(long, '142', false, 2, 2), width, true)).toEqual(
+      hltbFit(badge(long, null), width, true),
+    );
   });
 
   it('tightens for three-digit times at four a row', () => {
@@ -611,19 +655,13 @@ describe('hours in Completed’s year totals', () => {
   const dlc = (igdbId: number, completedAt: number, extra: Partial<TrackedGame> = psn(100)) =>
     game(`DLC ${igdbId}`, { igdbId, parentId: 1, status: 'completed', completedAt, ...extra });
 
-  it('counts a DLC’s PlayStation time once, with its main game or its first-completed DLC', () => {
-    const first = dlc(2, 200);
-    const later = dlc(3, 300);
-    // With its main game in Completed, the DLC adds nothing.
-    expect(countedHours([main, first], [main, first])).toBe(100);
-    // Without it, the DLC carries the time.
-    expect(countedHours([first], [first])).toBe(100);
-    // Two such DLC in different years: only the one completed first carries it.
-    expect(countedHours([first], [first, later])).toBe(100);
-    expect(countedHours([later], [first, later])).toBe(0);
-    // Hours typed in for a DLC (not PlayStation's) are its own.
-    const typed = dlc(4, 400, { hoursPlayed: 5 });
-    expect(countedHours([main, typed], [main, typed])).toBe(105);
+  it('adds up main games only, as their covers show: a DLC never adds its hours', () => {
+    const phantom = dlc(2, 200);
+    expect(countedHours([main, phantom])).toBe(100);
+    // Its main game not in the group, or not Completed: still none of its own.
+    expect(countedHours([phantom])).toBe(0);
+    // Hours typed in for a DLC don't show either.
+    expect(countedHours([main, dlc(4, 400, { hoursPlayed: 5 })])).toBe(100);
   });
 });
 
@@ -659,5 +697,22 @@ describe('sale and HowLongToBeat sorts', () => {
       'B',
       'C',
     ]);
+  });
+});
+
+describe('your time’s badge fits its cover', () => {
+  const tight = (clock: string, phone: number, dense: boolean, platinum: boolean, dlc: number) =>
+    clockTight(clock, { platinum, dlc, cover: coverWidth(phone, dense), dense });
+
+  it('is drawn tighter only when a trophy and the DLC marker make it too wide', () => {
+    // As on every cover before the marker.
+    for (const phone of [360, 375, 390, 430]) {
+      expect(tight('137h 51m', phone, false, true, 0)).toBe(false);
+      expect(tight('138h', phone, true, true, 0)).toBe(false);
+    }
+    expect(tight('137h 51m', 360, false, true, 1)).toBe(false);
+    expect(tight('137h 51m', 360, false, true, 2)).toBe(true);
+    expect(tight('137h 51m', 390, false, true, 2)).toBe(false);
+    expect(tight('138h', 360, true, true, 2)).toBe(true);
   });
 });

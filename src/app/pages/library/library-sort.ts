@@ -9,6 +9,7 @@ import {
   type TrackedGame,
 } from '../../../../api/_lib/models.js';
 import { isReleased } from '../../core/dates';
+import { playedHours, showsPlaytime } from '../../core/playtime';
 import { searchable, titleMatcher } from '../../core/title-search';
 
 /** Which copies a tab shows: everything, or only discs, downloads, subscription or rented games. */
@@ -125,7 +126,7 @@ export function orderFor(state: OrderState, nearest: boolean): boolean | 'neares
  * Each sort's usual order, or the opposite when `reversed`. Games missing the value (no date,
  * no rating, no playtime, no OpenCritic score) stay last either way.
  * - (Recent, commented out: last changed first.) Name: A–Z. Date completed: latest first. Rating: highest first.
- *   Playtime: most played first. Release date: newest first. OpenCritic: highest Top Critic
+ *   Playtime: most played first (DLC has none, so it goes last). Release date: newest first. OpenCritic: highest Top Critic
  *   Average first, from `scores` (by IGDB id). HowLongToBeat (Main story, Main + extra,
  *   Completionist): shortest first, so the quick ones lead a backlog. On the Wishlist only games
  *   already out count (the ones whose cover shows the times); the rest go last.
@@ -161,7 +162,7 @@ export function compareBy(
     case 'rating':
       return byValue((g) => g.rating, dir);
     case 'playtime':
-      return byValue((g) => g.hoursPlayed || null, dir);
+      return byValue(playedHours, dir);
     case 'hltb-main':
     case 'hltb-extra':
     case 'hltb-completionist': {
@@ -204,6 +205,14 @@ export interface YearGroup {
 }
 
 /**
+ * Hours played across some of the Completed games (a year's group), as their covers show them: a
+ * DLC adds none, its time is part of its main game's.
+ */
+export function countedHours(group: readonly TrackedGame[]): number {
+  return group.reduce((sum, g) => sum + (playedHours(g) ?? 0), 0);
+}
+
+/**
  * Splits an already-sorted tab into year groups, when its sort calls for it:
  * - Completed by date completed: the year you finished each game, latest first.
  * - Wishlist by release date: the year each upcoming game comes out, soonest first, then games
@@ -212,39 +221,6 @@ export interface YearGroup {
  *   that isn't grouped, the rest go above it in one group without a title.
  * Other tabs and sorts aren't grouped (null).
  */
-/**
- * Hours played across some of the Completed games (a year's group), counting PlayStation's time
- * once: a DLC's PlayStation time is its main game's (PlayStation can't split it), so it adds
- * nothing when its main game is in Completed, and otherwise only the DLC completed first (of
- * those of that main game in Completed) adds it. Hours typed in for a DLC are its own.
- */
-export function countedHours(
-  group: readonly TrackedGame[],
-  completed: readonly TrackedGame[],
-): number {
-  const completedIds = new Set(completed.map((g) => g.igdbId));
-  const carrier = new Map<number, TrackedGame>();
-  for (const g of completed) {
-    if (g.parentId == null || !(g.playstation?.playSeconds ?? 0)) continue;
-    const had = carrier.get(g.parentId);
-    const earlier =
-      !had ||
-      (g.completedAt ?? Infinity) < (had.completedAt ?? Infinity) ||
-      ((g.completedAt ?? Infinity) === (had.completedAt ?? Infinity) && g.igdbId < had.igdbId);
-    if (earlier) carrier.set(g.parentId, g);
-  }
-  let sum = 0;
-  for (const g of group) {
-    const fromPsn = g.parentId != null && (g.playstation?.playSeconds ?? 0) > 0;
-    if (fromPsn) {
-      if (completedIds.has(g.parentId!)) continue;
-      if (carrier.get(g.parentId!)?.igdbId !== g.igdbId) continue;
-    }
-    sum += g.hoursPlayed ?? 0;
-  }
-  return sum;
-}
-
 export function groupByYear(
   tab: Status,
   sort: Sort,
@@ -378,15 +354,6 @@ export function hltbHours(times: HltbTimes | null | undefined): string[] {
   return [times.main, times.extra, times.completionist].map(wholeHours);
 }
 
-/** Covers that show your time played: Completed, Shelved, and Backlog games you're playing. */
-export function showsPlaytime(game: TrackedGame): boolean {
-  return (
-    game.status === 'completed' ||
-    game.status === 'shelved' ||
-    (game.status === 'backlog' && !!game.playing)
-  );
-}
-
 /** A completed game you got the Platinum in: its cover shows a small trophy left of your time. */
 export function isPlatinum(game: TrackedGame): boolean {
   return game.status === 'completed' && game.completion === 'platinum';
@@ -412,20 +379,30 @@ export interface CoverHltb {
    * logo, without a completion style (a game you're playing, or one shelved).
    */
   mineColumn: number;
+  /** How many DLC your time includes, for the puzzle piece after it; 0 without a time. */
+  dlc: number;
 }
 
 /**
  * HowLongToBeat's times for a cover, when it has some: on every tab, except Wishlist games not
  * out yet. Covers that show your time played put it over the matching time instead of in a
- * badge of its own; a Platinum puts its trophy there too, over Completionist.
+ * badge of its own; a Platinum puts its trophy there too, over Completionist. `dlc` is how many
+ * DLC that time includes.
  */
-export function coverHltb(game: TrackedGame, today: string): CoverHltb | null {
+export function coverHltb(game: TrackedGame, today: string, dlc = 0): CoverHltb | null {
   if (game.status === 'wishlist' && !isReleased(game, today)) return null;
   const cells = hltbHours(game.hltb);
   if (!cells.length) return null;
-  const mine = showsPlaytime(game) && game.hoursPlayed ? wholeHours(game.hoursPlayed) : null;
+  const hours = showsPlaytime(game) ? playedHours(game) : null;
+  const mine = hours ? wholeHours(hours) : null;
   const cell = game.completion ? COMPLETION_CELL[game.completion] : null;
-  return { cells, mine, platinum: isPlatinum(game), mineColumn: cell === null ? 1 : 2 + cell * 2 };
+  return {
+    cells,
+    mine,
+    platinum: isPlatinum(game),
+    mineColumn: cell === null ? 1 : 2 + cell * 2,
+    dlc: mine ? dlc : 0,
+  };
 }
 
 /** A Library cover's width on a screen this wide (the frame stops growing at 448px). */
@@ -436,6 +413,27 @@ export function coverWidth(screen: number, dense: boolean): number {
 
 /** A digit's width by its size: iPhone's font, the widest of the phones' (semibold, tabular). */
 const DIGIT = 0.64;
+
+/** The width the DLC marker adds after your time: a puzzle piece, and how many from two up. */
+function dlcMark(dlc: number, dense: boolean): number {
+  if (!dlc) return 0;
+  return 3 + (dense ? 9 : 10) + (dlc > 1 ? 1 + String(dlc).length * 11 * DIGIT : 0);
+}
+
+/**
+ * Whether the badge with your time ("137h 51m") is too wide for its cover with a Platinum's trophy
+ * and the DLC marker beside it, so it's drawn tighter: 4px from the edge and 4px of padding.
+ */
+export function clockTight(
+  clock: string,
+  o: { platinum: boolean; dlc: number; cover: number; dense: boolean },
+): boolean {
+  const digits = clock.replace(/\D/g, '').length * 11 * DIGIT;
+  const units = clock.includes('m') ? 18 : 7;
+  const trophy = o.platinum ? (o.dense ? 11 : 12) : 0;
+  // Its padding, then 6px of cover left of it and 4px right of it.
+  return digits + units + trophy + dlcMark(o.dlc, o.dense) + 12 + 10 > o.cover;
+}
 
 /**
  * Whether HowLongToBeat's badge fits its cover as it is, or is drawn compact: no logo beside the
@@ -448,7 +446,7 @@ export function hltbFit(
 ): { compact: boolean; size: number; gap: number } {
   const normalGap = dense ? 4 : 5;
   const trophy = hltb.platinum ? (dense ? 11 : 12) : 0;
-  const mine = (hltb.mine?.length ?? 0) * 11 * DIGIT + trophy;
+  const mine = (hltb.mine?.length ?? 0) * 11 * DIGIT + trophy + dlcMark(hltb.dlc, dense);
   const columns = hltb.cells.map((cell, i) =>
     Math.max(cell.length * 11 * DIGIT, hltb.mineColumn === i * 2 + 2 ? mine : 0),
   );
@@ -458,9 +456,11 @@ export function hltbFit(
   const full = logo + fixed + columns.reduce((a, b) => a + b, 0);
   if (full + 8 <= cover) return { compact: false, size: 11, gap: normalGap };
   // Compact: 4px either side of it, 6px of padding, two hairlines and four gaps of 2px or more. Over the last
-  // column the trophy and your time reach leftwards, so they don't widen it.
+  // column the trophy and your time reach leftwards, so they don't widen it; nor does a time with
+  // the DLC marker, which reaches past its column.
   const digits = hltb.cells.reduce((sum, cell, i) => {
-    const own = hltb.mineColumn === i * 2 + 2 && !hltb.platinum ? (hltb.mine?.length ?? 0) : 0;
+    const widens = hltb.mineColumn === i * 2 + 2 && !hltb.platinum && !hltb.dlc;
+    const own = widens ? (hltb.mine?.length ?? 0) : 0;
     return sum + Math.max(cell.length, own);
   }, 0);
   const fit = Math.floor(((cover - 24) / (digits * DIGIT)) * 2) / 2;

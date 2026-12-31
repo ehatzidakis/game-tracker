@@ -2,7 +2,12 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, ElementRef, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LucideCheck, LucideChevronDown, LucideChevronRight, LucideTrophy } from '@lucide/angular';
-import { cardArt, type TrackedGame, type TrophyCounts } from '../../../../api/_lib/models.js';
+import {
+  cardArt,
+  isDlc,
+  type TrackedGame,
+  type TrophyCounts,
+} from '../../../../api/_lib/models.js';
 import { BrowseService } from '../../core/browse';
 import { LibraryService } from '../../core/library.service';
 import { formatPlaytime } from '../../core/playtime';
@@ -37,8 +42,9 @@ export function trophySummary(
   return { earned: sum(t.earned), of: sum(t.defined), progress: t.progress };
 }
 
-/** PlayStation's playtime ("34h 21m"), empty without one. */
+/** PlayStation's playtime ("34h 21m"), empty without one, and for a DLC (it's its main game's). */
 export function psnPlaytime(game: TrackedGame): string {
+  if (isDlc(game)) return '';
   return formatPlaytime((game.playstation?.playSeconds ?? 0) / 3600);
 }
 

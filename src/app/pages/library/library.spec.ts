@@ -174,3 +174,56 @@ describe('LibraryPage: selecting games on sale', () => {
     expect(cart.picked().has(DYING)).toBe(true);
   });
 });
+
+describe('LibraryPage: a time that includes DLC', () => {
+  /** Completed with these games, HowLongToBeat's times off unless `hltb`. */
+  async function completed(all: Partial<TrackedGame>[], hltb = false) {
+    const page = await open(stillOnSale);
+    rememberLibraryTab('completed');
+    page.fixture.destroy();
+    localStorage.setItem('library-hltb', hltb ? '1' : '0');
+    page.games.set(
+      all.map((g) => ({ ...game(g.igdbId!, `Game ${g.igdbId}`), status: 'completed', ...g })),
+    );
+    const fixture = TestBed.createComponent(LibraryPage);
+    for (let i = 0; i < 5; i++) {
+      await new Promise((r) => setTimeout(r));
+      await fixture.whenStable();
+    }
+    const el = fixture.nativeElement as HTMLElement;
+    return (id: number, label: string) =>
+      [...el.querySelectorAll(`[data-browse-id="${id}"] [aria-label]`)]
+        .map((e) => e.getAttribute('aria-label')!)
+        .find((l) => l.includes(label));
+  }
+  const main = { igdbId: 1, hoursPlayed: 137.85, completion: 'platinum' } as const;
+  const dlc = (igdbId: number) => ({ igdbId, parentId: 1, hoursPlayed: 137.85 });
+
+  it('marks the main game’s time and shows none on the DLC', async () => {
+    const label = await completed([main, dlc(2)]);
+    expect(label(1, 'played')).toBe('Platinum, 137h 51m played, including 1 DLC');
+    expect(label(2, 'played')).toBeUndefined();
+  });
+
+  it('counts the DLC, and says nothing without a time or without DLC', async () => {
+    const label = await completed([main, dlc(2), dlc(3), { igdbId: 4, hoursPlayed: 5 }]);
+    expect(label(1, 'played')).toBe('Platinum, 137h 51m played, including 2 DLCs');
+    expect(label(4, 'played')).toBe('5h played');
+    TestBed.resetTestingModule();
+    const timeless = await completed([{ ...main, hoursPlayed: null }, dlc(2)]);
+    expect(timeless(1, 'Platinum')).toBe('Platinum');
+  });
+
+  it('says it in HowLongToBeat’s badge too', async () => {
+    const hltb = { main: 26, extra: 63, completionist: 106 };
+    const label = await completed(
+      [
+        { ...main, hltb },
+        { ...dlc(2), hltb },
+      ],
+      true,
+    );
+    expect(label(1, 'HowLongToBeat')).toContain('you played 138 hours, including 1 DLC');
+    expect(label(2, 'HowLongToBeat')).not.toContain('you played');
+  });
+});

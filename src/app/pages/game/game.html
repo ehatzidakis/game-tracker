@@ -316,20 +316,20 @@
           @for (s of progress(); track s.caption) {
             <div class="min-w-0">
               <p class="num truncate text-[17px] leading-5.5 font-semibold">{{ s.value }}</p>
-              <p class="flex items-center gap-1 text-[13px] leading-4.5 text-muted">
+              <p class="flex items-start gap-1 text-[13px] leading-4.5 text-muted">
                 @if (s.psn) {
                   <svg
                     viewBox="0 0 24 24"
                     width="13"
                     height="13"
                     fill="currentColor"
-                    class="shrink-0"
+                    class="mt-0.75 shrink-0"
                     aria-label="From PlayStation"
                   >
                     <path [attr.d]="playstationLogo" />
                   </svg>
                 }
-                <span class="truncate">{{ s.caption }}</span>
+                <span class="line-clamp-2">{{ s.caption }}</span>
               </p>
             </div>
           }
@@ -397,7 +397,7 @@
       </button>
     } @else if (dlcWithoutPsn(); as main) {
       <p class="px-4 text-[13px] leading-4.5 text-muted">
-        Add {{ main }} to your Library to get its PlayStation time and trophies.
+        Add {{ main }} to your Library to get its PlayStation trophies.
       </p>
     }
 

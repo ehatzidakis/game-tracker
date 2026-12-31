@@ -42,5 +42,7 @@ describe('Now playing', () => {
     expect(psnPlaytime(g)).toBe('34h 21m');
     expect(trophySummary(game(2, 'B'))).toBeNull();
     expect(psnPlaytime(game(2, 'B'))).toBe('');
+    // A DLC's PlayStation time is its main game's, so it shows none.
+    expect(psnPlaytime({ ...g, parentId: 9 })).toBe('');
   });
 });

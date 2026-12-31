@@ -1418,6 +1418,33 @@ describe('GamePage', () => {
     expect(sheet2.request()?.fields).toEqual({ purchase: true, hours: false, completed: true });
     expect(sheet2.request()?.statusEdit?.hoursFromPsn).toBe(true);
   });
+  it('says a playtime includes the DLC you played, and shows none on the DLC', async () => {
+    const hours = {
+      hoursPlayed: 137.85,
+      playstation: {
+        playSeconds: 137.85 * 3600,
+        firstPlayedAt: null,
+        lastPlayedAt: null,
+        trophies: null,
+        syncedAt: 0,
+      },
+    };
+    const main = tracked({ status: 'completed', releaseDate: '2020-01-01', ...hours });
+    const dlc = (extra: Partial<TrackedGame>) =>
+      ownedDlc({ igdbId: 900, parentId: main.igdbId, ...hours, ...extra });
+    const progress = async (game: TrackedGame, others: TrackedGame[]) => {
+      TestBed.resetTestingModule();
+      return stats((await render(game, details, NO_OPENCRITIC, others)).el, 'Progress');
+    };
+    const time = '137h 51m / Playtime';
+    expect(await progress(main, [dlc({ status: 'completed' })])).toContain(`${time}, incl. DLC`);
+    // Not started: the time can't include it.
+    expect(await progress(main, [dlc({ status: 'backlog' })])).toContain(time);
+    expect((await progress(dlc({ igdbId: main.igdbId, parentId: 1 }), [])).join()).not.toContain(
+      'Playtime',
+    );
+  });
+
   it('keeps your own hours when PlayStation has no playtime for the game', async () => {
     const { el } = await render(
       tracked({
@@ -1684,7 +1711,7 @@ describe('GamePage', () => {
   });
 
   it('tells you to add the main game when a DLC you own can’t get PlayStation data', async () => {
-    const note = 'Add Test Game to your Library to get its PlayStation time and trophies.';
+    const note = 'Add Test Game to your Library to get its PlayStation trophies.';
     const linked = async (others: TrackedGame[]) => {
       const r = await render(ownedDlc({}), dlcDetails, NO_OPENCRITIC, others);
       r.settings.set({
