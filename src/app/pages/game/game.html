@@ -294,20 +294,9 @@
   <!-- What matters at a glance, in cards with room to breathe, filling the first screen (Shown
        at and the rest are a scroll away): your progress, your trophies, the scores (critics,
        players, yours) with HowLongToBeat, and your purchase. Big values, small captions; only
-       what there is. Edited from the pencil by the "My data" title. -->
+       what there is. Edited from the three dots in the top bar. -->
   @if (tracked()) {
-    <div class="mt-6 flex items-center gap-3">
-      <h2 class="min-w-0 flex-1 text-[20px] leading-6 font-semibold">My data</h2>
-      <!-- 44px to tap; the negative margins keep it to the title's line. -->
-      <button
-        type="button"
-        class="-my-2.5 -mr-3 grid size-11 shrink-0 place-items-center text-accent active:opacity-60"
-        aria-label="Edit my data"
-        (click)="editMyData()"
-      >
-        <svg lucidePencil [size]="20" [strokeWidth]="2.25"></svg>
-      </button>
-    </div>
+    <h2 class="mt-6 text-[20px] leading-6 font-semibold">My data</h2>
   }
   <div class="flex flex-col gap-2.5" [class]="tracked() ? 'mt-3' : 'mt-5'">
     @if (progress().length) {

@@ -68,7 +68,8 @@ async function open(
   const button = (text: string) =>
     [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
   /** Taps Adjust artwork / Adjust background and waits for the editor, which loads lazily. */
-  const adjust = async (text: string) => {
+  const adjust = async (text: 'Adjust artwork' | 'Adjust background') => {
+    if (!button(text)) click(artRow(el, text === 'Adjust artwork' ? 'artwork' : 'background')!);
     click(button(text));
     await fixture.whenStable();
     fixture.detectChanges();
@@ -93,10 +94,9 @@ const both = (
   artworks: { cover: 'c1', choices: ['a1', 'a2'], current: null, frame: null, ...art },
   backgrounds: { choices: ['s1', 's2', 's3'], current, frame: null },
 });
-const tab = (el: HTMLElement, name: string) =>
-  [...el.querySelectorAll('[role=tablist] [role=tab]')].find(
-    (t) => t.textContent!.trim() === name,
-  ) as HTMLButtonElement | undefined;
+/** The Edit (or Close) button on the Artwork or Background row. */
+const artRow = (el: HTMLElement, name: 'artwork' | 'background') =>
+  el.querySelector(`button[aria-controls="sheet-${name}"]`) as HTMLButtonElement | null;
 
 describe('DetailsSheetOutlet', () => {
   describe('the Completed date', () => {
@@ -279,6 +279,7 @@ describe('DetailsSheetOutlet', () => {
 
     it('picks the card’s artwork: the cover or one of the artworks', async () => {
       const { el, click, save, result } = await open({ completion: 'main' }, {}, artworks(null));
+      click(artRow(el, 'artwork')!);
       expect(choices(el).map((b) => b.getAttribute('aria-pressed'))).toEqual([
         'true',
         'false',
@@ -292,6 +293,7 @@ describe('DetailsSheetOutlet', () => {
 
     it('goes back to IGDB’s cover, and saves nothing when untouched', async () => {
       const back = await open({ completion: 'main' }, {}, artworks('a1'));
+      back.click(artRow(back.el, 'artwork')!);
       expect(choices(back.el)[1].getAttribute('aria-pressed')).toBe('true');
       back.click(choices(back.el)[0]);
       back.save();
@@ -312,25 +314,78 @@ describe('DetailsSheetOutlet', () => {
     const arts = (el: HTMLElement) =>
       [...el.querySelectorAll('button[aria-label^="Artwork"]')] as HTMLButtonElement[];
 
-    it('shows Artwork and Background as tabs, Artwork first', async () => {
+    it('keeps Artwork and Background closed until Edit, one open at a time', async () => {
       const { el, click } = await open({ completion: 'main' }, {}, both(null));
-      expect(tab(el, 'Artwork')?.getAttribute('aria-selected')).toBe('true');
-      expect(tab(el, 'Background')?.getAttribute('aria-selected')).toBe('false');
-      expect(arts(el)).toHaveLength(3);
-      expect(shots(el)).toHaveLength(0);
-      click(tab(el, 'Background')!);
-      expect(tab(el, 'Background')?.getAttribute('aria-selected')).toBe('true');
+      const states = () =>
+        (['artwork', 'background'] as const).map((n) => [
+          artRow(el, n)!.textContent!.trim(),
+          artRow(el, n)!.getAttribute('aria-expanded'),
+        ]);
+      expect(states()).toEqual([
+        ['Edit', 'false'],
+        ['Edit', 'false'],
+      ]);
+      expect([arts(el).length, shots(el).length]).toEqual([0, 0]);
+      click(artRow(el, 'artwork')!);
+      expect(states()).toEqual([
+        ['Close', 'true'],
+        ['Edit', 'false'],
+      ]);
+      expect([arts(el).length, shots(el).length]).toEqual([3, 0]);
+      click(artRow(el, 'background')!);
+      expect(states()).toEqual([
+        ['Edit', 'false'],
+        ['Close', 'true'],
+      ]);
       expect(arts(el)).toHaveLength(0);
       expect(shots(el).map((b) => b.getAttribute('aria-pressed'))).toEqual([
         'true',
         'false',
         'false',
       ]);
+      click(artRow(el, 'background')!);
+      expect([arts(el).length, shots(el).length]).toEqual([0, 0]);
+    });
+
+    it('closes them again the next time the sheet opens', async () => {
+      const first = await open({ completion: 'main' }, {}, both(null));
+      first.click(artRow(first.el, 'background')!);
+      first.click(first.button('Cancel'));
+      const extras = both(null);
+      const sheet = TestBed.inject(DetailsSheet);
+      const fields = { purchase: false, hours: false, completed: false };
+      void sheet.edit(game, fields, '2026-11-28', [], undefined, extras);
+      first.detect();
+      await first.fixture.whenStable();
+      first.detect();
+      expect(artRow(first.el, 'background')!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('holds the pictures in the same box, one or many, with Adjust under it', async () => {
+      const { el, click, button } = await open(
+        { completion: 'main' },
+        {},
+        { backgrounds: { choices: ['s1'], current: null, frame: null } },
+      );
+      click(artRow(el, 'background')!);
+      const box = el.querySelector('.art-box')!;
+      expect(box.contains(shots(el)[0])).toBe(true);
+      expect(box.contains(button('Adjust background'))).toBe(false);
+    });
+
+    it('still saves a pick whose row was closed again', async () => {
+      const { el, click, save, result } = await open({ completion: 'main' }, {}, both(null));
+      click(artRow(el, 'background')!);
+      click(shots(el)[2]);
+      click(artRow(el, 'background')!);
+      save();
+      await Promise.resolve();
+      expect(result()).toMatchObject({ backgroundId: 's3' });
     });
 
     it('saves the screenshot you pick, and nothing when you keep the one shown', async () => {
       const picked = await open({ completion: 'main' }, {}, both(null));
-      picked.click(tab(picked.el, 'Background')!);
+      picked.click(artRow(picked.el, 'background')!);
       picked.click(shots(picked.el)[2]);
       expect(shots(picked.el)[2].getAttribute('aria-pressed')).toBe('true');
       picked.save();
@@ -339,7 +394,7 @@ describe('DetailsSheetOutlet', () => {
       TestBed.resetTestingModule();
 
       const kept = await open({ completion: 'main' }, {}, both('s2'));
-      kept.click(tab(kept.el, 'Background')!);
+      kept.click(artRow(kept.el, 'background')!);
       expect(shots(kept.el)[1].getAttribute('aria-pressed')).toBe('true');
       kept.click(shots(kept.el)[1]);
       kept.save();
@@ -356,14 +411,14 @@ describe('DetailsSheetOutlet', () => {
           backgrounds: both(null).backgrounds,
         },
       );
-      expect(tab(el, 'Artwork')?.getAttribute('aria-selected')).toBe('true');
+      click(artRow(el, 'artwork')!);
       expect(arts(el).map((b) => b.getAttribute('aria-label'))).toEqual(['Artwork: IGDB cover']);
-      click(tab(el, 'Background')!);
+      click(artRow(el, 'background')!);
       expect(shots(el)).toHaveLength(3);
     });
 
-    it('shows only the screenshots, without tabs, for a game with no cover or artworks', async () => {
-      const { el } = await open(
+    it('shows only the Background row for a game with no cover or artworks', async () => {
+      const { el, click } = await open(
         { completion: 'main' },
         {},
         {
@@ -371,9 +426,9 @@ describe('DetailsSheetOutlet', () => {
           backgrounds: both(null).backgrounds,
         },
       );
-      expect(el.querySelector('[role=tablist]')).toBeNull();
+      expect(artRow(el, 'artwork')).toBeNull();
+      click(artRow(el, 'background')!);
       expect(shots(el)).toHaveLength(3);
-      expect(el.textContent).toContain('Background');
     });
   });
 
@@ -411,8 +466,7 @@ describe('DetailsSheetOutlet', () => {
           backgrounds: { choices: [], current: null, frame: null },
         },
       );
-      expect(sheet.el.querySelector('[role=tablist]')).toBeNull();
-      expect(sheet.el.textContent).toContain('Artwork');
+      expect(artRow(sheet.el, 'background')).toBeNull();
       await sheet.adjust('Adjust artwork');
       zoomTo(sheet, '2');
       sheet.click(sheet.button('Done'));
@@ -423,7 +477,7 @@ describe('DetailsSheetOutlet', () => {
 
     it('frames the first screenshot when no background is picked', async () => {
       const sheet = await open({ completion: 'main' }, {}, both(null));
-      sheet.click(tab(sheet.el, 'Background')!);
+      sheet.click(artRow(sheet.el, 'background')!);
       await sheet.adjust('Adjust background');
       zoomTo(sheet, '2');
       sheet.save();
@@ -451,6 +505,7 @@ describe('DetailsSheetOutlet', () => {
 
       const frame = { id: 'a1', x: 0.2, y: 0.5, zoom: 2 };
       const other = await open({ completion: 'main' }, {}, both(null, { current: 'a1', frame }));
+      other.click(artRow(other.el, 'artwork')!);
       other.click(arts(other.el)[2]);
       await other.adjust('Adjust artwork');
       expect(zoomRange(other.el).value).toBe('1');
@@ -459,6 +514,7 @@ describe('DetailsSheetOutlet', () => {
     it('loads the editor lazily, holding its frame’s space meanwhile', async () => {
       TestBed.configureTestingModule({ deferBlockBehavior: DeferBlockBehavior.Manual });
       const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1' }));
+      sheet.click(artRow(sheet.el, 'artwork')!);
       sheet.click(sheet.button('Adjust artwork'));
       const [artBlock] = await sheet.fixture.getDeferBlocks();
       expect(artBlock).toBeDefined();
@@ -472,7 +528,7 @@ describe('DetailsSheetOutlet', () => {
       expect(sheet.el.querySelector('.art-adjust-placeholder')).toBeNull();
 
       sheet.click(sheet.button('Done'));
-      sheet.click(tab(sheet.el, 'Background')!);
+      sheet.click(artRow(sheet.el, 'background')!);
       sheet.click(sheet.button('Adjust background'));
       const [bgBlock] = await sheet.fixture.getDeferBlocks();
       await bgBlock.render(DeferBlockState.Placeholder);
@@ -487,6 +543,7 @@ describe('DetailsSheetOutlet', () => {
     it('keeps the saved framing of an art picked again after adjusting another', async () => {
       const frame = { id: 'a1', x: 0.2, y: 0.5, zoom: 1.5 };
       const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1', frame }));
+      sheet.click(artRow(sheet.el, 'artwork')!);
       sheet.click(arts(sheet.el)[2]);
       await sheet.adjust('Adjust artwork');
       zoomTo(sheet, '2');
@@ -504,6 +561,7 @@ describe('DetailsSheetOutlet', () => {
     it('keeps the saved framing of an art picked again after resetting another', async () => {
       const frame = { id: 'a1', x: 0.2, y: 0.5, zoom: 1.5 };
       const sheet = await open({ completion: 'main' }, {}, both(null, { current: 'a1', frame }));
+      sheet.click(artRow(sheet.el, 'artwork')!);
       sheet.click(arts(sheet.el)[2]);
       await sheet.adjust('Adjust artwork');
       sheet.click(sheet.button('Reset'));
@@ -520,7 +578,7 @@ describe('DetailsSheetOutlet', () => {
       const extras = both(null);
       extras.backgrounds!.frame = { id: 's1', x: 0.5, y: 0.3, zoom: 1.5 };
       const sheet = await open({ completion: 'main' }, {}, extras);
-      sheet.click(tab(sheet.el, 'Background')!);
+      sheet.click(artRow(sheet.el, 'background')!);
       sheet.click(shots(sheet.el)[1]);
       await sheet.adjust('Adjust background');
       zoomTo(sheet, '2');

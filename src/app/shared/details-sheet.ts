@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   Component,
   computed,
   effect,
@@ -32,6 +33,7 @@ import { parsePlaytime, splitPlaytime } from '../core/playtime';
 import { FitWidth } from './fit-content';
 import { RatingSlider } from './rating-slider';
 import { ArtAdjust } from './art-adjust';
+import { reducedMotion } from './swipe';
 
 /** Your own data about a game: what you paid, where and when, and how long you played. */
 export interface MyData {
@@ -626,151 +628,172 @@ export function parsePrice(text: string): number | null | undefined {
           @if (hasArt || hasBg) {
             <!-- The art card: Artwork (the card's art: IGDB's cover, then its artworks, each cropped as
                  the card shows it) and Background (the screenshot across the top of the game's page),
-                 as tabs when the game has both. Wrapping grids (no sideways scrolling); the art loads
-                 as it's scrolled to. Adjust, under each grid, frames the image ticked in its place. -->
-            <div class="grouped mt-2 rounded-[14px]! bg-sheet! px-4 pt-3 pb-4 backdrop-blur-xl">
-              @if (hasArt && hasBg) {
-                <div class="segmented mb-3" role="tablist" aria-label="Art">
+                 each a closed row whose Edit opens its pictures, one row at a time. The pictures are
+                 in a box of one height however many there are (.art-box), scrolling inside it; the
+                 art loads as it's scrolled to. Adjust, under the box, frames the image ticked in
+                 its place. -->
+            <div #artCard class="grouped mt-2 rounded-[14px]! bg-sheet! backdrop-blur-xl">
+              @if (hasArt) {
+                <div class="row">
+                  <h3 class="flex-1">Artwork</h3>
                   <button
                     type="button"
-                    role="tab"
-                    [attr.aria-selected]="artTab() === 'artwork'"
-                    (click)="artTab.set('artwork'); adjusting.set(null)"
+                    class="-my-2.75 -mr-4 px-4 py-2.75 text-accent-raised active:opacity-60"
+                    aria-controls="sheet-artwork"
+                    [attr.aria-label]="(artOpen() === 'artwork' ? 'Close ' : 'Edit ') + 'artwork'"
+                    [attr.aria-expanded]="artOpen() === 'artwork'"
+                    (click)="toggleArt('artwork')"
                   >
-                    Artwork
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    [attr.aria-selected]="artTab() === 'background'"
-                    (click)="artTab.set('background'); adjusting.set(null)"
-                  >
-                    Background
+                    {{ artOpen() === 'artwork' ? 'Close' : 'Edit' }}
                   </button>
                 </div>
-              } @else {
-                <h3 class="pb-2 text-[13px] leading-4.5 text-muted">
-                  {{ hasArt ? 'Artwork' : 'Background' }}
-                </h3>
               }
-              @if (hasArt && (!hasBg || artTab() === 'artwork')) {
-                @if (adjusting() === 'artwork') {
-                  <!-- The editor loads on first use, kept out of the app's first download; until
+              @if (hasArt && artOpen() === 'artwork') {
+                <div id="sheet-artwork" class="px-4 pb-4">
+                  @if (adjusting() === 'artwork') {
+                    <!-- The editor loads on first use, kept out of the app's first download; until
                        then a box the size of its frame holds the space. -->
-                  @defer (on immediate) {
-                    <app-art-adjust
-                      [src]="artworkSrc()"
-                      [imageId]="artworkShownId()!"
-                      [aspect]="3 / 4"
-                      [frame]="artworkFrameNow()"
-                      (frameChange)="artworkFrameEdit.set({ id: artworkShownId()!, frame: $event })"
-                      (done)="adjusting.set(null)"
-                    />
-                  } @placeholder {
-                    <div
-                      class="art-adjust-placeholder mx-auto aspect-(--aspect) w-2/3 rounded-[6px] bg-raised"
-                      [style.--aspect]="3 / 4"
-                    ></div>
-                  }
-                } @else {
-                  <div class="grid grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      class="relative rounded-[6px] active:opacity-70"
-                      [class.art-picked]="artworkNow() === null"
-                      aria-label="Artwork: IGDB cover"
-                      [attr.aria-pressed]="artworkNow() === null"
-                      (click)="artworkPick.set(null)"
-                    >
-                      <app-cover [coverId]="art!.cover" [name]="req.name" />
-                      @if (artworkNow() === null) {
-                        <span class="art-tick" aria-hidden="true">
-                          <svg lucideCheck [size]="14" [strokeWidth]="3"></svg>
-                        </span>
-                      }
-                    </button>
-                    @for (id of art!.choices; track id; let i = $index) {
+                    @defer (on immediate) {
+                      <app-art-adjust
+                        [src]="artworkSrc()"
+                        [imageId]="artworkShownId()!"
+                        [aspect]="3 / 4"
+                        [frame]="artworkFrameNow()"
+                        (frameChange)="
+                          artworkFrameEdit.set({ id: artworkShownId()!, frame: $event })
+                        "
+                        (done)="adjusting.set(null)"
+                      />
+                    } @placeholder {
+                      <div
+                        class="art-adjust-placeholder mx-auto aspect-(--aspect) w-2/3 rounded-[6px] bg-raised"
+                        [style.--aspect]="3 / 4"
+                      ></div>
+                    }
+                  } @else {
+                    <div #artBox class="art-box">
+                      <div class="grid grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          class="relative rounded-[6px] active:opacity-70"
+                          [class.art-picked]="artworkNow() === null"
+                          aria-label="Artwork: IGDB cover"
+                          [attr.aria-pressed]="artworkNow() === null"
+                          (click)="artworkPick.set(null)"
+                        >
+                          <app-cover [coverId]="art!.cover" [name]="req.name" />
+                          @if (artworkNow() === null) {
+                            <span class="art-tick" aria-hidden="true">
+                              <svg lucideCheck [size]="14" [strokeWidth]="3"></svg>
+                            </span>
+                          }
+                        </button>
+                        @for (id of art!.choices; track id; let i = $index) {
+                          <button
+                            type="button"
+                            class="relative rounded-[6px] active:opacity-70"
+                            [class.art-picked]="artworkNow() === id"
+                            [attr.aria-label]="'Artwork ' + (i + 1)"
+                            [attr.aria-pressed]="artworkNow() === id"
+                            (click)="artworkPick.set(id)"
+                          >
+                            <app-cover [coverId]="id" [artwork]="true" [name]="''" />
+                            @if (artworkNow() === id) {
+                              <span class="art-tick" aria-hidden="true">
+                                <svg lucideCheck [size]="14" [strokeWidth]="3"></svg>
+                              </span>
+                            }
+                          </button>
+                        }
+                      </div>
+                    </div>
+                    @if (artworkShownId()) {
                       <button
                         type="button"
-                        class="relative rounded-[6px] active:opacity-70"
-                        [class.art-picked]="artworkNow() === id"
-                        [attr.aria-label]="'Artwork ' + (i + 1)"
-                        [attr.aria-pressed]="artworkNow() === id"
-                        (click)="artworkPick.set(id)"
+                        class="mt-3 w-full py-1 text-[17px] text-accent-raised active:opacity-60"
+                        (click)="adjusting.set('artwork')"
                       >
-                        <app-cover [coverId]="id" [artwork]="true" [name]="''" />
-                        @if (artworkNow() === id) {
-                          <span class="art-tick" aria-hidden="true">
-                            <svg lucideCheck [size]="14" [strokeWidth]="3"></svg>
-                          </span>
-                        }
+                        Adjust artwork
                       </button>
                     }
-                  </div>
-                  @if (artworkShownId()) {
-                    <button
-                      type="button"
-                      class="mt-3 w-full py-1 text-[17px] text-accent-raised active:opacity-60"
-                      (click)="adjusting.set('artwork')"
-                    >
-                      Adjust artwork
-                    </button>
                   }
-                }
-              } @else if (hasBg) {
-                @if (adjusting() === 'background') {
-                  @defer (on immediate) {
-                    <app-art-adjust
-                      [src]="coverUrl(backgroundNow()!, 'screenshot_big')"
-                      [imageId]="backgroundNow()!"
-                      [aspect]="bannerAspect()"
-                      [frame]="backgroundFrameNow()"
-                      (frameChange)="
-                        backgroundFrameEdit.set({ id: backgroundNow()!, frame: $event })
-                      "
-                      (done)="adjusting.set(null)"
-                    />
-                  } @placeholder {
-                    <div
-                      class="art-adjust-placeholder aspect-(--aspect) rounded-[6px] bg-raised"
-                      [style.--aspect]="bannerAspect()"
-                    ></div>
-                  }
-                } @else {
-                  <div class="grid grid-cols-2 gap-2">
-                    @for (id of bg!.choices; track id; let i = $index) {
+                </div>
+              }
+              @if (hasBg) {
+                <div class="row">
+                  <h3 class="flex-1">Background</h3>
+                  <button
+                    type="button"
+                    class="-my-2.75 -mr-4 px-4 py-2.75 text-accent-raised active:opacity-60"
+                    aria-controls="sheet-background"
+                    [attr.aria-label]="
+                      (artOpen() === 'background' ? 'Close ' : 'Edit ') + 'background'
+                    "
+                    [attr.aria-expanded]="artOpen() === 'background'"
+                    (click)="toggleArt('background')"
+                  >
+                    {{ artOpen() === 'background' ? 'Close' : 'Edit' }}
+                  </button>
+                </div>
+              }
+              @if (hasBg && artOpen() === 'background') {
+                <div id="sheet-background" class="px-4 pb-4">
+                  @if (adjusting() === 'background') {
+                    @defer (on immediate) {
+                      <app-art-adjust
+                        [src]="coverUrl(backgroundNow()!, 'screenshot_big')"
+                        [imageId]="backgroundNow()!"
+                        [aspect]="bannerAspect()"
+                        [frame]="backgroundFrameNow()"
+                        (frameChange)="
+                          backgroundFrameEdit.set({ id: backgroundNow()!, frame: $event })
+                        "
+                        (done)="adjusting.set(null)"
+                      />
+                    } @placeholder {
+                      <div
+                        class="art-adjust-placeholder aspect-(--aspect) rounded-[6px] bg-raised"
+                        [style.--aspect]="bannerAspect()"
+                      ></div>
+                    }
+                  } @else {
+                    <div #artBox class="art-box">
+                      <div class="grid grid-cols-2 gap-2">
+                        @for (id of bg!.choices; track id; let i = $index) {
+                          <button
+                            type="button"
+                            class="relative rounded-[6px] active:opacity-70"
+                            [class.art-picked]="backgroundNow() === id"
+                            [attr.aria-label]="'Background: screenshot ' + (i + 1)"
+                            [attr.aria-pressed]="backgroundNow() === id"
+                            (click)="backgroundPick.set(id)"
+                          >
+                            <img
+                              [src]="coverUrl(id, 'screenshot_med')"
+                              alt=""
+                              loading="lazy"
+                              class="block aspect-video w-full rounded-[6px] bg-raised object-cover"
+                            />
+                            @if (backgroundNow() === id) {
+                              <span class="art-tick" aria-hidden="true">
+                                <svg lucideCheck [size]="14" [strokeWidth]="3"></svg>
+                              </span>
+                            }
+                          </button>
+                        }
+                      </div>
+                    </div>
+                    @if (backgroundNow()) {
                       <button
                         type="button"
-                        class="relative rounded-[6px] active:opacity-70"
-                        [class.art-picked]="backgroundNow() === id"
-                        [attr.aria-label]="'Background: screenshot ' + (i + 1)"
-                        [attr.aria-pressed]="backgroundNow() === id"
-                        (click)="backgroundPick.set(id)"
+                        class="mt-3 w-full py-1 text-[17px] text-accent-raised active:opacity-60"
+                        (click)="adjusting.set('background')"
                       >
-                        <img
-                          [src]="coverUrl(id, 'screenshot_med')"
-                          alt=""
-                          loading="lazy"
-                          class="block aspect-video w-full rounded-[6px] bg-raised object-cover"
-                        />
-                        @if (backgroundNow() === id) {
-                          <span class="art-tick" aria-hidden="true">
-                            <svg lucideCheck [size]="14" [strokeWidth]="3"></svg>
-                          </span>
-                        }
+                        Adjust background
                       </button>
                     }
-                  </div>
-                  @if (backgroundNow()) {
-                    <button
-                      type="button"
-                      class="mt-3 w-full py-1 text-[17px] text-accent-raised active:opacity-60"
-                      (click)="adjusting.set('background')"
-                    >
-                      Adjust background
-                    </button>
                   }
-                }
+                </div>
               }
             </div>
           }
@@ -969,6 +992,16 @@ export function parsePrice(text: string): number | null | undefined {
       }
     }
     /* The artwork picked: a blue outline and a tick in its corner. */
+    /* About two rows, the next one cut off to show there's more. The padding (and the margin that
+       undoes it) leaves room for the picked outline, which the scrolling would clip. */
+    .art-box {
+      position: relative;
+      height: 256px;
+      margin: -4px;
+      padding: 4px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
     .art-picked {
       outline: 2px solid var(--color-accent);
       outline-offset: 2px;
@@ -1006,8 +1039,15 @@ export class DetailsSheetOutlet {
   protected readonly backToPsn = signal(false);
   /** The card's art you tapped: an artwork's id, null for IGDB's cover; undefined: untouched. */
   protected readonly artworkPick = signal<string | null | undefined>(undefined);
-  /** Which art the art card shows when it has both: the card's artwork or the page's background. */
-  protected readonly artTab = signal<'artwork' | 'background'>('artwork');
+  /** The art card's row whose pictures are open: the card's artwork or the page's background. */
+  protected readonly artOpen = signal<'artwork' | 'background' | null>(null);
+  private readonly artCard = viewChild<ElementRef<HTMLElement>>('artCard');
+  private readonly artBox = viewChild<ElementRef<HTMLElement>>('artBox');
+  /** Edit (or Close) on a row: one open at a time, on its pictures rather than Adjust. */
+  protected toggleArt(art: 'artwork' | 'background'): void {
+    this.artOpen.update((open) => (open === art ? null : art));
+    this.adjusting.set(null);
+  }
   /** The background screenshot you tapped; undefined: untouched. */
   protected readonly backgroundPick = signal<string | undefined>(undefined);
   /** The background shown as picked: your tap, else your saved pick, else the first screenshot. */
@@ -1020,7 +1060,7 @@ export class DetailsSheetOutlet {
     const pick = this.artworkPick();
     return pick !== undefined ? pick : (this.sheet.request()?.extras?.artworks?.current ?? null);
   });
-  /** The art card's Adjust editor, open in place of that tab's grid; null: the grids. */
+  /** The art card's Adjust editor, open in place of its pictures; null: the pictures. */
   protected readonly adjusting = signal<'artwork' | 'background' | null>(null);
   /**
    * The last framing from Adjust (frame null: Reset), with the image it was made on; undefined:
@@ -1128,7 +1168,7 @@ export class DetailsSheetOutlet {
         this.completion.set(req.initial.completion ?? null);
         this.backToPsn.set(false);
         this.artworkPick.set(undefined);
-        this.artTab.set('artwork');
+        this.artOpen.set(null);
         this.backgroundPick.set(undefined);
         this.adjusting.set(null);
         this.artworkFrameEdit.set(undefined);
@@ -1141,6 +1181,17 @@ export class DetailsSheetOutlet {
         el.showModal();
       }
       if (!req && el.open) el.close();
+    });
+    // Pictures just opened: on the ticked one, and with the whole card in view.
+    afterRenderEffect(() => {
+      const box = this.artBox()?.nativeElement;
+      if (!box) return;
+      const picked = box.querySelector<HTMLElement>('.art-picked');
+      if (picked) box.scrollTop = picked.offsetTop - (box.clientHeight - picked.offsetHeight) / 2;
+      this.artCard()?.nativeElement.scrollIntoView({
+        block: 'nearest',
+        behavior: reducedMotion() ? 'auto' : 'smooth',
+      });
     });
   }
 

@@ -18,7 +18,6 @@ import {
   LucideAward,
   LucideChevronRight,
   LucideExternalLink,
-  LucidePencil,
   LucidePlay,
   LucidePlus,
   LucideStar,
@@ -80,6 +79,7 @@ import { PriceGraph } from './price-graph';
 import type { OpenCriticScore } from '../../../../api/_lib/opencritic-match.js';
 import { PLAYSTATION } from '../../shared/event-icon';
 import { LibraryService } from '../../core/library.service';
+import { PageAction } from '../../core/page-action';
 import { PageTitle } from '../../core/page-title';
 import { PushService } from '../../core/push.service';
 import { ToastService } from '../../core/toast.service';
@@ -138,7 +138,6 @@ interface Stat {
     LucideAward,
     LucideChevronRight,
     LucideExternalLink,
-    LucidePencil,
     LucidePlay,
     LucidePlus,
     LucideTrophy,
@@ -1013,8 +1012,17 @@ export class GamePage {
     effect(() => {
       if (!this.preview()) pageTitle.override.set(this.name() || null);
     });
+    // And three dots, opposite Back, for a game in your library.
+    const pageAction = inject(PageAction);
+    const edit = { label: 'Edit my data', run: () => void this.editMyData() };
+    const editable = computed(() => !!this.tracked());
+    effect(() => {
+      if (!this.preview()) pageAction.action.set(editable() ? edit : null);
+    });
     inject(DestroyRef).onDestroy(() => {
-      if (!this.preview()) pageTitle.override.set(null);
+      if (this.preview()) return;
+      pageTitle.override.set(null);
+      pageAction.action.set(null);
     });
 
     // Going from a game to one of its DLC reuses this screen: start it fresh.
@@ -1199,7 +1207,7 @@ export class GamePage {
   }
 
   /**
-   * "Edit my data" (the pencil by the name): status, rating, hours, how far you got and purchase
+   * "Edit my data" (the three dots in the top bar): status, rating, hours, how far you got and purchase
    * details in a sheet. The status and rating are only changed here.
    */
   protected async editMyData(): Promise<void> {

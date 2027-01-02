@@ -21,6 +21,7 @@ import {
 import {
   LucideCalendarDays,
   LucideChevronLeft,
+  LucideEllipsis,
   LucideLibraryBig,
   LucideSearch,
   LucideSettings,
@@ -30,6 +31,7 @@ import { BrowseService } from '../core/browse';
 import { artStrength, BackdropService, patchesAt, sampleArt, STRENGTH_CAP } from '../core/backdrop';
 import { GROUNDS, GroundService, MUTED } from '../core/ground';
 import { WallpaperService } from '../core/wallpaper';
+import { PageAction } from '../core/page-action';
 import { PageTitle } from '../core/page-title';
 import { SaleCartService } from '../core/sale-cart';
 import { CartBar } from '../shared/cart-bar';
@@ -66,6 +68,7 @@ const HIDE_TOP_TRAVEL = 8;
     RouterLinkActive,
     LucideCalendarDays,
     LucideChevronLeft,
+    LucideEllipsis,
     LucideLibraryBig,
     LucideSearch,
     LucideSettings,
@@ -89,6 +92,8 @@ export class Shell {
   private readonly router = inject(Router);
   private readonly pageTitle = inject(PageTitle);
   private readonly browse = inject(BrowseService);
+  /** The game screen's three dots ("Edit my data"); null: none. */
+  protected readonly pageAction = inject(PageAction).action;
   protected readonly cart = inject(SaleCartService);
   /** On a game's page opened from a list: which game of how many (swiping moves through them). */
   protected readonly place = computed(() => (this.route().hero ? this.browse.place() : null));

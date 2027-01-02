@@ -16,6 +16,7 @@ import { PageTitle } from '../../core/page-title';
 import { PushService } from '../../core/push.service';
 import { ToastService } from '../../core/toast.service';
 import { rememberedSettingsTab, rememberSettingsTab } from '../settings/settings-tabs';
+import { PageAction } from '../../core/page-action';
 import { ChoiceSheet } from '../../shared/choice-sheet';
 import { DetailsSheet, parsePrice } from '../../shared/details-sheet';
 import {
@@ -238,11 +239,39 @@ const hltbTimes = (el: HTMLElement) =>
     [...d.querySelectorAll('p')].map((p) => p.textContent!.replace(/\s+/g, ' ').trim()).join(' / '),
   );
 
-/** The pencil by the name: "Edit my data". */
-const pencil = (el: HTMLElement) =>
-  el.querySelector('button[aria-label="Edit my data"]') as HTMLButtonElement;
+/** What the three dots in the top bar do on this page: "Edit my data" (null: no dots). */
+const dots = () => TestBed.inject(PageAction).action();
 
 describe('GamePage', () => {
+  it('gives the top bar its edit action, and takes it back when you leave', async () => {
+    const { el, fixture, sheet2 } = await render(tracked({}));
+    expect(dots()?.label).toBe('Edit my data');
+    // No pencil on the page itself.
+    expect(el.querySelector('button[aria-label="Edit my data"]')).toBeNull();
+    dots()!.run();
+    expect(sheet2.request()?.title).toBe('Your data for ');
+    fixture.destroy();
+    expect(dots()).toBeNull();
+  });
+
+  it('leaves the top bar’s action alone as a preview, coming and going', async () => {
+    const { fixture } = await render(
+      tracked({}),
+      details,
+      NO_OPENCRITIC,
+      [],
+      [],
+      {},
+      undefined,
+      true,
+    );
+    expect(dots()).toBeNull();
+    const mine = { label: 'Edit my data', run: () => undefined };
+    TestBed.inject(PageAction).action.set(mine);
+    fixture.destroy();
+    expect(dots()).toBe(mine);
+  });
+
   it('as a preview beside another game, shows the page without touching anything', async () => {
     let asked = 0;
     const score = async () => {
@@ -1131,7 +1160,7 @@ describe('GamePage', () => {
     // Unreleased, no scores yet: no scores card, no HowLongToBeat.
     expect(el.textContent).not.toContain('HowLongToBeat');
     // Nothing to edit: the game isn't yours.
-    expect(pencil(el)).toBeNull();
+    expect(dots()).toBeNull();
   });
 
   it('shows the release alert for an upcoming wishlist game', async () => {
@@ -1252,7 +1281,7 @@ describe('GamePage', () => {
 
     it('offers the screenshots in Edit my data and saves your pick', async () => {
       const { el, edits, sheet2 } = await render(tracked({ backgroundId: 'sc2' }), shots);
-      pencil(el).click();
+      dots()!.run();
       expect(sheet2.request()?.extras?.backgrounds).toEqual({
         choices: ['sc1', 'sc2'],
         current: 'sc2',
@@ -1270,7 +1299,7 @@ describe('GamePage', () => {
         tracked({ backgroundId: 'sc2', backgroundFrame: F2, artworkFrame: F1 }),
         shots,
       );
-      pencil(el).click();
+      dots()!.run();
       expect(sheet2.request()?.extras?.backgrounds?.frame).toEqual(F2);
       expect(sheet2.request()?.extras?.artworks?.frame).toEqual(F1);
     });
@@ -1280,7 +1309,7 @@ describe('GamePage', () => {
     const { el, edits, sheet2 } = await render(
       tracked({ status: 'completed', releaseDate: '2020-01-01', completion: 'main' }),
     );
-    pencil(el).click();
+    dots()!.run();
     expect(sheet2.request()?.initial.completion).toBe('main');
     expect(sheet2.request()?.statusEdit?.status).toBe('completed');
     sheet2.finish({ status: 'completed', completion: 'platinum' });
@@ -1292,7 +1321,7 @@ describe('GamePage', () => {
     const { el, edits, sheet2 } = await render(
       tracked({ status: 'backlog', playing: true, releaseDate: '2020-01-01' }),
     );
-    pencil(el).click();
+    dots()!.run();
     expect(sheet2.request()?.statusEdit).toEqual({
       status: 'backlog',
       rating: null,
@@ -1414,7 +1443,7 @@ describe('GamePage', () => {
     expect(
       [...trophies.querySelectorAll('[aria-label]')].map((s) => s.getAttribute('aria-label')),
     ).toEqual(['0 platinum', '1 gold', '6 silver', '30 bronze']);
-    pencil(el).click();
+    dots()!.run();
     expect(sheet2.request()?.fields).toEqual({ purchase: true, hours: false, completed: true });
     expect(sheet2.request()?.statusEdit?.hoursFromPsn).toBe(true);
   });
@@ -1476,7 +1505,7 @@ describe('GamePage', () => {
     const { el, edits, sheet2 } = await render(
       tracked({ status: 'completed', releaseDate: '2020-01-01', hoursPlayed: 10 }),
     );
-    pencil(el).click();
+    dots()!.run();
     expect(sheet2.request()?.fields).toEqual({ purchase: true, hours: true, completed: true });
     expect(sheet2.request()?.initial.hoursPlayed).toBe(10);
     sheet2.finish({ hoursPlayed: 12.5 });
@@ -1486,7 +1515,7 @@ describe('GamePage', () => {
   it('offers only purchase details for an upcoming pre-order', async () => {
     const { el, sheet2 } = await render(tracked({ preordered: true, pricePaid: 80 }));
     expect(el.textContent).toContain('80.00');
-    pencil(el).click();
+    dots()!.run();
     expect(sheet2.request()?.fields).toEqual({ purchase: true, hours: false, completed: false });
     sheet2.finish(null);
   });
@@ -1495,7 +1524,7 @@ describe('GamePage', () => {
       tracked({ releaseDate: '2020-01-01', releaseLabel: '1 Jan 2020' }),
     );
     // A wishlist game with nothing filled in still has the pencil: the status is edited there.
-    pencil(el).click();
+    dots()!.run();
     expect(sheet2.request()?.statusEdit?.status).toBe('wishlist');
     sheet2.finish({ status: 'backlog', pricePaid: 59.99 });
     await Promise.resolve();
@@ -1518,7 +1547,7 @@ describe('GamePage', () => {
       tracked({ status: 'backlog', releaseDate: '2020-01-01', cancelled: true }),
     );
     expect(el.querySelector('header')!.textContent).toContain('Cancelled');
-    pencil(el).click();
+    dots()!.run();
     expect(sheet2.request()?.statusEdit).toMatchObject({ released: true });
   });
   it('keeps a pre-ordered game on the wishlist', async () => {
@@ -1555,7 +1584,7 @@ describe('GamePage', () => {
     const { el, sheet2 } = await render(ownedDlc({}), dlcDetails, NO_OPENCRITIC, [mainGame()]);
     expect(el.querySelector('button[aria-labelledby=playing-label]')).not.toBeNull();
     expect(el.querySelector('button[aria-labelledby=dlc-owned-label]')).toBeNull();
-    pencil(el).click();
+    dots()!.run();
     expect(sheet2.request()?.statusEdit).toMatchObject({ dlc: true });
   });
 
@@ -1767,7 +1796,7 @@ describe('GamePage', () => {
 
   it('puts back PlayStation’s date at once when you ask for it', async () => {
     const { el, edits, sheet2 } = await render(trophyDated({ completedAtManual: true }));
-    pencil(el).click();
+    dots()!.run();
     expect(sheet2.request()?.statusEdit).toMatchObject({
       completedAtManual: true,
       trophyDated: true,
@@ -1779,13 +1808,13 @@ describe('GamePage', () => {
 
   it('doesn’t say a date is from PlayStation when its trophies give none', async () => {
     const { el, sheet2 } = await render(trophyDated({}, 0));
-    pencil(el).click();
+    dots()!.run();
     expect(sheet2.request()?.statusEdit).toMatchObject({ trophyDated: false });
   });
 
   it('opens Edit my data with where the Completed date came from, and saves yours', async () => {
     const { el, edits, sheet2 } = await render(trophyDated({}));
-    pencil(el).click();
+    dots()!.run();
     expect(sheet2.request()?.statusEdit).toMatchObject({
       dlc: false,
       completedAtManual: false,
@@ -1964,7 +1993,7 @@ describe('GamePage', () => {
         },
       },
     );
-    pencil(el).click();
+    dots()!.run();
     const extras = sheet2.request()!.extras!;
     expect(extras.scores).toEqual({
       own: { critic: null, critics: null, players: null, users: null },
@@ -2005,7 +2034,7 @@ describe('GamePage', () => {
     expect(el.querySelector('[aria-label=Scores] [aria-label="My rating 8/10"]')).not.toBeNull();
     // Not by the release date any more.
     expect(el.querySelector('header')!.textContent).not.toContain('8/10');
-    pencil(el).click();
+    dots()!.run();
     expect(sheet2.request()?.statusEdit?.rating).toBe(8);
     sheet2.finish(null);
     // The release date stands without your platform (the My platform setting below has it).
