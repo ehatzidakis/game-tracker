@@ -9,7 +9,7 @@ import {
   type PlatformSummary,
   type Tag,
 } from '../../core/igdb';
-import { MORE_KINDS, SEARCH_KINDS } from './search-state';
+import { SEARCH_KINDS } from './search-state';
 
 /** The More kinds listed as plain rows (series have their own, with a game count). */
 export type OtherKind = 'platforms' | 'characters' | 'engines' | 'genres' | 'themes' | 'keywords';
@@ -95,7 +95,7 @@ const LISTS_UP_TO = 500;
 
 /** "Companies 2", "Keywords 500+". */
 export function alsoFoundText(found: AlsoFound): string {
-  const label = [...SEARCH_KINDS, ...MORE_KINDS].find((k) => k.kind === found.kind)!.label;
+  const label = SEARCH_KINDS.find((k) => k.kind === found.kind)!.label;
   const capped = found.kind !== 'events' && found.count > LISTS_UP_TO;
   return `${label} ${capped ? `${LISTS_UP_TO}+` : found.count}`;
 }

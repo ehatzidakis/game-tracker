@@ -30,8 +30,8 @@
 
 **Produces:** `PageAction.action: WritableSignal<{ label: string; run: () => void } | null>`
 
-- [ ] Failing tests: a library game sets the action and it opens the sheet; a game not in the library and a preview set none; leaving clears it.
-- [ ] The code; the place under Back, faded with `titleShown`.
+- [x] Failing tests: a library game sets the action and it opens the sheet; a game not in the library and a preview set none; leaving clears it.
+- [x] The code; the place under Back, faded with `titleShown`.
 
 ### Task 2: The art rows
 
@@ -39,8 +39,8 @@
 
 **Produces:** `artOpen: Signal<'artwork' | 'background' | null>`, null on each opening; `.art-box` with the fixed height.
 
-- [ ] Failing tests: closed at first; Edit opens one and closes the other; Edit again closes; one picture still gets the box; picks made, then closed, still save.
-- [ ] The code; opening scrolls the box to the ticked picture.
+- [x] Failing tests: closed at first; Edit opens one and closes the other; Edit again closes; one picture still gets the box; picks made, then closed, still save.
+- [x] The code; opening scrolls the box to the ticked picture.
 
 ### Task 3: Search
 
@@ -48,10 +48,10 @@
 
 **Produces:** `SearchState.active`, `begin()`, `cancel()`; `SEARCH_KINDS` holds all 11, `MORE_KINDS` is gone.
 
-- [ ] Failing tests: state rules; focus shows the kinds and Cancel; a kind keeps the words; Cancel resets at once.
-- [ ] The code.
+- [x] Failing tests: state rules; focus shows the kinds and Cancel; a kind keeps the words; Cancel resets at once.
+- [x] The code.
 
 ### Task 4: Look at it, then docs
 
-- [ ] Chromium at 360 and 390px: both headers, the sheet, the search at rest, mid-slide and open, Reduce Motion.
-- [ ] DESIGN.md, PLAN.md, the What's new entry (`silent: true`).
+- [x] Chromium at 360 and 390px: both headers, the sheet, the search at rest, mid-slide and open, Reduce Motion.
+- [x] DESIGN.md, PLAN.md, the What's new entry (`silent: true`).

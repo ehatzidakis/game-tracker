@@ -853,6 +853,76 @@ app-event-art:has(+ .cover-bottom .foot-name) app-event-icon > svg {
   }
 }
 
+/*
+ * Search's top: the title's row (41px and a 12px gap) and the kinds' row (44px to tap, 4px above
+ * and 5px below) are both 53px, and swap places over the same 250ms, so the field slides up while
+ * everything under it stays put. Cancel grows in beside the field.
+ */
+.search-title {
+  display: flex;
+  flex-direction: column;
+  /* The title leaves upwards, ahead of the field. */
+  justify-content: flex-end;
+}
+.search-title > * {
+  flex: none;
+  height: 53px;
+}
+.search-kinds {
+  position: relative;
+  display: flex;
+  height: 53px;
+  padding: 4px 1rem 5px;
+  overflow-x: auto;
+  transform: translateX(48px);
+  transition: transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.is-searching .search-kinds {
+  transform: none;
+}
+.search-kinds > button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.search-kinds > button > span {
+  padding: 6px 12px;
+  border-radius: 999px;
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
+}
+.search-kinds > button:active > span {
+  opacity: 0.6;
+}
+.search-kinds > button[aria-selected='true'] > span {
+  background: var(--color-accent-fill);
+  color: #fff;
+}
+.search-cancel {
+  display: grid;
+  flex: none;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns 250ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 200ms ease-out;
+}
+.is-searching .search-cancel {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-kinds,
+  .search-cancel {
+    transition: none;
+  }
+}
+
 /* Sideways strips (screenshots) scroll inside themselves; the page never scrolls sideways. */
 .shots {
   touch-action: pan-x pan-y;

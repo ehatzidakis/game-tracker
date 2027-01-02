@@ -1,11 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import {
-  MORE_KINDS,
-  SEARCH_CACHE,
-  SEARCH_KIND_KEY,
-  SEARCH_KINDS,
-  SearchState,
-} from './search-state';
+import { SEARCH_CACHE, SEARCH_KIND_KEY, SEARCH_KINDS, SearchState } from './search-state';
 
 describe('what Search searches for', () => {
   const state = () => {
@@ -64,7 +58,7 @@ describe('what Search keeps while the app is open', () => {
     expect(s.shown('franchises')).toBe(30);
   });
 
-  it('keeps Series, a kind under More, while the app is open', () => {
+  it('keeps the kind picked while the app is open', () => {
     const s = state();
     s.setKind('series');
     expect(s.kind()).toBe('series');
@@ -84,15 +78,13 @@ describe('what Search keeps while the app is open', () => {
   });
 });
 
-describe('the tabs', () => {
-  it('are Games, Events, Companies and Franchises, with no All', () => {
-    expect(SEARCH_KINDS.map((k) => k.kind)).toEqual(['games', 'events', 'companies', 'franchises']);
-  });
-});
-
-describe('the More kinds', () => {
-  it('lists Series to Keywords, each paged on its own', () => {
-    expect(MORE_KINDS.map((k) => k.kind)).toEqual([
+describe('the kinds', () => {
+  it('are one row, Games first, each paged on its own', () => {
+    expect(SEARCH_KINDS.map((k) => k.kind)).toEqual([
+      'games',
+      'events',
+      'companies',
+      'franchises',
       'series',
       'platforms',
       'characters',
@@ -101,7 +93,6 @@ describe('the More kinds', () => {
       'themes',
       'keywords',
     ]);
-    expect(MORE_KINDS.find((k) => k.kind === 'keywords')!.placeholder).toBe('Keywords');
     const state = TestBed.inject(SearchState);
     state.setTerm('ps');
     state.showMore('platforms');
@@ -111,5 +102,48 @@ describe('the More kinds', () => {
     expect(state.shown('keywords')).toBe(60);
     state.setTerm('xbox');
     expect(state.shown('platforms')).toBe(30);
+  });
+});
+
+describe('a search under way', () => {
+  const state = () => {
+    TestBed.resetTestingModule();
+    return TestBed.inject(SearchState);
+  };
+
+  it('starts at rest, begins from the field and ends with Cancel', () => {
+    const s = state();
+    s.open(false);
+    expect(s.active()).toBe(false);
+    s.begin();
+    s.setKind('events');
+    s.setTerm('fest');
+    expect(s.active()).toBe(true);
+    s.cancel();
+    expect([s.active(), s.term(), s.kind()]).toEqual([false, '', 'games']);
+  });
+
+  it('is as you left it on Back from a result, with or without words', () => {
+    const s = state();
+    s.begin();
+    s.setKind('genres');
+    s.open(true);
+    expect([s.active(), s.kind()]).toEqual([true, 'genres']);
+  });
+
+  it('opens at rest from the tab, or under way with words still typed', () => {
+    const s = state();
+    s.begin();
+    s.open(false);
+    expect(s.active()).toBe(false);
+    s.setTerm('zelda');
+    s.open(false);
+    expect([s.active(), s.kind()]).toEqual([true, 'games']);
+  });
+
+  it('is under way with words from a link', () => {
+    const s = state();
+    s.openWith('foo');
+    expect(s.active()).toBe(true);
   });
 });

@@ -1000,7 +1000,6 @@ export function parsePrice(text: string): number | null | undefined {
       margin: -4px;
       padding: 4px;
       overflow-y: auto;
-      overscroll-behavior: contain;
     }
     .art-picked {
       outline: 2px solid var(--color-accent);

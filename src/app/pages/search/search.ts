@@ -1,4 +1,12 @@
-import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -8,12 +16,10 @@ import {
 } from '@tanstack/angular-query-experimental';
 import {
   LucideBuilding2,
-  LucideChevronDown,
   LucideChevronRight,
   LucideCirclePlus,
   LucideCircleX,
   LucideCog,
-  LucideEllipsis,
   LucideGamepad2,
   LucideHash,
   LucideLayers,
@@ -57,9 +63,8 @@ import { ToastService } from '../../core/toast.service';
 import { ChoiceSheet } from '../../shared/choice-sheet';
 import { PinnedTop } from '../../shared/pinned-top';
 import { TabTitle } from '../../shared/tab-title';
-import { SheetPicker } from '../../shared/sheet-picker';
+import { reducedMotion } from '../../shared/swipe';
 import {
-  MORE_KINDS,
   SEARCH_CACHE,
   SEARCH_KINDS,
   SearchState,
@@ -129,13 +134,11 @@ const EVENT_DAY = new Intl.DateTimeFormat('en-GB', {
     Cover,
     EventArt,
     LucideBuilding2,
-    LucideChevronDown,
     LucideChevronRight,
     LucideSearch,
     LucideCirclePlus,
     LucideCircleX,
     LucideCog,
-    LucideEllipsis,
     LucideGamepad2,
     LucideHash,
     LucideLayers,
@@ -144,7 +147,6 @@ const EVENT_DAY = new Intl.DateTimeFormat('en-GB', {
     LucidePalette,
     LucideShapes,
     LucideUserRound,
-    SheetPicker,
   ],
   templateUrl: './search.html',
 })
@@ -183,25 +185,25 @@ export class SearchPage {
 
   /** What you typed, kept while the app is open (SearchState). */
   protected readonly term = this.state.term;
-  /** The segmented control's kind, or one picked under More; Games each time Search opens. */
+  /** The kind picked in the row under the field; Games each time Search opens. */
   protected readonly kind = this.state.kind;
   protected readonly kinds = SEARCH_KINDS;
-  protected readonly moreKinds = MORE_KINDS;
   protected readonly placeholder = computed(
-    () => [...SEARCH_KINDS, ...MORE_KINDS].find((k) => k.kind === this.kind())?.placeholder ?? '',
+    () => SEARCH_KINDS.find((k) => k.kind === this.kind())?.placeholder ?? '',
   );
-  /** A kind under More is picked: the More button is blue and no segment is selected. */
-  protected readonly isMore = computed(() => MORE_KINDS.some((k) => k.kind === this.kind()));
-  /** The picked More kind's name, shown on its pill ("Series"). */
-  protected readonly moreLabel = computed(
-    () => MORE_KINDS.find((k) => k.kind === this.kind())?.label ?? '',
-  );
+  /** Searching: the kinds and Cancel show, and the title is away. */
+  protected readonly active = this.state.active;
+  private readonly kindRow = viewChild.required<ElementRef<HTMLElement>>('kindRow');
+  private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('searchInput');
   // IGDB allows about 4 requests a second, so wait for a pause in typing.
   private readonly searchTerm = debounced(
     computed(() => this.term().trim()),
     300,
   );
-  protected readonly tooShort = computed(() => this.searchTerm().length < MIN_LENGTH);
+  /** Nothing to search for: at once when the words go, rather than after the pause. */
+  protected readonly tooShort = computed(
+    () => Math.min(this.term().trim().length, this.searchTerm().length) < MIN_LENGTH,
+  );
 
   // Each kind asks IGDB only for itself, while it's the one picked, and shows 30 rows at a time.
 
@@ -289,7 +291,7 @@ export class SearchPage {
   protected readonly foundCollections = computed(() =>
     this.kind() === 'series' ? this.foundSeries() : this.foundFranchises(),
   );
-  /** Platforms, characters, engines and keywords (under More), each searched only when picked. */
+  /** Platforms, characters, engines and keywords, each searched only when picked. */
   protected readonly platformSearch = injectQuery(() => ({
     queryKey: ['igdb-platform-search', this.searchTerm()],
     queryFn: () => this.igdb.searchPlatforms(this.searchTerm()),
@@ -522,8 +524,33 @@ export class SearchPage {
   });
   protected readonly moreStatus = moreStatus;
 
+  constructor() {
+    // The picked kind stays in view in its row: picked there, by "Also found in", or on Back.
+    let first = true;
+    afterRenderEffect(() => {
+      this.kind();
+      const row = this.kindRow().nativeElement;
+      const picked = row.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!picked) return;
+      const left = picked.offsetLeft - (row.clientWidth - picked.offsetWidth) / 2;
+      row.scrollTo?.({ left, behavior: first || reducedMotion() ? 'auto' : 'smooth' });
+      first = false;
+    });
+  }
+
   protected setKind(kind: SearchKind): void {
     this.state.setKind(kind);
+  }
+
+  protected begin(): void {
+    this.state.begin();
+  }
+
+  /** Back to rest: the title and the strips, from the top, with the keyboard down. */
+  protected cancel(): void {
+    this.state.cancel();
+    this.field().nativeElement.blur();
+    (this.host.nativeElement as HTMLElement).closest('main')?.scrollTo({ top: 0 });
   }
 
   /** Another kind with the same words, from the top ("Also found in"). */
@@ -536,12 +563,6 @@ export class SearchPage {
 
   protected showMore(kind: ListKind): void {
     this.state.showMore(kind);
-  }
-
-  /** The More button's menu: picking a kind under it. */
-  protected pickMore(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value as SearchKind;
-    if (MORE_KINDS.some((k) => k.kind === value)) this.state.setKind(value);
   }
 
   /** "Franchise · 214 games" */

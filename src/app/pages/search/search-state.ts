@@ -16,16 +16,12 @@ export type SearchKind =
 
 type KindOption = { kind: SearchKind; label: string; placeholder: string };
 
-/** The segmented control above the search field, in this order. */
+/** The row of kinds under the search field, in this order. */
 export const SEARCH_KINDS: readonly KindOption[] = [
   { kind: 'games', label: 'Games', placeholder: 'Games' },
   { kind: 'events', label: 'Events', placeholder: 'Events' },
   { kind: 'companies', label: 'Companies', placeholder: 'Companies' },
   { kind: 'franchises', label: 'Franchises', placeholder: 'Franchises' },
-];
-
-/** The kinds behind the More button beside the search field (searched only when picked). */
-export const MORE_KINDS: readonly KindOption[] = [
   { kind: 'series', label: 'Series', placeholder: 'Series' },
   { kind: 'platforms', label: 'Platforms', placeholder: 'Platforms' },
   { kind: 'characters', label: 'Characters', placeholder: 'Characters' },
@@ -78,6 +74,13 @@ export class SearchState {
   private readonly kindValue = signal<SearchKind>('games');
   readonly kind = this.kindValue.asReadonly();
 
+  private readonly activeValue = signal(false);
+  /**
+   * A search is under way: the kinds and Cancel show in the title's place, from tapping the field
+   * until Cancel. Otherwise Search is at rest, on Games with nothing typed.
+   */
+  readonly active = this.activeValue.asReadonly();
+
   constructor() {
     localStorage.removeItem(SEARCH_KIND_KEY);
   }
@@ -87,15 +90,33 @@ export class SearchState {
     this.termValue.set(term);
   }
 
-  /** Search is opened: on Games, unless it's Back from one of its results. */
+  /**
+   * Search is opened: on Games, at rest unless there are words still typed. Back from one of its
+   * results finds it as it was left.
+   */
   open(back: boolean): void {
-    if (!back) this.setKind('games');
+    if (back) return;
+    this.setKind('games');
+    this.activeValue.set(this.term() !== '');
+  }
+
+  /** The field was tapped. */
+  begin(): void {
+    this.activeValue.set(true);
+  }
+
+  /** Cancel: back to rest. */
+  cancel(): void {
+    this.setTerm('');
+    this.setKind('games');
+    this.activeValue.set(false);
   }
 
   /** Another screen sent words to search (the Calendar's "Search all games for '…'"). */
   openWith(term: string): void {
     this.setTerm(term);
     this.setKind('games');
+    this.activeValue.set(true);
   }
 
   setKind(kind: SearchKind): void {

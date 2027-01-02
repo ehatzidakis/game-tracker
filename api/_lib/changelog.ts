@@ -20,6 +20,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: '2027-01-02-edit-and-search',
+    date: '2027-01-02',
+    title: 'A calmer search and game page',
+    summary:
+      'Search’s categories slide in when you need them, and editing a game moved to the top.',
+    items: [
+      'Tap the search field and the categories slide in under it: swipe sideways for all 11, from Games to Keywords.',
+      'Cancel clears the search and brings the page back.',
+      'On a game in your library, the three dots at the top right open your data. They replace the pencil.',
+      'There, tap Edit by Artwork or Background to change the pictures.',
+    ],
+    silent: true,
+  },
+  {
     id: '2026-12-24-sale-cart',
     date: '2026-12-24',
     title: 'Add up the sale',

@@ -1,108 +1,72 @@
-<!-- Pinned: the title and search field stay at the top while results scroll under. -->
-<div class="pinned-top">
-  <app-tab-title>Search</app-tab-title>
-  <!-- What to search for, as an iOS segmented control (remembered on this device), with More
-       kinds as its last segment. -->
-  <div
-    class="segmented mt-2 grid-cols-[repeat(4,minmax(0,1fr))_auto]"
-    role="tablist"
-    aria-label="Search for"
-  >
-    @for (k of kinds; track k.kind) {
-      <button
-        type="button"
-        role="tab"
-        [attr.aria-selected]="kind() === k.kind"
-        class="px-0! text-[12.5px]!"
-        (click)="setKind(k.kind)"
-      >
-        {{ k.label }}
-      </button>
-    }
-    <!-- More kinds (Series…): the control's last, narrower segment, the native menu inside it.
-         Once one is picked it is the selected segment, with that kind's icon (the field names it). -->
-    <label
-      class="relative flex min-h-7 items-center justify-center gap-0.5 rounded-[7px] px-2.5 active:opacity-60"
-      [class]="
-        isMore()
-          ? 'bg-accent-fill text-white shadow-[0_3px_8px_rgb(0_0_0/0.12),0_3px_1px_rgb(0_0_0/0.04)]'
-          : 'text-label'
-      "
-    >
-      <span class="sr-only">{{ isMore() ? 'More kinds: ' + moreLabel() : 'More kinds' }}</span>
-      @switch (kind()) {
-        @case ('series') {
-          <svg lucideLayers [size]="15" [strokeWidth]="2.25" aria-hidden="true"></svg>
-        }
-        @case ('platforms') {
-          <svg lucideGamepad2 [size]="15" [strokeWidth]="2.25" aria-hidden="true"></svg>
-        }
-        @case ('characters') {
-          <svg lucideUserRound [size]="15" [strokeWidth]="2.25" aria-hidden="true"></svg>
-        }
-        @case ('engines') {
-          <svg lucideCog [size]="15" [strokeWidth]="2.25" aria-hidden="true"></svg>
-        }
-        @case ('genres') {
-          <svg lucideShapes [size]="15" [strokeWidth]="2.25" aria-hidden="true"></svg>
-        }
-        @case ('themes') {
-          <svg lucidePalette [size]="15" [strokeWidth]="2.25" aria-hidden="true"></svg>
-        }
-        @case ('keywords') {
-          <svg lucideHash [size]="15" [strokeWidth]="2.25" aria-hidden="true"></svg>
-        }
-        @default {
-          <svg lucideEllipsis [size]="18" [strokeWidth]="2.25" aria-hidden="true"></svg>
-        }
-      }
-      @if (isMore()) {
-        <svg lucideChevronDown [size]="13" [strokeWidth]="2.5" aria-hidden="true"></svg>
-      }
-      <!-- 16px or more so iOS doesn't zoom in when it opens. -->
-      <select
-        sheetPicker
-        class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-[7px] text-base opacity-0"
-        (change)="pickMore($event)"
-      >
-        <option value="" disabled [selected]="!isMore()">More</option>
-        @for (k of moreKinds; track k.kind) {
-          <option [value]="k.kind" [selected]="kind() === k.kind">{{ k.label }}</option>
-        }
-      </select>
-    </label>
+<!-- Pinned: the title and search field stay at the top while results scroll under. As in
+     Letterboxd, the kinds to search for only show once you search: tapping the field slides the
+     title away, and Cancel and the row of kinds in. The title and the kinds are two reveals of
+     one height (styles.css), so the top keeps its height and nothing under it moves. -->
+<div class="pinned-top" [class.is-searching]="active()">
+  <div class="reveal" [class.reveal-closed]="active()" [attr.inert]="active() ? '' : null">
+    <div class="reveal-inner search-title"><app-tab-title>Search</app-tab-title></div>
   </div>
-  <div class="relative mt-3">
-    <svg
-      lucideSearch
-      [size]="17"
-      [strokeWidth]="2.25"
-      class="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-muted"
-    ></svg>
-    <!-- 17px text: 16px or more stops iOS zooming in on focus. -->
-    <input
-      #searchInput
-      type="search"
-      [placeholder]="placeholder()"
-      [attr.aria-label]="'Search: ' + placeholder()"
-      autocomplete="off"
-      enterkeyhint="search"
-      class="search-field h-9 w-full rounded-[10px] bg-fill pr-9 pl-8 text-[17px] outline-none"
-      [value]="term()"
-      (input)="onInput($event)"
-    />
-    @if (term()) {
-      <!-- Clears the search and keeps the keyboard up, as in iOS. -->
+  <div class="flex items-center">
+    <div class="relative min-w-0 flex-1">
+      <svg
+        lucideSearch
+        [size]="17"
+        [strokeWidth]="2.25"
+        class="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-muted"
+      ></svg>
+      <!-- 17px text: 16px or more stops iOS zooming in on focus. -->
+      <input
+        #searchInput
+        type="search"
+        [placeholder]="placeholder()"
+        [attr.aria-label]="'Search: ' + placeholder()"
+        autocomplete="off"
+        enterkeyhint="search"
+        class="search-field h-9 w-full rounded-[10px] bg-fill pr-9 pl-8 text-[17px] outline-none"
+        [value]="term()"
+        (focus)="begin()"
+        (input)="onInput($event)"
+      />
+      @if (term()) {
+        <!-- Clears the search and keeps the keyboard up, as in iOS. -->
+        <button
+          type="button"
+          class="absolute top-0 right-0 grid h-9 w-9 place-items-center text-muted active:opacity-60"
+          aria-label="Clear search"
+          (pointerdown)="$event.preventDefault()"
+          (click)="setTerm(''); searchInput.focus()"
+        >
+          <svg lucideCircleX [size]="18" class="fill-current *:stroke-group"></svg>
+        </button>
+      }
+    </div>
+    <div class="search-cancel" [attr.inert]="active() ? null : ''">
       <button
         type="button"
-        class="absolute top-0 right-0 grid h-9 w-9 place-items-center text-muted active:opacity-60"
-        aria-label="Clear search"
-        (pointerdown)="$event.preventDefault()"
-        (click)="setTerm(''); searchInput.focus()"
+        class="-my-1 min-h-11 min-w-0 overflow-hidden text-[17px] whitespace-nowrap text-accent active:opacity-60"
+        (click)="cancel()"
       >
-        <svg lucideCircleX [size]="18" class="fill-current *:stroke-group"></svg>
+        <span class="pl-3">Cancel</span>
       </button>
-    }
+    </div>
+  </div>
+  <div class="reveal -mx-4" [class.reveal-closed]="!active()" [attr.inert]="active() ? null : ''">
+    <div class="reveal-inner">
+      <!-- One row, swiped sideways; a tap picks the kind and leaves the words and keyboard. -->
+      <div #kindRow class="shots search-kinds" role="tablist" aria-label="Search for">
+        @for (k of kinds; track k.kind) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="kind() === k.kind"
+            (pointerdown)="$event.preventDefault()"
+            (click)="setKind(k.kind)"
+          >
+            <span>{{ k.label }}</span>
+          </button>
+        }
+      </div>
+    </div>
   </div>
 </div>
 
